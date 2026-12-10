@@ -76,7 +76,7 @@ func (s *Server) plan(ctx context.Context, current sqlite.Mission, completed map
 	next.batch.RunEnds = append(next.batch.RunEnds, s.endedRuns(current, completed, now)...)
 	if changed(current, decision) {
 		next.batch.Changes = append(next.batch.Changes, sqlite.Change{
-			Mission: current.ID, Expected: current.Version, State: decision.State, LivesLeft: decision.Lives, At: now,
+			Mission: current.ID, Expected: current.Version, State: decision.State, LivesLeft: decision.Lives, Cause: observed, At: now,
 		})
 	}
 	return s.prepareActions(next, now)

@@ -26,7 +26,8 @@ CREATE TABLE open_runs (
   run_id      TEXT NOT NULL UNIQUE,
   session_id  TEXT NOT NULL,
   kind        TEXT NOT NULL CHECK (kind IN ('play', 'checkpoint')),
-  started_at  TEXT NOT NULL
+  started_at  TEXT NOT NULL,
+  slot        INTEGER CHECK (slot IS NULL OR slot BETWEEN 1 AND 64)
 ) STRICT;
 
 CREATE TABLE finished_runs (
@@ -37,7 +38,8 @@ CREATE TABLE finished_runs (
   started_at  TEXT NOT NULL,
   ended_at    TEXT NOT NULL,
   exit        TEXT NOT NULL CHECK (exit IN ('finished', 'crashed', 'budget_spent', 'stopped')),
-  cost        TEXT NOT NULL
+  cost        TEXT NOT NULL,
+  slot        INTEGER CHECK (slot IS NULL OR slot BETWEEN 1 AND 64)
 ) STRICT;
 
 CREATE TABLE bug_reports (
@@ -55,8 +57,16 @@ CREATE TABLE events (
   mission_id  TEXT NOT NULL REFERENCES missions (id),
   at          TEXT NOT NULL,
   from_state  TEXT NOT NULL CHECK (from_state IN ('new', 'queued', 'playing', 'waiting_ci', 'checkpoint', 'won', 'failed', 'stuck')),
-  to_state    TEXT NOT NULL CHECK (to_state IN ('queued', 'playing', 'waiting_ci', 'checkpoint', 'won', 'failed', 'stuck'))
+  to_state    TEXT NOT NULL CHECK (to_state IN ('queued', 'playing', 'waiting_ci', 'checkpoint', 'won', 'failed', 'stuck')),
+  lives_left  INTEGER CHECK (lives_left IS NULL OR lives_left BETWEEN 0 AND 9),
+  state_data  TEXT NOT NULL DEFAULT '{}',
+  cause       TEXT NOT NULL DEFAULT 'unknown' CHECK (cause IN ('unknown', 'queued', 'slot_open', 'slots_full', 'player_active', 'player_exited', 'player_lost', 'ci_pending', 'ci_red', 'ci_green', 'checkpoint_active', 'checkpoint_passed', 'checkpoint_failed', 'checkpoint_lost')),
+  cause_data  TEXT NOT NULL DEFAULT '{}'
 ) STRICT;
 
 CREATE INDEX events_by_mission ON events (mission_id, id);
 CREATE INDEX missions_by_state ON missions (state);
+CREATE INDEX missions_by_update ON missions (updated_at, id);
+CREATE INDEX events_by_time ON events (at, id);
+CREATE INDEX finished_runs_by_end ON finished_runs (ended_at, run_id);
+CREATE INDEX bug_reports_by_time ON bug_reports (at, id);

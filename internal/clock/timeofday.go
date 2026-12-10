@@ -35,6 +35,15 @@ func (t TimeOfDay) Next(after time.Time, zone Zone) time.Time {
 	return candidate
 }
 
+func (t TimeOfDay) Latest(atOrBefore time.Time, zone Zone) time.Time {
+	local := atOrBefore.In(zone.Location())
+	candidate := time.Date(local.Year(), local.Month(), local.Day(), t.minutes/60, t.minutes%60, 0, 0, zone.Location())
+	if candidate.After(local) {
+		candidate = candidate.AddDate(0, 0, -1)
+	}
+	return candidate
+}
+
 func (t TimeOfDay) String() string {
 	return fmt.Sprintf("%02d:%02d", t.minutes/60, t.minutes%60)
 }

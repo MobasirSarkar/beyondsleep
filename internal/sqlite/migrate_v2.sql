@@ -1,0 +1,10 @@
+ALTER TABLE open_runs ADD COLUMN slot INTEGER CHECK (slot IS NULL OR slot BETWEEN 1 AND 64);
+ALTER TABLE finished_runs ADD COLUMN slot INTEGER CHECK (slot IS NULL OR slot BETWEEN 1 AND 64);
+ALTER TABLE events ADD COLUMN lives_left INTEGER CHECK (lives_left IS NULL OR lives_left BETWEEN 0 AND 9);
+ALTER TABLE events ADD COLUMN state_data TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE events ADD COLUMN cause TEXT NOT NULL DEFAULT 'unknown' CHECK (cause IN ('unknown', 'queued', 'slot_open', 'slots_full', 'player_active', 'player_exited', 'player_lost', 'ci_pending', 'ci_red', 'ci_green', 'checkpoint_active', 'checkpoint_passed', 'checkpoint_failed', 'checkpoint_lost'));
+ALTER TABLE events ADD COLUMN cause_data TEXT NOT NULL DEFAULT '{}';
+CREATE INDEX missions_by_update ON missions (updated_at, id);
+CREATE INDEX events_by_time ON events (at, id);
+CREATE INDEX finished_runs_by_end ON finished_runs (ended_at, run_id);
+CREATE INDEX bug_reports_by_time ON bug_reports (at, id);

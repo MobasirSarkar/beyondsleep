@@ -76,6 +76,7 @@ usage:
   beyond serve [--config beyond.yaml]     run the engine (arena)
   beyond start <mission.md>               queue a mission (paths stay inside the current folder)
   beyond status [--config beyond.yaml]    list recent missions
+         [--json] [--since <event id>] [--night-starts HH:MM] [--limit 500]
   beyond recap [--config beyond.yaml]     print the recap
   beyond bug <problem>                    report a broken setup (players only)
 `

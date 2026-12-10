@@ -61,6 +61,17 @@ func shorten(raw string) string {
 	return raw[:shown] + "…"
 }
 
+func Clip(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	end := limit
+	for end > 0 && !utf8.RuneStart(text[end]) {
+		end--
+	}
+	return text[:end] + "…"
+}
+
 func Printable(raw string) string {
 	return strings.Map(func(char rune) rune {
 		if char == utf8.RuneError || isForbiddenInBlock(char) {

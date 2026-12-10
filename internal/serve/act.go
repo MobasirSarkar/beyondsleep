@@ -22,6 +22,7 @@ type pendingStart struct {
 	run     id.Run
 	session id.Session
 	kind    sqlite.RunKind
+	slot    sqlite.PlayerSlot
 	token   RunToken
 	work    work
 }
@@ -51,12 +52,29 @@ func (s *Server) prepareActions(next step, now time.Time) (step, error) {
 		if start == nil {
 			continue
 		}
+		slot, err := s.freeSlot()
+		if err != nil {
+			return step{}, err
+		}
+		start.slot = slot
 		next.starts = append(next.starts, *start)
 		next.batch.RunStarts = append(next.batch.RunStarts, sqlite.RunStart{
-			Run: start.run, Mission: next.mission.ID, Session: start.session, Kind: start.kind, At: now,
+			Run: start.run, Mission: next.mission.ID, Session: start.session, Kind: start.kind, Slot: slot, At: now,
 		})
 	}
 	return next, nil
+}
+
+func (s *Server) freeSlot() (sqlite.PlayerSlot, error) {
+	used := make(map[int64]struct{}, len(s.running))
+	for _, active := range s.running {
+		used[active.slot.Int64()] = struct{}{}
+	}
+	for number := int64(1); ; number++ {
+		if _, taken := used[number]; !taken {
+			return sqlite.ParseSlot(number)
+		}
+	}
 }
 
 func pendingFor(current sqlite.Mission, action engine.Action) (*pendingStart, error) {
@@ -91,7 +109,7 @@ func (s *Server) stopRuns(next step) {
 
 func (s *Server) launch(ctx context.Context, start pendingStart) {
 	runCtx, cancel := context.WithCancel(ctx)
-	s.running[start.mission.ID] = activeRun{run: start.run, kind: start.kind, token: start.token, cancel: cancel}
+	s.running[start.mission.ID] = activeRun{run: start.run, kind: start.kind, slot: start.slot, token: start.token, cancel: cancel}
 	s.players.Go(func() {
 		defer cancel()
 		result := s.play(runCtx, start)

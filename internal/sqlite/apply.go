@@ -58,7 +58,7 @@ func insertMission(ctx context.Context, tx *sql.Tx, item NewMission) error {
 	if err != nil {
 		return &StoreError{Operation: "insert mission " + columns.slug, Err: err}
 	}
-	return insertEvent(ctx, tx, item.ID, item.At, "new", tag)
+	return insertEvent(ctx, tx, eventRow{mission: item.ID, at: item.At, from: "new", to: tag, lives: item.File.Lives.Int64(), stateData: data, cause: causeQueued, causeData: "{}"})
 }
 
 func changeState(ctx context.Context, tx *sql.Tx, item Change) error {
@@ -85,10 +85,11 @@ func changeState(ctx context.Context, tx *sql.Tx, item Change) error {
 	if changed != 1 {
 		return &VersionConflictError{Mission: item.Mission, Expected: item.Expected}
 	}
-	if from == tag {
-		return nil
+	cause, causeJSON, err := encodeCause(item.Cause)
+	if err != nil {
+		return err
 	}
-	return insertEvent(ctx, tx, item.Mission, item.At, from, tag)
+	return insertEvent(ctx, tx, eventRow{mission: item.Mission, at: item.At, from: from, to: tag, lives: item.LivesLeft.Int64(), stateData: data, cause: cause, causeData: causeJSON})
 }
 
 func startRun(ctx context.Context, tx *sql.Tx, item RunStart) error {
@@ -96,8 +97,8 @@ func startRun(ctx context.Context, tx *sql.Tx, item RunStart) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO open_runs (mission_id, run_id, session_id, kind, started_at) VALUES (?, ?, ?, ?, ?)`,
-		item.Mission.String(), item.Run.String(), item.Session.String(), kind, formatTime(item.At))
+	_, err = tx.ExecContext(ctx, `INSERT INTO open_runs (mission_id, run_id, session_id, kind, started_at, slot) VALUES (?, ?, ?, ?, ?, ?)`,
+		item.Mission.String(), item.Run.String(), item.Session.String(), kind, formatTime(item.At), item.Slot.Int64())
 	if err != nil {
 		return &StoreError{Operation: "start run", Err: err}
 	}
@@ -113,8 +114,8 @@ func endRun(ctx context.Context, tx *sql.Tx, item RunEnd) error {
 	if err != nil {
 		return err
 	}
-	result, err := tx.ExecContext(ctx, `INSERT INTO finished_runs (run_id, mission_id, session_id, kind, started_at, ended_at, exit, cost)
-		SELECT run_id, mission_id, session_id, kind, started_at, ?, ?, ? FROM open_runs WHERE mission_id = ?`,
+	result, err := tx.ExecContext(ctx, `INSERT INTO finished_runs (run_id, mission_id, session_id, kind, started_at, ended_at, exit, cost, slot)
+		SELECT run_id, mission_id, session_id, kind, started_at, ?, ?, ?, slot FROM open_runs WHERE mission_id = ?`,
 		formatTime(item.At), exit, cost, item.Mission.String())
 	if err != nil {
 		return &StoreError{Operation: "end run", Err: err}
@@ -141,11 +142,19 @@ func insertBugReport(ctx context.Context, tx *sql.Tx, item BugReport) error {
 	return nil
 }
 
-func insertEvent(ctx context.Context, tx *sql.Tx, mission id.Mission, at time.Time, from, to string) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO events (id, mission_id, at, from_state, to_state) VALUES (?, ?, ?, ?, ?)`,
-		id.New[id.Event]().String(), mission.String(), formatTime(at), from, to)
+type eventRow struct {
+	mission                               id.Mission
+	at                                    time.Time
+	from, to, stateData, cause, causeData string
+	lives                                 int64
+}
+
+func insertEvent(ctx context.Context, tx *sql.Tx, row eventRow) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO events (id, mission_id, at, from_state, to_state, lives_left, state_data, cause, cause_data)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id.New[id.Event]().String(), row.mission.String(), formatTime(row.at), row.from, row.to, row.lives, row.stateData, row.cause, row.causeData)
 	if err != nil {
-		return &StoreError{Operation: "insert event", Err: fmt.Errorf("%s to %s: %w", from, to, err)}
+		return &StoreError{Operation: "insert event", Err: fmt.Errorf("%s to %s: %w", row.from, row.to, err)}
 	}
 	return nil
 }

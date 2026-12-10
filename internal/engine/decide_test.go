@@ -23,6 +23,7 @@ var (
 	headA    = mustSHA("a")
 	headB    = mustSHA("b")
 	unmet    = mission.DoneWhen{mustLine("a digest reaches the team")}
+	missed   = mission.Goals{{Goal: unmet[0], Result: mission.GoalUnmet{}, Evidence: mission.NewEvidence("no email in the outbox")}}
 )
 
 func TestEveryStateAndObservationPair(t *testing.T) {
@@ -45,7 +46,7 @@ func TestEveryStateAndObservationPair(t *testing.T) {
 		engine.CIGreen{Head: headB},
 		engine.CheckpointActive{},
 		engine.CheckpointPassed{},
-		engine.CheckpointFailed{Unmet: unmet},
+		engine.CheckpointFailed{Goals: missed},
 		engine.PlayerLost{},
 		engine.CheckpointLost{},
 	}
@@ -178,7 +179,7 @@ func TestCIGreenChecksTheNewHead(t *testing.T) {
 
 func TestCheckpointFailureUsesLivesThenFails(t *testing.T) {
 	lives := mustLives(1)
-	failed := engine.CheckpointFailed{Unmet: unmet}
+	failed := engine.CheckpointFailed{Goals: missed}
 	checkpoint := engine.Checkpoint{Session: session, PR: pr, Head: headA}
 
 	first, err := engine.Decide(engine.Input{State: checkpoint, Lives: lives, Deadline: deadline, Observation: failed, Now: now})
