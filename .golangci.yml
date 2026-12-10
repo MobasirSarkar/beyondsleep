@@ -41,6 +41,6 @@ linters:
       - path: _test\.go
         linters: [gosec]
         text: "G204|G304"
-      - path: internal/(claude|github|gitwork)/
+      - path: internal/(claude|proc)/
         linters: [gosec]
         text: G204
