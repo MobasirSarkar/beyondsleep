@@ -1,0 +1,47 @@
+{{define "empty-state"}}<div class="empty" role="status">{{if .Icon.Name}}{{template "icon" (icon .Icon 20)}}{{end}}<b>{{.Title}}</b>{{if .Text}}<span>{{.Text}}</span>{{end}}{{with link .Action}}<a href="{{.Href}}">{{.Label}}</a>{{end}}</div>{{end}}
+
+{{define "error-state"}}<div class="error-state" role="alert"><b>{{.Title}}</b>{{if .Text}}<span>{{.Text}}</span>{{end}}{{if .Detail}}<code>{{.Detail}}</code>{{end}}{{with link .Retry}}<a href="{{.Href}}">{{.Label}}</a>{{end}}</div>{{end}}
+
+{{define "skeleton"}}<div class="skel" role="status" aria-label="Loading">{{range seq .Lines}}<span></span>{{end}}</div>{{end}}
+
+{{define "toast"}}<div class="toast {{tone .Tone}}" role="status">{{.Text}}</div>{{end}}
+
+{{define "notes"}}<p class="note">{{if .Icon.Name}}{{template "icon" (icon .Icon 16)}}{{end}}{{.Text}}</p>{{end}}
+
+{{define "popover"}}<details class="menu bell">
+  <summary class="icon-btn" aria-label="{{.Label}}{{if gt .Count 0}}, {{.Count}} new{{end}}">{{template "icon" (icon iconBell 18)}}{{if gt .Count 0}}<span class="pip" aria-hidden="true"></span>{{end}}</summary>
+  <div class="pop">
+    <h4>{{.Title}}</h4>
+    {{range .Items}}<a href="{{.Href}}">{{render .Badge}}<b>{{.Title}}</b><small>{{.Sub}}</small></a>{{else}}<p class="dim">Nothing needs you.</p>{{end}}
+    {{with link .All}}<a class="all" href="{{.Href}}">{{.Label}}</a>{{end}}
+  </div>
+</details>{{end}}
+
+{{define "bug-form"}}<form class="form card" method="post" action="{{.Action}}" novalidate>
+  <input type="hidden" name="token" value="{{.Token}}">
+  {{template "field" (field "title" "Title" "One line: what breaks, for whom." .Values.Title .Problems)}}
+  <label>Folder<select class="field-in" name="folder">{{$folder := .Values.Folder}}{{range .Folders}}<option{{if eq . $folder}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+  <label>Severity<select class="field-in" name="severity">{{$severity := .Values.Severity}}{{range (list "High" "Medium" "Low")}}<option{{if eq . $severity}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+  {{template "field" (field "repo" "Repo" "" .Values.Repo .Problems)}}
+  {{template "area" (field "where" "Where" "Files and lines." .Values.Where .Problems)}}
+  {{template "area" (field "what" "What goes wrong" "" .Values.What .Problems)}}
+  {{template "area" (field "check" "How to check" "" .Values.Check .Problems)}}
+  {{template "area" (field "fix" "Fix idea" "Optional." .Values.Fix .Problems)}}
+  <div class="acts"><button class="btn primary" type="submit">Save bug file</button></div>
+</form>{{end}}
+
+{{define "field"}}<label>{{.Label}}{{if .Hint}} <span class="hint">{{.Hint}}</span>{{end}}<input class="field-in" name="{{.Name}}" value="{{.Value}}"{{if .Problem}} aria-invalid="true" aria-describedby="err-{{.Name}}"{{end}}>{{if .Problem}}<span class="err" id="err-{{.Name}}">{{.Problem}}</span>{{end}}</label>{{end}}
+
+{{define "area"}}<label>{{.Label}}{{if .Hint}} <span class="hint">{{.Hint}}</span>{{end}}<textarea class="field-in" name="{{.Name}}"{{if .Problem}} aria-invalid="true" aria-describedby="err-{{.Name}}"{{end}}>{{.Value}}</textarea>{{if .Problem}}<span class="err" id="err-{{.Name}}">{{.Problem}}</span>{{end}}</label>{{end}}
+
+{{define "draft-from-bug"}}<form class="form card" method="post" action="{{.Action}}">
+  <input type="hidden" name="token" value="{{.Token}}"><input type="hidden" name="bug" value="{{.Bug}}">
+  <label>Mission title<input class="field-in" name="title" value="{{.Title}}"></label>
+  <label>Repo<select class="field-in" name="repo">{{$repo := .Repo}}{{range .Repos}}<option{{if eq . $repo}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+  <div class="acts"><button class="btn primary" type="submit">Write mission draft</button></div>
+</form>{{end}}
+
+{{define "search-palette"}}<dialog class="palette" aria-label="Search">
+  <form method="get" action="{{.Action}}"><label class="search">{{template "icon" (icon iconSearch 18)}}<span class="sr">Search everything</span><input type="search" name="q" placeholder="Search missions, bugs, library, reports" autocomplete="off"></label></form>
+  <div class="hint"><span><kbd>Enter</kbd> search</span><span><kbd>Esc</kbd> close</span>{{if .Hint}}<span>{{.Hint}}</span>{{end}}</div>
+</dialog>{{end}}

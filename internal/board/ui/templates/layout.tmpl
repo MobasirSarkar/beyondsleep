@@ -1,0 +1,51 @@
+{{define "icon"}}<svg class="{{.Class}}" viewBox="0 0 256 256" aria-hidden="true" focusable="false">{{range .Paths}}<path d="{{.}}"/>{{end}}</svg>{{end}}
+
+{{define "page"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · Mission Board</title>
+<link rel="stylesheet" href="/assets/board.css">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<script src="/assets/board.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="wrap">
+<header class="nav">
+  <a class="logo" href="/" aria-label="Mission Board home">{{template "icon" (icon iconMoonLogo 20)}}Mission Board</a>
+  <nav class="tabs" aria-label="Sections">
+    {{range .Nav.Items}}<a href="{{.Href}}"{{if eq .Key $.Nav.Current}} aria-current="page"{{end}}>{{.Label}}{{if gt .Count 0}}<span class="dot" aria-label="{{.Count}} waiting">{{.Count}}</span>{{end}}</a>{{end}}
+  </nav>
+  <div class="nav-end">
+    <button class="icon-btn" type="button" data-palette aria-label="Search (Ctrl+K)">{{template "icon" (icon iconSearch 18)}}</button>
+    {{render .Alerts}}
+    {{with arena .Arena}}<div class="arena" role="status"><span class="{{.Dot}}" aria-hidden="true"></span><span class="hide-s"><b>{{.Status}}</b>{{.Host}} · {{.Detail}}</span></div>{{end}}
+  </div>
+</header>
+{{render (staleness .Arena)}}
+<main id="main">
+{{render .Head}}
+{{range .Body}}{{render .}}{{end}}
+</main>
+</div>
+{{render .Palette}}
+</body>
+</html>{{end}}
+
+{{define "page-head"}}<div class="head">
+  <div><h1>{{.Title}}</h1>{{if .Subtitle}}<p>{{.Subtitle}}</p>{{end}}</div>
+  {{if .Tools}}<div class="tools">{{range .Tools}}{{render .}}{{end}}</div>{{end}}
+</div>{{end}}
+
+{{define "cluster"}}<div class="cluster">{{range .Items}}{{render .}}{{end}}</div>{{end}}
+
+{{define "grid"}}<section class="row {{columns .Columns}}">{{range .Items}}{{render .}}{{end}}</section>{{end}}
+
+{{define "card"}}<section class="card{{if edge .Flush}} flush{{end}}"{{if .Title}} aria-label="{{.Title}}"{{end}}>
+  {{if .Title}}<div class="lh"><h2>{{.Title}}{{if .Count}} <span class="dim">{{.Count}}</span>{{end}}</h2>{{with link .Action}}<a href="{{.Href}}">{{.Label}}</a>{{end}}</div>{{end}}
+  {{range .Body}}{{render .}}{{end}}
+</section>{{end}}
+
+{{define "staleness"}}{{with arena .State}}{{if .Bar}}<div class="stale-bar{{if eq .Dot "live down"}} down{{end}}" role="alert">{{template "icon" (icon iconWifiOff 18)}}<span><b>{{.Status}}.</b> {{.Detail}}. {{.Bar}}</span></div>{{end}}{{end}}{{end}}

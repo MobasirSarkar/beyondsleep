@@ -2,9 +2,9 @@ package source_test
 
 import (
 	"os"
-	"strings"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 

@@ -14,7 +14,7 @@ func TestLibraryReadsPinnedFilesOnce(t *testing.T) {
 		"research/2026-11-30-realtime/report.html": "<html><head><title>Realtime &amp; video</title></head><body><h2>Numbers <em>now</em></h2></body></html>",
 		"research/2026-11-30-realtime/data.csv":    "a,b\n",
 		"research/notes.md":                        "no heading\n",
-		"pins.yaml": "pins:\n  - research/2026-11-30-realtime/\n  - research/2026-11-30-realtime/README.md\n  - research/notes.md\n  - research/missing.md\n  - research/2026-11-30-realtime/data.csv\n",
+		"pins.yaml":                                "pins:\n  - research/2026-11-30-realtime/\n  - research/2026-11-30-realtime/README.md\n  - research/notes.md\n  - research/missing.md\n  - research/2026-11-30-realtime/data.csv\n",
 	})
 	pins, err := source.ReadPins(filepath.Join(workspace, "pins.yaml"))
 	if err != nil {

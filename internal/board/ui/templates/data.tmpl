@@ -1,0 +1,54 @@
+{{define "stat-card"}}{{with link .Link}}<a href="{{.Href}}" class="card stat {{tone $.Tone}}">{{template "stat-body" $}}<span class="go">{{template "icon" (icon iconArrow 18)}}</span></a>{{else}}<div class="card stat {{tone .Tone}}">{{template "stat-body" .}}</div>{{end}}{{end}}
+
+{{define "stat-body"}}<div class="v">{{.Value}}{{if .Unit}}<small>{{.Unit}}</small>{{end}}</div>
+  <div class="l">{{.Label}}</div>
+  {{if or .Chip .Foot}}<div class="foot">{{if .Chip}}<span class="chip">{{.Chip}}</span>{{end}}{{.Foot}}</div>{{end}}{{end}}
+
+{{define "table"}}<div class="table-wrap">
+{{if .Rows}}<table class="data">
+  <caption class="sr">{{.Caption}}</caption>
+  <thead><tr>{{range .Columns}}<th scope="col" class="{{align .Align}} {{visible .Mobile}}"{{with sortable .Sort}}{{with ariaSort .State}} aria-sort="{{.}}"{{end}}{{end}}>{{with sortable .Sort}}<a class="th-sort" href="{{.Href}}">{{end}}{{.Label}}{{with sortable .Sort}}{{if eq (ariaSort .State) "ascending"}}{{template "icon" (icon iconSortUp 14)}}{{else if eq (ariaSort .State) "descending"}}{{template "icon" (icon iconSortDown 14)}}{{else}}{{template "icon" (icon iconSort 14)}}{{end}}</a>{{end}}</th>{{end}}</tr></thead>
+  <tbody>
+  {{range .Rows}}{{$href := .Href}}<tr{{if $href}} class="link" data-href="{{$href}}"{{end}}>{{range $index, $cell := .Cells}}{{with index $.Columns $index}}<td class="{{align .Align}} {{visible .Mobile}}">{{if and $href (eq $index 0)}}<a class="row-link" href="{{$href}}">{{render $cell}}</a>{{else}}{{render $cell}}{{end}}</td>{{end}}{{end}}</tr>
+  {{end}}
+  </tbody>
+</table>
+{{render .Pager}}{{else}}{{render .Empty}}{{end}}
+</div>{{end}}
+
+{{define "pager"}}{{if gt .Total 0}}<div class="pager">
+  <span class="info">Showing <b>{{.First}}–{{.Last}}</b> of <b>{{.Total}}</b></span>
+  {{if .Sizes}}<form class="size" method="get" action="{{.Action}}">{{range .Keep}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<label for="pager-size">Rows</label><select id="pager-size" name="size" data-autosubmit>{{$size := .Size}}{{range .Sizes}}<option value="{{.}}"{{if eq . $size}} selected{{end}}>{{.}}</option>{{end}}</select><noscript><button type="submit">Apply</button></noscript></form>{{end}}
+  <nav aria-label="Pages">
+    {{with link .Prev}}<a class="step prev" href="{{.Href}}" rel="prev">{{template "icon" (icon iconLeft 14)}}Prev</a>{{else}}<span class="btn step prev" aria-disabled="true">{{template "icon" (icon iconLeft 14)}}Prev</span>{{end}}
+    {{range .Numbers}}{{if eq (current .Current) "gap"}}<span class="gap" aria-hidden="true">…</span>{{else}}<a class="num" href="{{.Href}}"{{if eq (current .Current) "current"}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}{{end}}
+    {{with link .Next}}<a class="step next" href="{{.Href}}" rel="next">Next{{template "icon" (icon iconRight 14)}}</a>{{else}}<span class="btn step next" aria-disabled="true">Next{{template "icon" (icon iconRight 14)}}</span>{{end}}
+  </nav>
+</div>{{end}}{{end}}
+
+{{define "search-box"}}<label class="search">{{template "icon" (icon iconSearch 16)}}<span class="sr">{{.Label}}</span><input type="search" name="{{.Name}}" value="{{.Value}}" placeholder="{{.Placeholder}}" autocomplete="off"></label>{{end}}
+
+{{define "filter-bar"}}<form class="filterbar" method="get" action="{{.Action}}" role="search">
+  {{range .Keep}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+  {{render .Search}}
+  {{range .Groups}}<details class="menu fgroup">
+    <summary>{{template "icon" (icon iconFunnel 14)}}{{.Label}}{{if gt .Active 0}}<span class="n">{{.Active}}</span>{{end}}{{template "icon" (icon iconDown 14)}}</summary>
+    <div class="pop" role="group" aria-label="{{.Label}}">
+      {{$key := .Key}}
+      {{with choices .Input}}{{range .Options}}<label class="opt"><input type="checkbox" name="{{$key}}" value="{{.Value}}"{{if checked .Checked}} checked{{end}}><span>{{.Label}}</span><small>{{.Count}}</small></label>{{end}}{{end}}
+      {{with dayRange .Input}}<div class="range"><label>From<input class="field-in" type="date" name="{{$key}}.from" value="{{.From}}"></label><label>To<input class="field-in" type="date" name="{{$key}}.to" value="{{.To}}"></label></div>{{end}}
+      {{with numberRange .Input}}<div class="range"><label>Min<input class="field-in" type="number" name="{{$key}}.min" value="{{.Min}}"></label><label>Max<input class="field-in" type="number" name="{{$key}}.max" value="{{.Max}}"></label></div>{{end}}
+      {{with textMatch .Input}}<div class="range"><label>Contains<input class="field-in" type="text" name="{{$key}}" value="{{.Value}}"></label></div>{{end}}
+      <div class="acts"><button class="apply" type="submit">Apply</button></div>
+    </div>
+  </details>{{end}}
+  <button class="btn" type="submit">{{template "icon" (icon iconSearch 16)}}Search</button>
+</form>{{end}}
+
+{{define "active-filters"}}{{if .Chips}}<div class="chips" aria-label="Active filters">{{range .Chips}}<a class="chip-x" href="{{.Href}}" aria-label="Remove filter {{.Label}}">{{.Label}}{{template "icon" (icon iconX 14)}}</a>{{end}}<a class="clear" href="{{.Clear}}">Clear all</a></div>{{end}}{{end}}
+
+{{define "text"}}<b>{{.Strong}}</b>{{if .Sub}}<small>{{.Sub}}</small>{{end}}{{end}}
+
+{{define "mono"}}<code>{{.Text}}</code>{{end}}
+
+{{define "progress"}}{{with progressBar .}}<svg class="prog {{.Class}}" viewBox="0 0 110 8" role="img" aria-label="{{$.Label}}"><rect class="track" width="110" height="8" rx="4"/><rect class="fill" width="{{.Width}}" height="8" rx="4"/></svg>{{end}}{{end}}
