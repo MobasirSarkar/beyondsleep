@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/board"
@@ -19,6 +20,7 @@ type Server struct {
 	feed     *board.Feed
 	mux      *http.ServeMux
 	token    string
+	writes   sync.Mutex
 }
 
 type Options struct {
@@ -54,6 +56,12 @@ func New(options Options) *Server {
 	server.mux.HandleFunc("GET /export/{file}", server.export)
 	server.mux.HandleFunc("GET /make/{file}", server.makeReport)
 	server.mux.HandleFunc("POST /make/save", server.saveReport)
+	server.mux.HandleFunc("GET /search", server.search)
+	server.mux.HandleFunc("GET /search/results", server.searchResults)
+	server.mux.HandleFunc("GET /bugs/new", server.bugForm)
+	server.mux.HandleFunc("POST /bugs/new", server.newBug)
+	server.mux.HandleFunc("POST /missions/drafts", server.newDraft)
+	server.mux.HandleFunc("POST /library/pins", server.changePin)
 	server.mux.HandleFunc("/", server.notFound)
 	return server
 }

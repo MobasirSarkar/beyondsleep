@@ -77,7 +77,7 @@ func fixtureAt(t *testing.T, dir string) (http.Handler, *fixtureArena, *board.Fe
 	if err := json.Unmarshal(raw, &arena.snapshot); err != nil {
 		t.Fatal(err)
 	}
-	config, err := board.ParseConfig([]byte("arena:\n  host: arena\nworkspace: "+dir+"/workspace\nbugs: ms/bugs\nreports: ms/reports\npins: ms/board-pins.yaml\nexternal: ["+dir+"/downloads]\n"), dir)
+	config, err := board.ParseConfig([]byte("arena:\n  host: arena\nworkspace: "+dir+"/workspace\nbugs: ms/bugs\nreports: ms/reports\npins: ms/board-pins.yaml\nmissions: ms/missions\nexternal: ["+dir+"/downloads]\n"), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,10 @@ func TestEveryPageRendersFromFixtures(t *testing.T) {
 		"/reports":           {"External · team.example.com", "Confidential", "Older export", "Beyond · night"},
 		"/history":           {"Toughest stages", "Outcomes per night", "7 nights"},
 		"/history?nights=14": {"last 14 nights"},
-		"/base":              {"No git repos in the workspace"},
+		"/base":              {"No git repos in the workspace", "No mission drafts"},
+		"/bugs/new":          {"Save bug file", "<option>api</option>", "<option>web</option>"},
+		"/search?q=digest":   {"Send the daily digest email", "API-001: Digest email never sends", "Missions", "Bugs"},
+		"/search":            {"Type a word to search"},
 		"/quality":           {"web/2026-12-09-notes-without-table.md", "status: missing", "unknown state"},
 		"/ui":                {"Components"},
 	} {

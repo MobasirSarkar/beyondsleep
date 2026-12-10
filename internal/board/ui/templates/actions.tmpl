@@ -22,5 +22,6 @@
     {{if .Said.Text}}<div class="lbl">{{.Said.Label}}</div><p class="said{{if not (quoted .Said.Quote)}} plain{{end}}">{{.Said.Text}}</p>{{end}}
     <div class="lbl">Next steps</div>
     {{render .Steps}}
+    {{if .Actions}}<div class="need-acts">{{range .Actions}}{{render .}}{{end}}</div>{{end}}
   </div>
 </article>{{end}}

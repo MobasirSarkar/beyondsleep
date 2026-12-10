@@ -175,12 +175,12 @@ func TestNightReportsKeepToTheirWindow(t *testing.T) {
 
 func TestOversizedFormsAreRefused(t *testing.T) {
 	server, _, _ := fixture(t)
-	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/make/save", strings.NewReader("params="+strings.Repeat("a", 20<<10)))
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/make/save", strings.NewReader("params="+strings.Repeat("a", 70<<10)))
 	request.Host = "127.0.0.1:7777"
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	recorder := httptest.NewRecorder()
 	server.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusBadRequest {
-		t.Errorf("a 20 KiB form: %d", recorder.Code)
+		t.Errorf("a 70 KiB form: %d", recorder.Code)
 	}
 }

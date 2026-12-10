@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"mime"
 	"net/http"
+	"net/url"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -40,7 +42,7 @@ func (s *Server) bugs(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, r, "bugs", "Bugs", err)
 		return
 	}
-	tools := append([]ui.Component{s.exportMenu("bugs", r)}, s.reportTools("Bug digest", "bugs", withoutPaging(r.URL.Query()))...)
+	tools := append([]ui.Component{ui.LinkButton{Link: ui.Link{Label: "New bug", Href: "/bugs/new", Icon: ui.IconPlus}, Style: ui.Primary{}}, s.exportMenu("bugs", r)}, s.reportTools("Bug digest", "bugs", withoutPaging(r.URL.Query()))...)
 	s.page(w, r, frame{key: "bugs", title: "Bugs", tools: tools, subtitle: fmt.Sprintf("%d bug files, newest first.", len(result.Rows)), body: []ui.Component{
 		built.Filter, ui.Region{ID: "bugs", Body: []ui.Component{ui.Card{Flush: ui.Edge{}, Body: []ui.Component{built.Table}}}}, unreadableNote("bugs", len(result.Unreadable)),
 	}})
@@ -71,13 +73,20 @@ func (s *Server) bug(w http.ResponseWriter, r *http.Request) {
 	if bug.Repo != "" {
 		facts.Items = append(facts.Items, ui.Pill{Text: bug.Repo})
 	}
+	tools = append(tools, ui.HandToAgent{Label: "Hand to agent", Prompt: s.bugPrompt(bug)})
 	s.page(w, r, frame{key: "bugs", title: bug.Title, subtitle: "Found " + dateText(bug.Found), tools: tools, body: []ui.Component{
 		ui.Card{Body: []ui.Component{facts}},
 		viewer(bug.Title, bug.Path, source.Markdown{}, text, "", headingsOf(bug)),
+		ui.Card{Title: "Draft a mission from this bug", Body: []ui.Component{s.draftForm(bug), ui.Notes{Text: "The draft is written to the missions folder on this laptop. Base lists it with its check result."}}},
 	}})
 }
 
 func (s *Server) library(w http.ResponseWriter, r *http.Request) {
+	s.libraryPage(w, r, r.URL.Query(), ui.PinForm{}, http.StatusOK)
+}
+
+func (s *Server) libraryPage(w http.ResponseWriter, r *http.Request, values url.Values, pin ui.PinForm, code int) {
+	pin.Action, pin.Token = "/library/pins", s.token
 	result, err := s.config.ReadLibrary()
 	if err != nil {
 		s.problem(w, r, "library", "Library", err)
@@ -88,16 +97,17 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request) {
 		href:  func(d source.Doc) string { return "/library/view/" + d.Path },
 		empty: ui.EmptyState{Icon: ui.IconBooks, Title: "No pinned docs match", Text: "Clear a filter, or pin a folder in the pins file.", Action: ui.WithLink{Link: ui.Link{Label: "Clear filters", Href: "/library"}}},
 	}
-	built, err := spec.build(result.Rows, r.URL.Query())
+	built, err := spec.build(result.Rows, values)
 	if err != nil {
 		s.problem(w, r, "library", "Library", err)
 		return
 	}
 	docs := ui.DocList{Empty: spec.empty}
 	for _, doc := range built.Page.Rows {
-		docs.Docs = append(docs.Docs, ui.DocCard{Title: doc.Title, Path: doc.Path, Href: "/library/view/" + doc.Path, Format: docFormat(doc.Format), Date: dateText(doc.Date), Size: sizeText(doc.Size), Tags: []ui.Component{ui.Pill{Text: doc.Pin}}})
+		docs.Docs = append(docs.Docs, ui.DocCard{Title: doc.Title, Path: doc.Path, Href: "/library/view/" + doc.Path, Format: docFormat(doc.Format), Date: dateText(doc.Date), Size: sizeText(doc.Size), Tags: []ui.Component{ui.Pill{Text: doc.Pin}}, End: []ui.Component{ui.PinButton{Path: doc.Pin, Action: pin.Action, Token: s.token, State: ui.Pinned{}}}})
 	}
-	s.page(w, r, frame{key: "library", title: "Library", tools: []ui.Component{s.exportMenu("library", r)}, subtitle: fmt.Sprintf("%d pinned docs, read in place.", len(result.Rows)), body: []ui.Component{
+	s.page(w, r, frame{key: "library", title: "Library", code: code, tools: []ui.Component{s.exportMenu("library", r)}, subtitle: fmt.Sprintf("%d pinned docs, read in place.", len(result.Rows)), body: []ui.Component{
+		ui.Card{Title: "Pin a folder or file", Body: []ui.Component{pin}},
 		built.Filter, ui.Region{ID: "library", Body: []ui.Component{ui.Card{Flush: ui.Edge{}, Body: []ui.Component{docs, built.Table.Pager}}}}, unreadableNote("library", len(result.Unreadable)),
 	}})
 }
@@ -129,7 +139,7 @@ func (s *Server) doc(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, r, "library", doc.Title, err)
 		return
 	}
-	s.page(w, r, frame{key: "library", title: doc.Title, subtitle: doc.Path, body: []ui.Component{viewer(doc.Title, doc.Path, doc.Format, text, "/library/raw/"+doc.Path, outline(doc.Headings))}})
+	s.page(w, r, frame{key: "library", title: doc.Title, subtitle: doc.Path, tools: []ui.Component{ui.HandToAgent{Label: "Hand to agent", Prompt: readPrompt(filepath.Join(s.config.Workspace, filepath.FromSlash(doc.Path)), "a pinned doc")}}, body: []ui.Component{viewer(doc.Title, doc.Path, doc.Format, text, "/library/raw/"+doc.Path, outline(doc.Headings))}})
 }
 
 func (s *Server) docRaw(w http.ResponseWriter, r *http.Request) {
@@ -204,7 +214,10 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := reportID(report)
-	tools := []ui.Component{ui.LinkButton{Link: ui.Link{Label: "Download", Href: "/reports/raw/" + id + "?download=1", Icon: ui.IconDownloadSimple}, Style: ui.Secondary{}}}
+	tools := []ui.Component{
+		ui.LinkButton{Link: ui.Link{Label: "Download", Href: "/reports/raw/" + id + "?download=1", Icon: ui.IconDownloadSimple}, Style: ui.Secondary{}},
+		ui.HandToAgent{Label: "Hand to agent", Prompt: readPrompt(filepath.Join(report.Folder, filepath.FromSlash(report.Path)), board.OriginName(report.Origin)+" report")},
+	}
 	s.page(w, r, frame{key: "reports", title: report.Title, subtitle: report.Date.Format("2 Jan 2006 15:04"), tools: tools, body: []ui.Component{
 		ui.Card{Body: []ui.Component{ui.Cluster{Items: reportTags(report)}}},
 		viewer(report.Title, path.Base(report.Path), report.Format, text, "/reports/raw/"+id, outline(report.Headings)),

@@ -56,7 +56,7 @@ func ReadPins(file string) (Pins, error) {
 		if err != nil {
 			return Pins{}, fmt.Errorf("%s: %w", file, err)
 		}
-		clean, err := workspacePath(text)
+		clean, err := WorkspacePath(text)
 		if err != nil {
 			return Pins{}, fmt.Errorf("%s: %s: %w", file, item.Path(), err)
 		}
@@ -155,7 +155,7 @@ func isUnsafePathRune(char rune) bool {
 	return char == '\\' || char < ' ' || char == 0x7f
 }
 
-func workspacePath(raw string) (string, error) {
+func WorkspacePath(raw string) (string, error) {
 	trimmed := strings.TrimSuffix(strings.TrimSpace(raw), "/")
 	clean := path.Clean(trimmed)
 	if trimmed == "" || path.IsAbs(clean) || clean == "." || clean == ".." || strings.HasPrefix(clean, "../") || strings.ContainsFunc(raw, isUnsafePathRune) {

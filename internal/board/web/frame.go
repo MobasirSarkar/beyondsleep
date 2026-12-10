@@ -34,7 +34,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, f frame) {
 		Alerts:  alerts(needs, now),
 		Head:    ui.PageHead{Title: f.title, Subtitle: f.subtitle, Tools: f.tools},
 		Body:    f.body,
-		Palette: ui.SearchPalette{Action: "/missions"},
+		Palette: ui.SearchPalette{Action: "/search", Results: "/search/results"},
 		Live:    "/events?" + url.Values{"page": {r.URL.RequestURI()}, "v": {strconv.FormatUint(view.Version, 10)}}.Encode(),
 	}
 	if sink, isSink := w.(*liveSink); isSink {
@@ -54,6 +54,14 @@ func (s *Server) problem(w http.ResponseWriter, r *http.Request, key, title stri
 	if queryErr, isQuery := errors.AsType[*query.Error](err); isQuery {
 		code = http.StatusBadRequest
 		state = ui.ErrorState{Title: "That filter does not work", Text: fmt.Sprintf("Check %q in the address.", queryErr.Key), Detail: queryErr.Error(), Retry: ui.WithLink{Link: ui.Link{Label: "Clear filters", Href: r.URL.Path}}}
+	}
+	if invalid, isInvalid := errors.AsType[*board.Invalid](err); isInvalid {
+		code = http.StatusUnprocessableEntity
+		state = ui.ErrorState{Title: "Nothing was written", Text: "Go back, fix the form and send it again.", Detail: invalid.Error(), Retry: ui.NoLink{}}
+	}
+	if exists, isExists := errors.AsType[*board.Exists](err); isExists {
+		code = http.StatusConflict
+		state = ui.ErrorState{Title: "Nothing was written", Text: exists.Name + " already exists; the board never overwrites a file.", Retry: ui.NoLink{}}
 	}
 	if bad, isBad := errors.AsType[*badRequest](err); isBad {
 		code = http.StatusBadRequest

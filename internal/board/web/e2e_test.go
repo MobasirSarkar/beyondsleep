@@ -50,7 +50,7 @@ func TestPagesInARealBrowser(t *testing.T) {
 	mission := arena.snapshot.Missions[0].ID
 	pages := []string{"/", "/missions", "/missions?state=won&sort=-lives_left", "/missions/" + mission, "/needs", "/bugs", "/bugs?severity=high",
 		"/bugs/view/api/2026-12-01-API-001-digest-email-never-sends.md", "/library", "/library/view/research/realtime/README.md",
-		"/library/view/research/realtime/2026-12-02-join-trace.html", "/reports", "/history", "/history?nights=14", "/base", "/quality", "/ui"}
+		"/library/view/research/realtime/2026-12-02-join-trace.html", "/reports", "/history", "/history?nights=14", "/base", "/quality", "/ui", "/search?q=digest", "/bugs/new"}
 	for _, width := range []int{1440, 375} {
 		browser.call(t, "Emulation.setDeviceMetricsOverride", map[string]any{"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": width < 600})
 		for _, path := range pages {
@@ -92,6 +92,26 @@ func TestPagesInARealBrowser(t *testing.T) {
 	browser.eval(t, `window.boardMarker = "saved"; document.querySelector('form[action="/make/save"] button').click(); "ok"`)
 	if got := browser.waitFor(t, `location.pathname.startsWith("/reports/view/") && document.querySelector("h1").textContent.startsWith("Week to")`); got != "saved" {
 		t.Errorf("saving a report opens it without a full load: %s", got)
+	}
+
+	browser.open(t, server.URL+"/missions")
+	browser.eval(t, `window.boardMarker = "palette"; document.dispatchEvent(new KeyboardEvent("keydown", {key: "k", ctrlKey: true})); const input = document.querySelector("dialog.palette input"); input.value = "digest"; input.dispatchEvent(new Event("input", {bubbles: true})); "ok"`)
+	if got := browser.waitFor(t, `document.querySelector("dialog.palette").open && document.activeElement.name === "q" && document.querySelector(".palette-results").textContent.includes("Digest email never sends")`); got != "palette" {
+		t.Errorf("Ctrl+K searches as you type: %s", got)
+	}
+	browser.eval(t, `document.querySelector('.palette-results a[href^="/bugs/view/"]').click(); "ok"`)
+	if got := browser.waitFor(t, `location.pathname.startsWith("/bugs/view/api/") && !document.querySelector("dialog.palette").open`); got != "palette" {
+		t.Errorf("a palette hit opens without a full load: %s", got)
+	}
+
+	browser.open(t, server.URL+"/bugs/new")
+	browser.eval(t, `window.boardMarker = "bug"; const f = document.querySelector('form[action="/bugs/new"]'); f.title.value = "Badge list loads twice"; f.repo.value = "api"; f.where.value = "lib/badges.ex:10"; f.what.value = "Two queries run."; f.check.value = "Count queries."; f.requestSubmit(); "ok"`)
+	if got := browser.waitFor(t, `location.pathname === "/bugs/view/api/2026-12-11-api-003-badge-list-loads-twice.md"`); got != "bug" {
+		t.Errorf("a new bug opens without a full load: %s", got)
+	}
+	browser.eval(t, `document.querySelector('form[action="/missions/drafts"]').requestSubmit(); "ok"`)
+	if got := browser.waitFor(t, `location.pathname === "/base" && document.querySelector('[data-region="drafts"]').textContent.includes("ready to start")`); got != "bug" {
+		t.Errorf("a draft shows on Base: %s", got)
 	}
 
 	browser.open(t, server.URL+"/missions")

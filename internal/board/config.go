@@ -19,6 +19,7 @@ type Config struct {
 	Bugs      Place
 	Reports   Place
 	Pins      Place
+	Missions  Place
 	External  []string
 }
 
@@ -53,7 +54,7 @@ const (
 )
 
 var (
-	configKeys = []string{"arena", "refresh", "workspace", "bugs", "reports", "pins", "external"}
+	configKeys = []string{"arena", "refresh", "workspace", "bugs", "reports", "pins", "missions", "external"}
 	arenaKeys  = []string{"host", "dir"}
 )
 
@@ -82,7 +83,7 @@ func ParseConfig(raw []byte, home string) (Config, error) {
 		return Config{}, err
 	}
 	config := Config{Arena: arena, Refresh: refresh, Workspace: workspace}
-	for key, target := range map[string]*Place{"bugs": &config.Bugs, "reports": &config.Reports, "pins": &config.Pins} {
+	for key, target := range map[string]*Place{"bugs": &config.Bugs, "reports": &config.Reports, "pins": &config.Pins, "missions": &config.Missions} {
 		folder, err := readInside(fields.Field(key), key, workspace)
 		if err != nil {
 			return Config{}, err
