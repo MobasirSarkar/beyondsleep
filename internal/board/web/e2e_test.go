@@ -120,7 +120,34 @@ func findChrome() string {
 	return ""
 }
 
+const (
+	chromeStartLimit = 60 * time.Second
+	chromeCallLimit  = 15 * time.Second
+	chromeOutputCap  = 64 << 10
+)
+
+type chromeOutput struct {
+	mu   sync.Mutex
+	text []byte
+}
+
+func (o *chromeOutput) Write(chunk []byte) (int, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.text = append(o.text, chunk[:min(len(chunk), max(0, chromeOutputCap-len(o.text)))]...)
+	return len(chunk), nil
+}
+
+func (o *chromeOutput) String() string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return string(o.text)
+}
+
 type browser struct {
+	output   chromeOutput
+	exited   chan struct{}
+	exitErr  error
 	write    *os.File
 	session  string
 	mu       sync.Mutex
@@ -157,17 +184,22 @@ func launch(t *testing.T, chrome string) *browser {
 		"--disable-gpu", "--no-sandbox", "--disable-extensions", "--user-data-dir="+profile, "about:blank")
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + profile}
 	command.ExtraFiles = []*os.File{toChrome, fromChrome}
+	b := &browser{write: ourWrite, waiting: map[int]chan cdpMessage{}, loaded: make(chan struct{}, 16), exited: make(chan struct{})}
+	command.Stdout, command.Stderr = &b.output, &b.output
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
 	_ = toChrome.Close()
 	_ = fromChrome.Close()
-	b := &browser{write: ourWrite, waiting: map[int]chan cdpMessage{}, loaded: make(chan struct{}, 16)}
+	go func() {
+		b.exitErr = command.Wait()
+		close(b.exited)
+	}()
 	go b.read(ourRead)
 	t.Cleanup(func() {
 		_ = ourWrite.Close()
 		_ = command.Process.Kill()
-		_ = command.Wait()
+		<-b.exited
 		_ = ourRead.Close()
 		for range 20 {
 			if os.RemoveAll(profile) == nil {
@@ -176,7 +208,7 @@ func launch(t *testing.T, chrome string) *browser {
 			time.Sleep(100 * time.Millisecond)
 		}
 	})
-	target := b.callBrowser(t, "Target.createTarget", map[string]any{"url": "about:blank"})
+	target := b.send(t, "", "Target.createTarget", map[string]any{"url": "about:blank"}, chromeStartLimit)
 	attached := b.callBrowser(t, "Target.attachToTarget", map[string]any{"targetId": target["targetId"], "flatten": true})
 	b.session, _ = attached["sessionId"].(string)
 	for _, domain := range []string{"Page.enable", "Runtime.enable", "Log.enable", "Network.enable"} {
@@ -251,7 +283,7 @@ func (b *browser) takeProblems() []string {
 	return problems
 }
 
-func (b *browser) send(t *testing.T, session, method string, params map[string]any) map[string]any {
+func (b *browser) send(t *testing.T, session, method string, params map[string]any, limit time.Duration) map[string]any {
 	t.Helper()
 	b.mu.Lock()
 	b.next++
@@ -272,20 +304,22 @@ func (b *browser) send(t *testing.T, session, method string, params map[string]a
 			t.Fatalf("%s: %v", method, message.Error)
 		}
 		return message.Result
-	case <-time.After(15 * time.Second):
-		t.Fatalf("%s: no answer from Chrome", method)
+	case <-b.exited:
+		t.Fatalf("%s: Chrome exited: %v\nChrome output:\n%s", method, b.exitErr, b.output.String())
+	case <-time.After(limit):
+		t.Fatalf("%s: no answer from Chrome in %s\nChrome output:\n%s", method, limit, b.output.String())
 	}
 	return nil
 }
 
 func (b *browser) callBrowser(t *testing.T, method string, params map[string]any) map[string]any {
 	t.Helper()
-	return b.send(t, "", method, params)
+	return b.send(t, "", method, params, chromeCallLimit)
 }
 
 func (b *browser) call(t *testing.T, method string, params map[string]any) map[string]any {
 	t.Helper()
-	return b.send(t, b.session, method, params)
+	return b.send(t, b.session, method, params, chromeCallLimit)
 }
 
 func (b *browser) open(t *testing.T, url string) pageState {
