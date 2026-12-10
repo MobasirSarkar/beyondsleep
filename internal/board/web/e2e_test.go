@@ -109,7 +109,7 @@ func TestPagesInARealBrowser(t *testing.T) {
 		}
 	}
 	browser.open(t, server.URL+"/")
-	browser.eval(t, `window.boardMarker = "kept"; document.querySelector('nav a[href="/missions"], a[href="/missions"]').click(); "ok"`)
+	browser.eval(t, `window.boardMarker = "kept"; setTimeout(() => document.querySelector('nav a[href="/missions"], a[href="/missions"]').click()); "ok"`)
 	moved := browser.eval(t, `new Promise(done => { const start = Date.now(); const tick = () => {
 		if (location.pathname === "/missions" && document.querySelector("h1").textContent === "Missions") return done(String(window.boardMarker));
 		if (Date.now() - start > 5000) return done("timeout " + location.pathname);
@@ -122,7 +122,7 @@ func TestPagesInARealBrowser(t *testing.T) {
 	}
 
 	browser.open(t, server.URL+"/history")
-	browser.eval(t, `window.boardMarker = "saved"; document.querySelector('form[action="/make/save"] button').click(); "ok"`)
+	browser.eval(t, `window.boardMarker = "saved"; setTimeout(() => document.querySelector('form[action="/make/save"] button').click()); "ok"`)
 	if got := browser.waitFor(t, `location.pathname.startsWith("/reports/view/") && document.querySelector("h1").textContent.startsWith("Week to")`); got != "saved" {
 		t.Errorf("saving a report opens it without a full load: %s", got)
 	}
@@ -132,17 +132,17 @@ func TestPagesInARealBrowser(t *testing.T) {
 	if got := browser.waitFor(t, `document.querySelector("dialog.palette").open && document.activeElement.name === "q" && document.querySelector(".palette-results").textContent.includes("Digest email never sends") && document.querySelector('.palette-results a[href^="/bugs/view/"]')["htmx-internal-data"]?.boosted`); got != "palette" {
 		t.Errorf("Ctrl+K searches as you type: %s", got)
 	}
-	browser.eval(t, `document.querySelector('.palette-results a[href^="/bugs/view/"]').click(); "ok"`)
+	browser.eval(t, `setTimeout(() => document.querySelector('.palette-results a[href^="/bugs/view/"]').click()); "ok"`)
 	if got := browser.waitFor(t, `location.pathname.startsWith("/bugs/view/api/") && !document.querySelector("dialog.palette").open`); got != "palette" {
 		t.Errorf("a palette hit opens without a full load: %s", got)
 	}
 
 	browser.open(t, server.URL+"/bugs/new")
-	browser.eval(t, `window.boardMarker = "bug"; const f = document.querySelector('form[action="/bugs/new"]'); f.title.value = "Badge list loads twice"; f.repo.value = "api"; f.where.value = "lib/badges.ex:10"; f.what.value = "Two queries run."; f.check.value = "Count queries."; f.requestSubmit(); "ok"`)
+	browser.eval(t, `window.boardMarker = "bug"; const f = document.querySelector('form[action="/bugs/new"]'); f.title.value = "Badge list loads twice"; f.repo.value = "api"; f.where.value = "lib/badges.ex:10"; f.what.value = "Two queries run."; f.check.value = "Count queries."; setTimeout(() => f.requestSubmit()); "ok"`)
 	if got := browser.waitFor(t, `location.pathname === "/bugs/view/api/2026-12-11-api-003-badge-list-loads-twice.md"`); got != "bug" {
 		t.Errorf("a new bug opens without a full load: %s", got)
 	}
-	browser.eval(t, `document.querySelector('form[action="/missions/drafts"]').requestSubmit(); "ok"`)
+	browser.eval(t, `setTimeout(() => document.querySelector('form[action="/missions/drafts"]').requestSubmit()); "ok"`)
 	if got := browser.waitFor(t, `location.pathname === "/base" && document.querySelector('[data-region="drafts"]').textContent.includes("ready to start")`); got != "bug" {
 		t.Errorf("a draft shows on Base: %s", got)
 	}
