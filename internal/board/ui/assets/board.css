@@ -365,7 +365,7 @@ details.menu>summary::-webkit-details-marker{display:none}
 .doc-card .sub code{max-width:320px;overflow:hidden;text-overflow:ellipsis}
 .doc-card .end{grid-row:span 2;display:flex;gap:6px;align-items:center}
 .viewer{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:24px;align-items:start}
-.prose{max-width:75ch;font-size:15px;line-height:1.65;color:var(--ink)}
+.prose{max-width:75ch;font-size:15px;line-height:1.65;color:var(--ink);overflow-wrap:anywhere}
 .prose h1{font-size:24px;letter-spacing:-.02em;margin:0 0 12px}
 .prose h2{font-size:19px;margin:32px 0 8px;letter-spacing:-.01em}
 .prose h3{font-size:16px;margin:24px 0 6px}

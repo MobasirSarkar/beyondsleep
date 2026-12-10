@@ -59,7 +59,12 @@ func (Unviewable) isDocBody()       {}
 type DocOutline struct{ Headings []Link }
 
 var markdown = goldmark.New(
-	goldmark.WithExtensions(extension.GFM),
+	goldmark.WithExtensions(
+		extension.Linkify,
+		extension.Strikethrough,
+		extension.TaskList,
+		extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
+	),
 	goldmark.WithParserOptions(parser.WithAutoHeadingID()),
 )
 
