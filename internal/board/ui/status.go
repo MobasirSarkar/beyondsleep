@@ -82,12 +82,6 @@ type Badge struct {
 	Tone Tone
 }
 
-type Person struct {
-	Badge Badge
-	Title string
-	Sub   string
-}
-
 func (Tag) componentName() string            { return "tag" }
 func (Pill) componentName() string           { return "pill" }
 func (Hearts) componentName() string         { return "hearts" }
@@ -97,4 +91,3 @@ func (GoalList) componentName() string       { return "goal-list" }
 func (Staleness) componentName() string      { return "staleness" }
 func (UnreadableRows) componentName() string { return "unreadable-rows" }
 func (Badge) componentName() string          { return "badge" }
-func (Person) componentName() string         { return "person" }

@@ -14,4 +14,3 @@
 
 {{define "badge"}}<span class="badge {{tone .Tone}}" aria-hidden="true">{{template "icon" (icon .Icon 18)}}</span>{{end}}
 
-{{define "person"}}<div class="person">{{render .Badge}}<div><b>{{.Title}}</b>{{if .Sub}}<small>{{.Sub}}</small>{{end}}</div></div>{{end}}

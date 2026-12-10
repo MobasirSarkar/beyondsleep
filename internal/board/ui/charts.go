@@ -31,13 +31,10 @@ type ChartViolet struct{}
 
 type ChartPink struct{}
 
-type ChartSage struct{}
-
 type ChartGrey struct{}
 
 func (ChartViolet) chartClass() string { return "violet" }
 func (ChartPink) chartClass() string   { return "pink" }
-func (ChartSage) chartClass() string   { return "sage" }
 func (ChartGrey) chartClass() string   { return "grey" }
 
 type Gauge struct {

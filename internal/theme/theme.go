@@ -75,10 +75,6 @@ func KeyNames() []string {
 	return keyNames[:]
 }
 
-func (k Key) String() string {
-	return keyNames[k]
-}
-
 func ParseWord(raw string) (Word, error) {
 	text, err := safetext.Line(raw, maxWordLength)
 	if err != nil {
