@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/board"
@@ -30,8 +32,13 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, f frame) {
 		Arena:   arenaState(view, now),
 		Alerts:  alerts(needs, now),
 		Head:    ui.PageHead{Title: f.title, Subtitle: f.subtitle, Tools: f.tools},
-		Body:    append([]ui.Component{ui.Staleness{State: arenaState(view, now)}}, f.body...),
+		Body:    f.body,
 		Palette: ui.SearchPalette{Action: "/missions"},
+		Live:    "/events?" + url.Values{"page": {r.URL.RequestURI()}, "v": {strconv.FormatUint(view.Version, 10)}}.Encode(),
+	}
+	if sink, isSink := w.(*liveSink); isSink {
+		sink.page = &page
+		return
 	}
 	code := f.code
 	if code == 0 {

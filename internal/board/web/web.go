@@ -48,6 +48,7 @@ func New(options Options) *Server {
 	server.mux.HandleFunc("GET /history", server.history)
 	server.mux.HandleFunc("GET /base", server.base)
 	server.mux.HandleFunc("GET /quality", server.quality)
+	server.mux.HandleFunc("GET /events", server.events)
 	server.mux.HandleFunc("/", server.notFound)
 	return server
 }

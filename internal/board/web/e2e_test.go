@@ -3,6 +3,7 @@ package web_test
 import (
 	"bufio"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"net/http/httptest"
 	"os"
@@ -40,9 +41,9 @@ func TestPagesInARealBrowser(t *testing.T) {
 		}
 		t.Skip("no Chrome found; set BEYOND_CHROME or install google-chrome to run the browser check")
 	}
-	handler, arena, _ := fixture(t)
+	handler, arena, feed := fixture(t)
 	server := httptest.NewServer(handler)
-	defer server.Close()
+	t.Cleanup(server.Close)
 	browser := launch(t, chrome)
 	mission := arena.snapshot.Missions[0].ID
 	pages := []string{"/", "/missions", "/missions?state=won&sort=-lives_left", "/missions/" + mission, "/needs", "/bugs", "/bugs?severity=high",
@@ -81,6 +82,30 @@ func TestPagesInARealBrowser(t *testing.T) {
 	for _, problem := range browser.takeProblems() {
 		t.Errorf("after htmx navigation: %s", problem)
 	}
+
+	browser.open(t, server.URL+"/missions")
+	browser.eval(t, `window.boardMarker = "live"; "ok"`)
+	arena.snapshot.Missions[0].Title = "Send the weekly digest email"
+	feed.Poll(t.Context())
+	if got := browser.waitFor(t, `document.querySelector("#r-missions").innerText.includes("Send the weekly digest email")`); got != "live" {
+		t.Errorf("a new snapshot swaps the mission table in place: %s", got)
+	}
+	arena.err = errors.New("ssh: connect to host arena: Connection refused")
+	feed.Poll(t.Context())
+	if got := browser.waitFor(t, `document.querySelector("#r-stale").innerText.includes("Connection refused") && document.querySelector("#r-arena").textContent.includes("stale")`); got != "live" {
+		t.Errorf("a lost Arena shows as stale without a reload: %s", got)
+	}
+	for _, problem := range browser.takeProblems() {
+		t.Errorf("during live updates: %s", problem)
+	}
+}
+
+func (b *browser) waitFor(t *testing.T, condition string) string {
+	t.Helper()
+	return b.eval(t, `new Promise(done => { const start = Date.now(); const tick = () => {
+		if (`+condition+`) return done(String(window.boardMarker));
+		if (Date.now() - start > 5000) return done("timeout");
+		setTimeout(tick, 50); }; tick(); })`)
 }
 
 func findChrome() string {

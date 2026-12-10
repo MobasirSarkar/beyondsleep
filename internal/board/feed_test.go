@@ -53,12 +53,23 @@ func TestFeedMergesPagesAndTracksHealth(t *testing.T) {
 	if _, waiting := feed.View().Health.(board.Waiting); !waiting {
 		t.Fatalf("a new feed waits: %#v", feed.View().Health)
 	}
-	changed := feed.Changed()
-	feed.Poll(t.Context())
+	seen := feed.View().Version
 	select {
-	case <-changed:
+	case <-feed.After(seen):
+		t.Fatal("no change yet")
 	default:
-		t.Fatal("a poll must signal a change")
+	}
+	waiting := feed.After(seen)
+	feed.Poll(t.Context())
+	for name, changed := range map[string]<-chan struct{}{"a waiting reader": waiting, "a late reader": feed.After(seen)} {
+		select {
+		case <-changed:
+		default:
+			t.Fatalf("%s must see the poll", name)
+		}
+	}
+	if feed.View().Version != seen+1 {
+		t.Fatalf("version: %d", feed.View().Version)
 	}
 	if down, isDown := feed.View().Health.(board.Down); !isDown || down.Problem != "ssh: no route" {
 		t.Fatalf("a failure before any snapshot is down: %#v", feed.View().Health)

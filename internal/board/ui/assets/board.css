@@ -418,3 +418,4 @@ th{padding-right:12px}
 .need .steps li>span{min-width:0}
 .region{display:grid;gap:16px;min-width:0}
 .region:empty{display:none}
+.slot{display:contents}

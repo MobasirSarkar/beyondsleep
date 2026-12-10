@@ -10,23 +10,22 @@
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"selfRequestsOnly":true}'>
 <script src="/assets/htmx.min.js" defer></script>
+<script src="/assets/htmx-sse.js" defer></script>
 <script src="/assets/board.js" defer></script>
 </head>
 <body hx-boost="true">
 <a class="skip" href="#main">Skip to content</a>
-<div class="wrap">
+{{$slots := .Slots}}<div class="wrap"{{if .Live}} hx-ext="sse" sse-connect="{{.Live}}"{{end}}>
 <header class="nav">
   <a class="logo" href="/" aria-label="Mission Board home">{{template "icon" (icon iconMoonLogo 20)}}Mission Board</a>
-  <nav class="tabs" aria-label="Sections">
-    {{range .Nav.Items}}<a href="{{.Href}}"{{if eq .Key $.Nav.Current}} aria-current="page"{{end}}>{{.Label}}{{if gt .Count 0}}<span class="dot" aria-label="{{.Count}} waiting">{{.Count}}</span>{{end}}</a>{{end}}
-  </nav>
+  {{render (index $slots 0)}}
   <div class="nav-end">
     <button class="icon-btn" type="button" data-palette aria-label="Search (Ctrl+K)">{{template "icon" (icon iconSearch 18)}}</button>
-    {{render .Alerts}}
-    {{with arena .Arena}}<div class="arena" role="status"><span class="{{.Dot}}" aria-hidden="true"></span><span class="hide-s"><b>{{.Status}}</b>{{.Host}} · {{.Detail}}</span></div>{{end}}
+    {{render (index $slots 1)}}
+    {{render (index $slots 2)}}
   </div>
 </header>
-{{render (staleness .Arena)}}
+{{render (index $slots 3)}}
 <main id="main">
 {{render .Head}}
 {{range .Body}}{{render .}}{{end}}
@@ -43,7 +42,15 @@
 
 {{define "cluster"}}<div class="cluster">{{range .Items}}{{render .}}{{end}}</div>{{end}}
 
-{{define "region"}}<div id="r-{{.ID}}" class="region" data-region="{{.ID}}">{{range .Body}}{{render .}}{{end}}</div>{{end}}
+{{define "nav"}}<nav class="tabs" aria-label="Sections">
+    {{range .Items}}<a href="{{.Href}}"{{if eq .Key $.Current}} aria-current="page"{{end}}>{{.Label}}{{if gt .Count 0}}<span class="dot" aria-label="{{.Count}} waiting">{{.Count}}</span>{{end}}</a>{{end}}
+  </nav>{{end}}
+
+{{define "arena-badge"}}{{with arena .State}}<div class="arena" role="status"><span class="{{.Dot}}" aria-hidden="true"></span><span class="hide-s"><b>{{.Status}}</b>{{.Host}} · {{.Detail}}</span></div>{{end}}{{end}}
+
+{{define "slot"}}<div id="r-{{.ID}}" class="slot" sse-swap="r-{{.ID}}" hx-swap="innerHTML">{{range .Body}}{{render .}}{{end}}</div>{{end}}
+
+{{define "region"}}<div id="r-{{.ID}}" class="region" data-region="{{.ID}}" sse-swap="r-{{.ID}}" hx-swap="innerHTML">{{range .Body}}{{render .}}{{end}}</div>{{end}}
 
 {{define "grid"}}<section class="row {{columns .Columns}}">{{range .Items}}{{render .}}{{end}}</section>{{end}}
 
