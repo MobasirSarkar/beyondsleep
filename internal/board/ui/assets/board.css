@@ -503,3 +503,4 @@ td{padding:8px 12px 8px 0}
 .fgroup .range{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .fgroup .range.days{grid-template-columns:minmax(0,1fr)}
 .field-in{min-width:0}
+.btn:disabled,.btn:disabled:hover,.btn.primary:disabled,.btn.primary:disabled:hover{background:#eceef0;color:#9da2aa;box-shadow:var(--shadow);cursor:default;transform:none}

@@ -49,3 +49,18 @@ document.addEventListener("htmx:sseMessage", (event) => {
 document.addEventListener("animationend", (event) => {
   if (event.animationName === "changed") event.target.classList.remove("changed");
 });
+function filterState(form) {
+  return new URLSearchParams(new FormData(form)).toString();
+}
+function syncFilters() {
+  for (const form of document.querySelectorAll("form.filterbar")) {
+    const apply = form.querySelector("[data-filter-apply]");
+    if (!apply) continue;
+    form.dataset.applied ??= filterState(form);
+    apply.disabled = filterState(form) === form.dataset.applied;
+  }
+}
+document.addEventListener("input", (event) => { if (event.target.closest("form.filterbar")) syncFilters(); });
+document.addEventListener("change", (event) => { if (event.target.closest("form.filterbar")) syncFilters(); });
+document.addEventListener("DOMContentLoaded", syncFilters);
+document.addEventListener("htmx:load", syncFilters);
