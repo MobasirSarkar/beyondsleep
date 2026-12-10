@@ -37,4 +37,6 @@ func (ActiveFilters) componentName() string { return "active-filters" }
 func (SearchBox) componentName() string     { return "search-box" }
 func (Text) componentName() string          { return "text" }
 func (Mono) componentName() string          { return "mono" }
+func (PlainText) componentName() string     { return "plain-text" }
+func (Blank) componentName() string         { return "blank" }
 func (Progress) componentName() string      { return "progress" }

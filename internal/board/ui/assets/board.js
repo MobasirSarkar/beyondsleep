@@ -39,3 +39,28 @@ function openPalette() {
   dialog.showModal();
   dialog.querySelector("input").focus();
 }
+document.addEventListener("htmx:sseMessage", (event) => {
+  const region = event.detail.elt;
+  if (!region || !region.classList.contains("region") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  region.classList.remove("changed");
+  void region.offsetWidth;
+  region.classList.add("changed");
+});
+document.addEventListener("animationend", (event) => {
+  if (event.animationName === "changed") event.target.classList.remove("changed");
+});
+function filterState(form) {
+  return new URLSearchParams(new FormData(form)).toString();
+}
+function syncFilters() {
+  for (const form of document.querySelectorAll("form.filterbar")) {
+    const apply = form.querySelector("[data-filter-apply]");
+    if (!apply) continue;
+    form.dataset.applied ??= filterState(form);
+    apply.disabled = filterState(form) === form.dataset.applied;
+  }
+}
+document.addEventListener("input", (event) => { if (event.target.closest("form.filterbar")) syncFilters(); });
+document.addEventListener("change", (event) => { if (event.target.closest("form.filterbar")) syncFilters(); });
+document.addEventListener("DOMContentLoaded", syncFilters);
+document.addEventListener("htmx:load", syncFilters);

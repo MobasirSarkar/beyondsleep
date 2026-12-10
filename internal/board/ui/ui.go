@@ -88,7 +88,6 @@ func (r *Renderer) funcs() template.FuncMap {
 		"staleness":    func(s ArenaState) Staleness { return Staleness{State: s} },
 		"fileLink":     fileLink,
 		"commandChip":  func(command string) CommandChip { return CommandChip{Command: command} },
-		"iconMoonLogo": func() Icon { return IconMoon },
 		"iconSearch":   func() Icon { return IconMagnifyingGlass },
 		"iconWifiOff":  func() Icon { return IconWifiSlash },
 		"iconCopy":     func() Icon { return IconCopy },
