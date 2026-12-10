@@ -96,7 +96,7 @@ func TestPagesInARealBrowser(t *testing.T) {
 
 	browser.open(t, server.URL+"/missions")
 	browser.eval(t, `window.boardMarker = "palette"; document.dispatchEvent(new KeyboardEvent("keydown", {key: "k", ctrlKey: true})); const input = document.querySelector("dialog.palette input"); input.value = "digest"; input.dispatchEvent(new Event("input", {bubbles: true})); "ok"`)
-	if got := browser.waitFor(t, `document.querySelector("dialog.palette").open && document.activeElement.name === "q" && document.querySelector(".palette-results").textContent.includes("Digest email never sends")`); got != "palette" {
+	if got := browser.waitFor(t, `document.querySelector("dialog.palette").open && document.activeElement.name === "q" && document.querySelector(".palette-results").textContent.includes("Digest email never sends") && document.querySelector('.palette-results a[href^="/bugs/view/"]')["htmx-internal-data"]?.boosted`); got != "palette" {
 		t.Errorf("Ctrl+K searches as you type: %s", got)
 	}
 	browser.eval(t, `document.querySelector('.palette-results a[href^="/bugs/view/"]').click(); "ok"`)
