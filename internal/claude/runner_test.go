@@ -138,7 +138,7 @@ func TestCheckpointInvocationIsReadOnly(t *testing.T) {
 			t.Errorf("missing %q in %s", want, joined)
 		}
 	}
-	for _, forbidden := range []string{"Edit", "Write", "auto"} {
+	for _, forbidden := range []string{"Edit", "Write", "auto", "bypassPermissions"} {
 		if strings.Contains(joined, forbidden) {
 			t.Errorf("checkpoint arguments allow %q: %s", forbidden, joined)
 		}
@@ -216,6 +216,9 @@ func TestPlayRunsLoadPacks(t *testing.T) {
 		if !strings.Contains(args, want) {
 			t.Errorf("missing %q in %s", want, args)
 		}
+	}
+	if !strings.Contains(args, "--permission-mode bypassPermissions --permission-prompts none") {
+		t.Errorf("players run unattended in bypass mode; hooks stay the limit: %s", args)
 	}
 	plain := strings.Join(play(t, claude.NewSession{}).Args, " ")
 	if strings.Contains(plain, "--plugin-dir") || strings.Contains(plain, "--append-system-prompt-file") {

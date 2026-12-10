@@ -63,7 +63,7 @@ func PlayInvocation(request PlayRequest) (Invocation, error) {
 	}
 	args := []string{"--print", flag, request.Session.String()}
 	args = append(args, commonFlags(request.Budget)...)
-	args = append(args, "--permission-mode", "auto", "--permission-prompts", "none")
+	args = append(args, "--permission-mode", "bypassPermissions", "--permission-prompts", "none")
 	for _, dir := range request.Packs.PluginDirs {
 		args = append(args, "--plugin-dir", dir)
 	}
