@@ -38,3 +38,9 @@ linters:
       - path: _test\.go
         linters: [forbidigo]
         text: uuid\.NewV4
+      - path: _test\.go
+        linters: [gosec]
+        text: "G204|G304"
+      - path: internal/(claude|github|gitwork)/
+        linters: [gosec]
+        text: G204

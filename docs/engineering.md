@@ -161,7 +161,7 @@ Everything outside the engine is untrusted: mission files, pack files, config, `
 ### Input
 
 - Every input has a size limit, read through `io.LimitReader`: mission files, config, `gh` output, `claude` stream-json lines, CI log tails and socket messages.
-- Decoding is strict: unknown fields and duplicate names are errors (`yaml` `KnownFields`, `json/v2` `RejectUnknownMembers`).
+- Decoding of our own formats is strict: unknown fields, duplicate keys, anchors, aliases and custom tags are errors. Output of outside tools (`claude`, `gh`) changes between versions, so adapters decode only the fields they use and parse each one into its type.
 - Every value is parsed into its type at the edge. Parse failures are typed errors; nothing is half-accepted.
 - Every parser has a fuzz test.
 
