@@ -147,6 +147,55 @@ SQLite in WAL mode. One writer, many readers.
 - Subprocesses use `exec.CommandContext` with `Setpgid`, a `Cancel` that sends SIGTERM to the process group, and a `WaitDelay`. No orphan `claude` or `gh` process survives the engine.
 - Shutdown order: stop accepting work, signal players and wait, flush the last batch, close the database, wait for every goroutine.
 
+## Security
+
+Everything outside the engine is untrusted: mission files, pack files, config, `gh` output, `claude` output, CI logs, pull request text and every socket message. A player is an agent that reads untrusted text, so it is untrusted too.
+
+### Commands
+
+- Never start a shell. Every subprocess runs through `exec.CommandContext` with an argument list. No `sh -c`, `bash -c` or `eval`, anywhere.
+- No untrusted value becomes a program name or a flag. Values that reach `git` or `gh` come after `--`, or are parsed types that cannot start with `-`.
+- Boss-level commands are fixed argument lists from your pack. Players fill typed parameters only. See [packs](packs.md#boss-levels).
+- `recap.command` is an argument list in config, never a shell string.
+
+### Input
+
+- Every input has a size limit, read through `io.LimitReader`: mission files, config, `gh` output, `claude` stream-json lines, CI log tails and socket messages.
+- Decoding is strict: unknown fields and duplicate names are errors (`yaml` `KnownFields`, `json/v2` `RejectUnknownMembers`).
+- Every value is parsed into its type at the edge. Parse failures are typed errors; nothing is half-accepted.
+- Every parser has a fuzz test.
+
+### Files
+
+- All file access under the base repo, worktrees and the state folder goes through `os.Root`, so no path escapes its folder.
+- Mission slugs, branch names and pack paths are parsed types. A `..`, an absolute path or a leading `-` is rejected.
+- The state folder is `0700`; the database and socket are `0600`.
+
+### The socket
+
+- The Unix socket lives in the state folder. `serve` checks the peer's user id (`SO_PEERCRED`) and refuses any other user.
+- Each player gets a random run token in its environment. A socket request must carry it, so one player cannot act for another mission.
+- One request per connection, with a size limit and a read deadline.
+
+### Secrets
+
+- The engine holds no tokens. `claude`, `gh` and `git` use their own logins.
+- Players get an explicit environment allow-list, never the engine's full environment.
+- Logs, events and the recap never contain environment values, tokens or socket run tokens.
+
+### Output
+
+- Text from players, CI logs and pull requests is stripped of terminal control characters before it reaches a terminal, so it cannot move the cursor, change the title or hide lines.
+- Untrusted text placed in a prompt is fenced and labelled as data.
+
+### SQL
+
+- Parameters only. No SQL is ever built from strings.
+
+### Dependencies
+
+- As few as possible. `govulncheck` and `gosec` run in CI.
+
 ## Testing
 
 - `engine.Decide` is table-tested: every state against every observation.
@@ -159,5 +208,6 @@ SQLite in WAL mode. One writer, many readers.
 
 - `go test -race ./...`
 - `go vet ./...`
+- `govulncheck ./...` and `gosec ./...`
 - golangci-lint: `gochecksumtype` (exhaustive sum-type switches), `exhaustive` (enum switches), `contextcheck`, `depguard` (bans `encoding/json`), `forbidigo` (bans `uuid.New`, `uuid.NewV4`).
 - `tools/beyondlint`, a small `go/analysis` pass for what linters cannot see: bare `go` statements, `bool` fields and parameters in `engine` and `types`, and `any`, `interface{}` or `map[string]any` in domain code.

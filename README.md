@@ -78,7 +78,7 @@ How the engine is built, and the rules every change follows: [docs/engineering.m
 | `beyond approve <request>` | You | Runs an approved boss-level step under your own login |
 | `beyond reject <request> <reason>` | You | Returns the request to the player with your reason |
 | `beyond install --role base\|arena` | You | Sets up a machine |
-| `beyond boss <id> --run <command> --why <text>` | Player | Requests a boss level |
+| `beyond boss <id> --param <name>=<value> --why <text>` | Player | Requests a boss level |
 | `beyond bug <problem>` | Player | Reports a broken setup |
 
 ## Requirements

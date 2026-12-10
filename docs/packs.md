@@ -51,12 +51,13 @@ A boss level is a step that cannot be undone. Players can ask for it; only you c
 ```yaml
 - id: prod-tag
   title: Ship a production release
+  run: [gh, api, --method, POST, "repos/{repo}/git/refs", -f, "ref=refs/tags/{tag}", -f, "sha={sha}"]
+  params:
+    tag: release-tag
+    sha: commit-sha
   deny:
     - "Bash(git push * v*)"
     - "Bash(gh release create *)"
-  show:
-    - what will ship
-    - the CI run on the release commit
   rollback: Tag the previous release again.
 ```
 
@@ -64,9 +65,21 @@ A boss level is a step that cannot be undone. Players can ask for it; only you c
 |---|---|---|
 | `id` | yes | Used in mission `boss` lists and in `beyond boss` |
 | `title` | yes | Shown on the board and in the recap |
+| `run` | yes | The command, as a list of arguments. Never a shell string. |
+| `params` | no | Placeholders the player fills, each with a kind from the table below |
 | `deny` | no | [Claude Code permission rules](https://code.claude.com/docs/en/permissions.md) denied to every player |
-| `show` | no | What the player must attach to the request |
 | `rollback` | yes | How to undo the effect, or "none" if it cannot be undone |
+
+The command is fixed by your pack, not by the player. A player only supplies parameter values, and each value must parse as its kind. `{repo}` is filled by the engine from the mission.
+
+| Kind | Accepts |
+|---|---|
+| `commit-sha` | 40 lowercase hex characters |
+| `release-tag` | `v` and a semantic version: `v1.4.2` |
+| `pr-number` | a positive pull request number |
+| `branch` | a git branch name that does not start with `-` and has no `..` |
+
+A placeholder fills one argument and never splits into several. No value can add an argument, a flag or a shell word.
 
 ## The flow
 
@@ -77,17 +90,17 @@ sequenceDiagram
   participant You
   Player->>Player: tries a denied command
   Note over Player: Claude Code denies it and shows the reason
-  Player->>Engine: beyond boss prod-tag --run "<exact command>" --why "<text>"
-  Engine->>Engine: queue the request
+  Player->>Engine: beyond boss prod-tag --param tag=v1.4.2 --param sha=<sha> --why "<text>"
+  Engine->>Engine: parse each value as its kind, queue the request
   Engine->>You: listed in the daily recap
   You->>Engine: beyond approve <request>
-  Engine->>Engine: run the exact command under your login
+  Engine->>Engine: show the final arguments, run them under your login
 ```
 
 1. The player hits a denied command. Claude Code shows the deny reason, and the player ends its work with a request. It never waits for an answer.
-2. The request holds the exact command, the reason and the items in `show`.
+2. The engine parses every parameter as its kind and rejects the request if one fails.
 3. The recap lists the request. Nothing asks you at night.
-4. `beyond approve <request>` runs on your base machine, under your own login, in a clean checkout of the mission repo. `beyond reject <request> <reason>` resumes the player with your reason.
+4. `beyond approve <request>` runs on your base machine, under your own login, in a clean checkout of the mission repo. It prints the exact argument list first and runs it without a shell. `beyond reject <request> <reason>` resumes the player with your reason.
 
 ## Deny rules are not the hard limit
 
