@@ -1,19 +1,14 @@
 package mission
 
 import (
-	"errors"
 	"fmt"
-	"io"
-	"strconv"
-	"strings"
 	"time"
-
-	"go.yaml.in/yaml/v3"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/boss"
 	"github.com/MobasirSarkar/beyondsleep/internal/clock"
 	"github.com/MobasirSarkar/beyondsleep/internal/money"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+	"github.com/MobasirSarkar/beyondsleep/internal/yamlnode"
 )
 
 type settings struct {
@@ -26,94 +21,76 @@ type settings struct {
 	bosses   []boss.ID
 }
 
-type frontMatter struct {
-	Repo         yaml.Node `yaml:"repo"`
-	Base         yaml.Node `yaml:"base"`
-	By           yaml.Node `yaml:"by"`
-	MaxBudgetUSD yaml.Node `yaml:"max_budget_usd"`
-	Pace         yaml.Node `yaml:"pace"`
-	Lives        yaml.Node `yaml:"lives"`
-	Boss         yaml.Node `yaml:"boss"`
-}
+var frontMatterKeys = []string{"repo", "base", "by", "max_budget_usd", "pace", "lives", "boss"}
 
 func parseFrontMatter(head string, request ParseRequest) (settings, error) {
-	var raw frontMatter
-	decoder := yaml.NewDecoder(strings.NewReader(head))
-	decoder.KnownFields(true)
-	if err := decoder.Decode(&raw); err != nil && !errors.Is(err, io.EOF) {
+	fields, err := yamlnode.ParseDocument(head, frontMatterKeys)
+	if err != nil {
 		return settings{}, &FileError{Part: "front matter", Err: err}
 	}
-	return readSettings(raw, request)
-}
-
-func readSettings(raw frontMatter, request ParseRequest) (settings, error) {
-	repoName, err := readRepo(raw.Repo)
+	repoName, err := readRepo(fields.Field("repo"))
 	if err != nil {
 		return settings{}, err
 	}
-	base, err := readBase(raw.Base)
+	base, err := readBase(fields.Field("base"))
 	if err != nil {
 		return settings{}, err
 	}
-	deadline, err := readDeadline(raw.By, request)
+	deadline, err := readDeadline(fields.Field("by"), request)
 	if err != nil {
 		return settings{}, err
 	}
-	budget, err := readBudget(raw.MaxBudgetUSD, request.Defaults.Budget)
+	budget, err := readBudget(fields.Field("max_budget_usd"), request.Defaults.Budget)
 	if err != nil {
 		return settings{}, err
 	}
-	pace, err := readPace(raw.Pace, request.Defaults.Pace)
+	pace, err := readPace(fields.Field("pace"), request.Defaults.Pace)
 	if err != nil {
 		return settings{}, err
 	}
-	lives, err := readLives(raw.Lives, request.Defaults.Lives)
+	lives, err := readLives(fields.Field("lives"), request.Defaults.Lives)
 	if err != nil {
 		return settings{}, err
 	}
-	bosses, err := readBosses(raw.Boss)
+	bosses, err := readBosses(fields.Field("boss"))
 	if err != nil {
 		return settings{}, err
 	}
 	return settings{repo: repoName, base: base, deadline: deadline, budget: budget, pace: pace, lives: lives, bosses: bosses}, nil
 }
 
-func readRepo(node yaml.Node) (repo.Name, error) {
-	if isAbsent(node) {
+func readRepo(field yamlnode.Field) (repo.Name, error) {
+	switch value := field.(type) {
+	case yamlnode.Missing:
 		return repo.Name{}, fieldError("repo", fmt.Errorf("required"))
+	case yamlnode.Present:
+		return parseText(value.Node, repo.ParseName)
 	}
-	text, err := scalar("repo", node)
-	if err != nil {
-		return repo.Name{}, err
-	}
-	name, err := repo.ParseName(text)
-	return name, wrapField("repo", err)
+	return repo.Name{}, fieldError("repo", fmt.Errorf("unreadable"))
 }
 
-func readBase(node yaml.Node) (Base, error) {
-	if isAbsent(node) {
+func readBase(field yamlnode.Field) (Base, error) {
+	switch value := field.(type) {
+	case yamlnode.Missing:
 		return UseRepoBase{}, nil
+	case yamlnode.Present:
+		branch, err := parseText(value.Node, repo.ParseBranch)
+		if err != nil {
+			return nil, err
+		}
+		return UseBranch{Branch: branch}, nil
 	}
-	text, err := scalar("base", node)
-	if err != nil {
-		return nil, err
-	}
-	branch, err := repo.ParseBranch(text)
-	if err != nil {
-		return nil, wrapField("base", err)
-	}
-	return UseBranch{Branch: branch}, nil
+	return nil, fieldError("base", fmt.Errorf("unreadable"))
 }
 
-func readDeadline(node yaml.Node, request ParseRequest) (Deadline, error) {
-	if isAbsent(node) {
+func readDeadline(field yamlnode.Field, request ParseRequest) (Deadline, error) {
+	switch value := field.(type) {
+	case yamlnode.Missing:
 		return NewDeadline(request.Defaults.By.Next(request.Now, request.Zone)), nil
+	case yamlnode.Present:
+		return parseText(value.Node, func(text string) (Deadline, error) { return resolveBy(text, request) })
 	}
-	text, err := scalar("by", node)
-	if err != nil {
-		return Deadline{}, err
-	}
-	return resolveBy(text, request)
+	return Deadline{}, fieldError("by", fmt.Errorf("unreadable"))
 }
 
 func resolveBy(text string, request ParseRequest) (Deadline, error) {
@@ -122,94 +99,78 @@ func resolveBy(text string, request ParseRequest) (Deadline, error) {
 	}
 	at, err := time.Parse(time.RFC3339, text)
 	if err != nil {
-		return Deadline{}, fieldError("by", fmt.Errorf("%q: use HH:MM or an RFC 3339 time", text))
+		return Deadline{}, fmt.Errorf("%q: use HH:MM or an RFC 3339 time", text)
 	}
 	if !at.After(request.Now) {
-		return Deadline{}, fieldError("by", fmt.Errorf("%q is in the past", text))
+		return Deadline{}, fmt.Errorf("%q is in the past", text)
 	}
 	return NewDeadline(at), nil
 }
 
-func readBudget(node yaml.Node, fallback money.USD) (money.USD, error) {
-	if isAbsent(node) {
+func readBudget(field yamlnode.Field, fallback money.USD) (money.USD, error) {
+	switch value := field.(type) {
+	case yamlnode.Missing:
 		return fallback, nil
+	case yamlnode.Present:
+		return parseText(value.Node, money.ParseUSD)
 	}
-	text, err := scalar("max_budget_usd", node)
-	if err != nil {
-		return money.USD{}, err
-	}
-	budget, err := money.ParseUSD(text)
-	return budget, wrapField("max_budget_usd", err)
+	return money.USD{}, fieldError("max_budget_usd", fmt.Errorf("unreadable"))
 }
 
-func readPace(node yaml.Node, fallback Pace) (Pace, error) {
-	if isAbsent(node) {
+func readPace(field yamlnode.Field, fallback Pace) (Pace, error) {
+	switch value := field.(type) {
+	case yamlnode.Missing:
 		return fallback, nil
+	case yamlnode.Present:
+		return parseText(value.Node, ParsePace)
 	}
-	text, err := scalar("pace", node)
-	if err != nil {
-		return nil, err
-	}
-	pace, err := ParsePace(text)
-	return pace, wrapField("pace", err)
+	return nil, fieldError("pace", fmt.Errorf("unreadable"))
 }
 
-func readLives(node yaml.Node, fallback Lives) (Lives, error) {
-	if isAbsent(node) {
+func readLives(field yamlnode.Field, fallback Lives) (Lives, error) {
+	switch value := field.(type) {
+	case yamlnode.Missing:
 		return fallback, nil
+	case yamlnode.Present:
+		return parseText(value.Node, ParseLivesText)
 	}
-	text, err := scalar("lives", node)
-	if err != nil {
-		return Lives{}, err
-	}
-	count, err := strconv.ParseInt(text, 10, 8)
-	if err != nil {
-		return Lives{}, fieldError("lives", fmt.Errorf("%q is not a whole number", text))
-	}
-	lives, err := ParseLives(count)
-	return lives, wrapField("lives", err)
+	return Lives{}, fieldError("lives", fmt.Errorf("unreadable"))
 }
 
-func readBosses(node yaml.Node) ([]boss.ID, error) {
-	if isAbsent(node) {
+func readBosses(field yamlnode.Field) ([]boss.ID, error) {
+	switch value := field.(type) {
+	case yamlnode.Missing:
 		return nil, nil
+	case yamlnode.Present:
+		return parseBossList(value.Node)
 	}
-	if node.Kind != yaml.SequenceNode || node.Anchor != "" {
-		return nil, fieldError("boss", fmt.Errorf("use a list such as [prod-tag]"))
+	return nil, fieldError("boss", fmt.Errorf("unreadable"))
+}
+
+func parseBossList(node yamlnode.Node) ([]boss.ID, error) {
+	items, err := node.List()
+	if err != nil {
+		return nil, fieldError("boss", err)
 	}
-	bosses := make([]boss.ID, 0, len(node.Content))
-	for _, item := range node.Content {
-		text, err := scalar("boss", *item)
+	bosses := make([]boss.ID, 0, len(items))
+	for _, item := range items {
+		id, err := parseText(item, boss.ParseID)
 		if err != nil {
 			return nil, err
-		}
-		id, err := boss.ParseID(text)
-		if err != nil {
-			return nil, wrapField("boss", err)
 		}
 		bosses = append(bosses, id)
 	}
 	return bosses, nil
 }
 
-func isAbsent(node yaml.Node) bool {
-	return node.Kind == 0
-}
-
-func scalar(field string, node yaml.Node) (string, error) {
-	if node.Kind != yaml.ScalarNode || node.Anchor != "" || node.Tag == "!!null" {
-		return "", fieldError(field, fmt.Errorf("use a single plain value"))
+func parseText[T any](node yamlnode.Node, parse func(string) (T, error)) (T, error) {
+	value, err := yamlnode.ParseText(node, parse)
+	if err != nil {
+		return value, fieldError(node.Path(), err)
 	}
-	return node.Value, nil
+	return value, nil
 }
 
 func fieldError(field string, err error) error {
 	return &FileError{Part: "front matter: " + field, Err: err}
-}
-
-func wrapField(field string, err error) error {
-	if err == nil {
-		return nil
-	}
-	return fieldError(field, err)
 }

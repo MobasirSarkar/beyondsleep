@@ -21,6 +21,14 @@ func ParseLives(raw int64) (Lives, error) {
 	return Lives{left: uint8(raw)}, nil
 }
 
+func ParseLivesText(raw string) (Lives, error) {
+	count, err := strconv.ParseInt(raw, 10, 8)
+	if err != nil {
+		return Lives{}, &ParseError{Input: raw, Reason: "lives is a whole number"}
+	}
+	return ParseLives(count)
+}
+
 func (l Lives) Use() LifeUse {
 	if l.left == 0 {
 		return OutOfLives{}
