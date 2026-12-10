@@ -13,41 +13,9 @@ import (
 	"time"
 )
 
-type Repo struct {
-	Name    string
-	Branch  string
-	Changed int
-	Track   Tracking
-}
-
-//sumtype:decl
-type Tracking interface{ isTracking() }
-
-type Tracked struct {
-	Upstream string
-	Ahead    int
-	Behind   int
-	Unpushed []Commit
-}
-
-type NoUpstream struct{}
-
-type RepoError struct{ Problem string }
-
 func (Tracked) isTracking()    {}
 func (NoUpstream) isTracking() {}
 func (RepoError) isTracking()  {}
-
-type Commit struct {
-	Hash    string
-	Subject string
-	At      time.Time
-}
-
-const (
-	gitTimeout   = 5 * time.Second
-	shownCommits = 20
-)
 
 func ReadRepos(ctx context.Context, workspace string) ([]Repo, error) {
 	entries, err := os.ReadDir(workspace)
@@ -142,11 +110,6 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 		return "", err
 	}
 	return string(out), nil
-}
-
-type gitError struct {
-	err    error
-	stderr string
 }
 
 func (e *gitError) Error() string {

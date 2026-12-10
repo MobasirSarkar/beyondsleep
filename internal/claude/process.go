@@ -12,28 +12,10 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/pkg/proc"
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
-
-type Runner struct {
-	binary string
-	env    []string
-}
-
-type Invocation struct {
-	Dir    string
-	Args   []string
-	Prompt string
-	Env    []string
-}
-
-type RunError struct {
-	Stage string
-	Err   error
-}
 
 func (e *RunError) Error() string {
 	return fmt.Sprintf("claude: %s: %v", e.Stage, e.Err)
@@ -42,12 +24,6 @@ func (e *RunError) Error() string {
 func (e *RunError) Unwrap() error {
 	return e.Err
 }
-
-const (
-	stopGrace       = 30 * time.Second
-	maxLineBytes    = 4 << 20
-	stderrTailBytes = 8 << 10
-)
 
 func NewRunner(binary string, lookup func(string) (string, bool)) *Runner {
 	return &Runner{binary: binary, env: proc.AllowedEnv(lookup)}
@@ -122,11 +98,6 @@ func classify(ctx context.Context, result Result, err error, stderr string) (Res
 		result.Exit = Crashed{Detail: crashed.Detail + ": " + stderr}
 	}
 	return result, nil
-}
-
-type tail struct {
-	limit int
-	data  []byte
 }
 
 func (t *tail) Write(chunk []byte) (int, error) {

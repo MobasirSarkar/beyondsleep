@@ -11,34 +11,9 @@ import (
 	"time"
 )
 
-type Request struct {
-	Kind    string `json:"kind"`
-	Slug    string `json:"slug,omitzero"`
-	File    string `json:"file,omitzero"`
-	Token   string `json:"token,omitzero"`
-	Problem string `json:"problem,omitzero"`
-}
-
-type Response struct {
-	Status  string `json:"status"`
-	Message string `json:"message"`
-}
-
-type RemoteError struct{ Message string }
-
 func (e *RemoteError) Error() string {
 	return "beyond serve: " + e.Message
 }
-
-const (
-	KindStart = "start"
-	KindBug   = "bug"
-	StatusOK  = "ok"
-	StatusErr = "error"
-
-	MaxMessageBytes = 256 << 10
-	Deadline        = 10 * time.Second
-)
 
 func Send(ctx context.Context, socketPath string, request Request) (Response, error) {
 	var dialer net.Dialer

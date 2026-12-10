@@ -13,10 +13,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
 )
 
-type clockView struct {
-	now  time.Time
-	zone *time.Location
-}
+var stages = []struct{ label, state string }{{"Queued", "queued"}, {"Playing", "playing"}, {"CI", "waiting_ci"}, {"Checkpoint", "checkpoint"}, {"Won", "won"}}
 
 func (s *Server) clockOf(snapshot status.Snapshot) clockView {
 	zone, err := time.LoadLocation(snapshot.Zone)
@@ -176,8 +173,6 @@ func stateNote(state status.State) string {
 	}
 	return "."
 }
-
-var stages = []struct{ label, state string }{{"Queued", "queued"}, {"Playing", "playing"}, {"CI", "waiting_ci"}, {"Checkpoint", "checkpoint"}, {"Won", "won"}}
 
 func stepBar(m status.Mission, events []status.Event) ui.StepBar {
 	reached := m.State.Name

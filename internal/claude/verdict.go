@@ -7,26 +7,11 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 )
 
-//sumtype:decl
-type Verdict interface{ isVerdict() }
-
-type VerdictPassed struct{ Goals mission.Goals }
-
-type VerdictFailed struct{ Goals mission.Goals }
-
 func (VerdictPassed) isVerdict() {}
 func (VerdictFailed) isVerdict() {}
 
-type VerdictError struct{ Reason string }
-
 func (e *VerdictError) Error() string {
 	return "checkpoint verdict: " + e.Reason
-}
-
-type verdictLine struct {
-	Index    int    `json:"index"`
-	Verdict  string `json:"verdict"`
-	Evidence string `json:"evidence"`
 }
 
 func ParseVerdict(output Output, doneWhen mission.DoneWhen) (Verdict, error) {

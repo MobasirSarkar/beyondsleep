@@ -2,17 +2,6 @@ package mission
 
 import "time"
 
-type Deadline struct{ at time.Time }
-
-//sumtype:decl
-type DeadlineCheck interface{ isDeadlineCheck() }
-
-type DeadlineAhead struct{ Left time.Duration }
-
-type DeadlinePassed struct{ By time.Duration }
-
-type DeadlineMissing struct{}
-
 func (DeadlineAhead) isDeadlineCheck()   {}
 func (DeadlinePassed) isDeadlineCheck()  {}
 func (DeadlineMissing) isDeadlineCheck() {}

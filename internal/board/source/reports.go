@@ -13,47 +13,16 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
 
-type Report struct {
-	Folder   string
-	Path     string
-	Title    string
-	Format   Format
-	Origin   Origin
-	Version  Version
-	Date     time.Time
-	Size     int64
-	Headings []string
-}
-
-//sumtype:decl
-type Origin interface{ isOrigin() }
-
-type Beyond struct{ Kind string }
-
-type External struct {
-	Source       string
-	Host         string
-	ExportID     string
-	Confidential string
-}
-
-func (Beyond) isOrigin()   {}
-func (External) isOrigin() {}
-
-//sumtype:decl
-type Version interface{ isVersion() }
-
-type Latest struct{}
-
-type OlderExport struct{ Newer string }
-
-func (Latest) isVersion()      {}
-func (OlderExport) isVersion() {}
-
 var (
 	beyondKeys   = []string{"source", "kind", "generated", "title", "filters", "rows"}
 	externalKeys = []string{"confidential", "exported_at", "export_id", "source", "title"}
 )
+
+func (Beyond) isOrigin()   {}
+func (External) isOrigin() {}
+
+func (Latest) isVersion()      {}
+func (OlderExport) isVersion() {}
 
 func ReadReports(beyondFolder string, watched []string) (Result[Report], error) {
 	var result Result[Report]

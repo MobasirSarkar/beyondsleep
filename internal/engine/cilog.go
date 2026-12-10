@@ -2,8 +2,6 @@ package engine
 
 import "unicode/utf8"
 
-type CILog struct{ tail string }
-
 func NewCILog(raw string) CILog {
 	return CILog{tail: lastBytes(raw, ciLogLimit)}
 }
@@ -26,5 +24,3 @@ func lastBytes(raw string, limit int) string {
 	}
 	return raw[start:]
 }
-
-const ciLogLimit = 16 << 10

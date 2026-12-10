@@ -15,6 +15,11 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
 )
 
+const (
+	firstEvent  = "019b0a00-0000-7000-8000-000000000001"
+	secondEvent = "019b0a00-0000-7000-8000-000000000002"
+)
+
 type scriptedArena struct {
 	replies []reply
 	cursors []source.Cursor
@@ -33,11 +38,6 @@ func (a *scriptedArena) Sync(_ context.Context, cursor source.Cursor) (status.Sn
 }
 
 func (a *scriptedArena) Host() string { return "arena" }
-
-const (
-	firstEvent  = "019b0a00-0000-7000-8000-000000000001"
-	secondEvent = "019b0a00-0000-7000-8000-000000000002"
-)
 
 func TestFeedMergesPagesAndTracksHealth(t *testing.T) {
 	start := time.Date(2026, 12, 10, 22, 0, 0, 0, time.UTC)

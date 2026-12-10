@@ -7,21 +7,15 @@ import (
 	"fmt"
 	"os/exec"
 	"regexp"
-	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
 
-type Arena struct {
-	host string
-	dir  string
-}
-
-type ArenaError struct {
-	Step string
-	Err  error
-}
+var (
+	hostPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,252}$`)
+	dirPattern  = regexp.MustCompile(`^[A-Za-z0-9._][A-Za-z0-9._/-]{0,254}$`)
+)
 
 func (e *ArenaError) Error() string {
 	return fmt.Sprintf("arena %s: %v", e.Step, e.Err)
@@ -31,27 +25,8 @@ func (e *ArenaError) Unwrap() error {
 	return e.Err
 }
 
-//sumtype:decl
-type Cursor interface{ isCursor() }
-
-type FromTheStart struct{}
-
-type AfterEventID struct{ Event id.Event }
-
 func (FromTheStart) isCursor() {}
 func (AfterEventID) isCursor() {}
-
-var (
-	hostPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,252}$`)
-	dirPattern  = regexp.MustCompile(`^[A-Za-z0-9._][A-Za-z0-9._/-]{0,254}$`)
-)
-
-const (
-	snapshotLimit = 16 << 20
-	stderrLimit   = 4 << 10
-	arenaTimeout  = 30 * time.Second
-	maxPages      = 20
-)
 
 func NewArena(host, dir string) (Arena, error) {
 	if !hostPattern.MatchString(host) {
@@ -114,12 +89,6 @@ func (a Arena) fetch(ctx context.Context, cursor Cursor) (status.Snapshot, error
 		return status.Snapshot{}, &ArenaError{Step: "version", Err: fmt.Errorf("arena sends version %d, board reads %d: install the same beyond build on both", snapshot.Version, status.Version)}
 	}
 	return snapshot, nil
-}
-
-type limitedBuffer struct {
-	bytes.Buffer
-	limit   int
-	dropped int
 }
 
 func (b *limitedBuffer) Write(chunk []byte) (int, error) {

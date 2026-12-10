@@ -11,16 +11,6 @@ import (
 	"syscall"
 )
 
-const (
-	commandServe  = "serve"
-	commandStart  = "start"
-	commandStatus = "status"
-	commandRecap  = "recap"
-	commandBug    = "bug"
-)
-
-type UsageError struct{ Message string }
-
 func (e *UsageError) Error() string {
 	return e.Message
 }
@@ -72,15 +62,3 @@ func parseFlags(name string, args []string, define func(*flag.FlagSet)) (*flag.F
 	}
 	return flags, nil
 }
-
-const usageText = `
-usage:
-  beyond serve [--config beyond.yaml]     run the engine (arena)
-  beyond start <mission.md>               queue a mission (paths stay inside the current folder)
-  beyond status [--config beyond.yaml]    list recent missions
-         [--json] [--since <event id>] [--limit 500]
-  beyond recap [--config beyond.yaml]     print the recap
-  beyond bug <problem>                    report a broken setup (players only)
-  beyond board [--config board.yaml]      open the Mission Board (laptop)
-         [--listen 127.0.0.1:7777]
-`

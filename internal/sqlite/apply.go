@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
@@ -140,13 +139,6 @@ func insertBugReport(ctx context.Context, tx *sql.Tx, item BugReport) error {
 		return &StoreError{Operation: "insert bug report", Err: err}
 	}
 	return nil
-}
-
-type eventRow struct {
-	mission                               id.Mission
-	at                                    time.Time
-	from, to, stateData, cause, causeData string
-	lives                                 int64
 }
 
 func insertEvent(ctx context.Context, tx *sql.Tx, row eventRow) error {

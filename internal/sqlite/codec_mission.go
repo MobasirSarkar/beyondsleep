@@ -10,24 +10,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
-type missionColumns struct {
-	slug     string
-	repo     string
-	base     string
-	title    string
-	why      string
-	doneWhen string
-	context  string
-	extra    string
-	deadline string
-	budget   string
-	pace     string
-	bosses   string
-}
-
-const repoBase = "repo:"
-const branchBase = "branch:"
-
 func encodeMission(file mission.File) (missionColumns, error) {
 	doneWhen, err := json.Marshal(doneWhenTexts(file.DoneWhen))
 	if err != nil {

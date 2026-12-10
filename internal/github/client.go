@@ -10,16 +10,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/proc"
 )
 
-type Client struct {
-	binary string
-	env    []string
-}
-
-type MultiplePullRequestsError struct {
-	Repo   repo.FullName
-	Branch repo.Branch
-}
-
 func (e *MultiplePullRequestsError) Error() string {
 	return fmt.Sprintf("github: %s has more than one open pull request from %s", e.Repo, e.Branch)
 }

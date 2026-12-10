@@ -10,16 +10,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
 
-type settings struct {
-	repo     repo.Name
-	base     Base
-	deadline Deadline
-	budget   money.USD
-	pace     Pace
-	lives    Lives
-	bosses   []BossID
-}
-
 var frontMatterKeys = []string{"repo", "base", "by", "max_budget_usd", "pace", "lives", "boss"}
 
 func parseFrontMatter(head string, request ParseRequest) (settings, error) {
@@ -91,8 +81,6 @@ func readDeadline(field yamlnode.Field, request ParseRequest) (Deadline, error) 
 	}
 	return Deadline{}, fieldError("by", fmt.Errorf("unreadable"))
 }
-
-const MaxHorizon = 30 * 24 * time.Hour
 
 func resolveBy(text string, request ParseRequest) (Deadline, error) {
 	if timeOfDay, err := clock.ParseTimeOfDay(text); err == nil {

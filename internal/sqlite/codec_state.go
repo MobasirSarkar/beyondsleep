@@ -11,17 +11,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
 
-type stateData struct {
-	Session string   `json:"session,omitzero"`
-	Since   string   `json:"since,omitzero"`
-	PR      int64    `json:"pr,omitzero"`
-	Head    string   `json:"head,omitzero"`
-	Unmet   []string `json:"unmet,omitzero"`
-	Reason  string   `json:"reason,omitzero"`
-	Request string   `json:"request,omitzero"`
-	At      string   `json:"at,omitzero"`
-}
-
 func encodeState(state engine.State) (string, string, error) {
 	tag, data, err := stateRow(state)
 	if err != nil {
@@ -179,8 +168,6 @@ func parseDoneWhen(texts []string) (mission.DoneWhen, error) {
 	}
 	return doneWhen, nil
 }
-
-const timeLayout = time.RFC3339Nano
 
 func formatTime(at time.Time) string {
 	return at.UTC().Format(timeLayout)

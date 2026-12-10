@@ -15,11 +15,11 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
 )
 
+var generated = time.Date(2026, 12, 11, 2, 30, 0, 0, time.UTC)
+
 func TestMain(m *testing.M) {
 	os.Exit(leakcheck.Main(m))
 }
-
-var generated = time.Date(2026, 12, 11, 2, 30, 0, 0, time.UTC)
 
 func sample() report.Document {
 	return report.Document{

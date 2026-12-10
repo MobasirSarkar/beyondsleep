@@ -22,15 +22,21 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
 )
 
-func TestMain(m *testing.M) {
-	os.Exit(leakcheck.Main(m))
-}
-
 var now = time.Date(2026, 12, 11, 2, 30, 0, 0, time.UTC)
 
 type fixtureArena struct {
 	snapshot status.Snapshot
 	err      error
+}
+
+type reply struct {
+	status int
+	header http.Header
+	body   string
+}
+
+func TestMain(m *testing.M) {
+	os.Exit(leakcheck.Main(m))
 }
 
 func (a *fixtureArena) Sync(context.Context, source.Cursor) (status.Snapshot, error) {
@@ -41,12 +47,6 @@ func (a *fixtureArena) Sync(context.Context, source.Cursor) (status.Snapshot, er
 }
 
 func (a *fixtureArena) Host() string { return "arena" }
-
-type reply struct {
-	status int
-	header http.Header
-	body   string
-}
 
 func fixture(t *testing.T) (http.Handler, *fixtureArena, *board.Feed) {
 	t.Helper()

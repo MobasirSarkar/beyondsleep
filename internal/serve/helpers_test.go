@@ -17,6 +17,13 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
+type sandboxedClient struct {
+	cmd       *exec.Cmd
+	namespace sandbox.Namespace
+	stdin     io.WriteCloser
+	stdout    *bufio.Reader
+}
+
 const (
 	helperClientEnv = "SERVE_TEST_CLIENT"
 	helperServerEnv = "SERVE_TEST_SERVER"
@@ -75,13 +82,6 @@ func runServerHelper() int {
 		return 1
 	}
 	return 0
-}
-
-type sandboxedClient struct {
-	cmd       *exec.Cmd
-	namespace sandbox.Namespace
-	stdin     io.WriteCloser
-	stdout    *bufio.Reader
 }
 
 func startSandboxedClient(t *testing.T, socketPath string, request Request) sandboxedClient {

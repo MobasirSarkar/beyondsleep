@@ -7,105 +7,12 @@ import (
 	"strings"
 )
 
-type Point struct {
-	Label string
-	Value float64
-}
-
-type ChartCard struct {
-	Label  string
-	Value  string
-	Chart  Component
-	Legend []LegendItem
-}
-
-type LegendItem struct {
-	Label string
-	Tone  ChartTone
-}
-
-//sumtype:decl
-type ChartTone interface{ chartClass() string }
-
-type ChartViolet struct{}
-
-type ChartPink struct{}
-
-type ChartGrey struct{}
-
 func (ChartViolet) chartClass() string { return "violet" }
 func (ChartPink) chartClass() string   { return "pink" }
 func (ChartGrey) chartClass() string   { return "grey" }
 
-type Gauge struct {
-	Label   string
-	Value   float64
-	Max     float64
-	Caption string
-}
-
-type AreaSeries struct {
-	Label  string
-	Unit   string
-	Points []Point
-	Now    NowMarker
-}
-
-//sumtype:decl
-type NowMarker interface{ isNowMarker() }
-
-type NowAt struct{ Index int }
-
-type NoNow struct{}
-
 func (NowAt) isNowMarker() {}
 func (NoNow) isNowMarker() {}
-
-type StackedBars struct {
-	Label     string
-	Series    []BarSeries
-	Bars      []Bar
-	Highlight NowMarker
-}
-
-type BarSeries struct {
-	Label string
-	Tone  ChartTone
-}
-
-type Bar struct {
-	Label  string
-	Values []float64
-}
-
-type Donut struct {
-	Label  string
-	Slices []Slice
-}
-
-type Slice struct {
-	Label string
-	Value float64
-	Tone  ChartTone
-}
-
-type TrendLine struct {
-	Label  string
-	Unit   string
-	Points []Point
-}
-
-const (
-	chartWidth  = 320.0
-	chartHeight = 140.0
-	chartPad    = 6.0
-)
-
-type gaugeView struct {
-	Track, Fill string
-	Percent     string
-	Empty       bool
-}
 
 func (g Gauge) View() gaugeView {
 	if g.Max <= 0 {
@@ -117,16 +24,6 @@ func (g Gauge) View() gaugeView {
 		Fill:    arc(160, 150, 120, math.Pi, math.Pi+math.Pi*fraction),
 		Percent: strconv.Itoa(int(math.Round(fraction * 100))),
 	}
-}
-
-type lineView struct {
-	Line, Area  string
-	NowX, NowY  string
-	HasNow      bool
-	Empty       bool
-	Gridlines   []string
-	First, Last string
-	MaxLabel    string
 }
 
 func (a AreaSeries) View() lineView {
@@ -180,26 +77,6 @@ func lineGeometry(points []Point, now NowMarker, filled bool) lineView {
 	return view
 }
 
-type barsView struct {
-	Columns []barColumn
-	Empty   bool
-	Width   string
-	Max     string
-}
-
-type barColumn struct {
-	Label     string
-	X         string
-	Segments  []barSegment
-	Highlight bool
-	Total     string
-}
-
-type barSegment struct {
-	Y, Height string
-	Class     string
-}
-
 func (s StackedBars) View() barsView {
 	if len(s.Bars) == 0 {
 		return barsView{Empty: true}
@@ -237,20 +114,6 @@ func (s StackedBars) View() barsView {
 		view.Columns = append(view.Columns, column)
 	}
 	return view
-}
-
-type donutView struct {
-	Arcs  []donutArc
-	Total string
-	Empty bool
-}
-
-type donutArc struct {
-	Path    string
-	Class   string
-	Label   string
-	Value   string
-	Percent string
 }
 
 func (d Donut) View() donutView {

@@ -5,15 +5,6 @@ import (
 	"time"
 )
 
-type TimeOfDay struct{ minutes int }
-
-type Zone struct{ location *time.Location }
-
-type ParseError struct {
-	Input  string
-	Reason string
-}
-
 func (e *ParseError) Error() string {
 	return fmt.Sprintf("clock: %q: %s", e.Input, e.Reason)
 }

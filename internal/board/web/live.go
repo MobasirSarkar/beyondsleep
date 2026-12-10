@@ -10,28 +10,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
 )
-
-const (
-	liveRecheck   = 30 * time.Second
-	liveHeartbeat = 20 * time.Second
-)
-
-type liveSink struct {
-	header http.Header
-	page   *ui.Page
-}
 
 func (s *liveSink) Header() http.Header         { return s.header }
 func (s *liveSink) Write(b []byte) (int, error) { return len(b), nil }
 func (s *liveSink) WriteHeader(int)             {}
-
-type rendered struct {
-	html string
-	sum  [sha256.Size]byte
-}
 
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	target, err := livePage(r.URL.Query().Get("page"))

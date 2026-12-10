@@ -7,11 +7,6 @@ import (
 	"unicode/utf8"
 )
 
-type ParseError struct {
-	Input  string
-	Reason string
-}
-
 func (e *ParseError) Error() string {
 	return fmt.Sprintf("%q: %s", shorten(e.Input), e.Reason)
 }

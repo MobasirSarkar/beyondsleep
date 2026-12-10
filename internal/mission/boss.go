@@ -6,10 +6,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 )
 
-type BossID struct{ name string }
-
-type BossError struct{ Err error }
-
 func (e *BossError) Error() string {
 	return fmt.Sprintf("boss level id: %v", e.Err)
 }

@@ -11,13 +11,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
-//sumtype:decl
-type caller interface{ isCaller() }
-
-type ownerCaller struct{}
-
-type playerCaller struct{ namespace sandbox.Namespace }
-
 func (ownerCaller) isCaller()  {}
 func (playerCaller) isCaller() {}
 

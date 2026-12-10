@@ -14,35 +14,34 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board/secrets"
 )
 
-type Document struct {
-	Kind      string
-	Slug      string
-	Title     string
-	Generated time.Time
-	Filters   string
-	Sections  []Section
-}
-
-type Section struct {
-	Heading string
-	Table   Table
-}
-
-type Table struct {
-	Columns []Column
-	Rows    [][]string
-}
-
-type Column struct {
-	Key   string
-	Label string
-}
-
-type File struct {
-	Name        string
-	ContentType string
-	Body        []byte
-}
+var page = template.Must(template.New("report").Parse(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="beyond">
+<title>{{.Title}}</title>
+<style>
+body{font:14px/1.5 system-ui,sans-serif;color:#1c1f26;background:#fff;margin:32px auto;max-width:1100px;padding:0 16px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px}
+.meta{color:#5b6170;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e3e5ea;vertical-align:top}
+th{color:#5b6170;font-weight:600}
+td{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h1>{{.Title}}</h1>
+<p class="meta">{{.Kind}} report · generated {{.Generated}}{{if .Filters}} · filters {{.Filters}}{{end}} · {{.Rows}} rows</p>
+{{range .Sections}}<h2>{{.Heading}}</h2>
+{{if .Table.Rows}}<table>
+<thead><tr>{{range .Table.Columns}}<th scope="col">{{.Label}}</th>{{end}}</tr></thead>
+<tbody>{{range .Table.Rows}}<tr>{{range .}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody>
+</table>{{else}}<p class="meta">No rows.</p>{{end}}
+{{end}}</body>
+</html>
+`))
 
 func (d Document) Rows() int {
 	total := 0
@@ -83,35 +82,6 @@ func Markdown(d Document) (File, error) {
 	}
 	return checked(File{Name: d.FileName("md"), ContentType: "text/markdown; charset=utf-8", Body: []byte(out.String())})
 }
-
-var page = template.Must(template.New("report").Parse(`<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="beyond">
-<title>{{.Title}}</title>
-<style>
-body{font:14px/1.5 system-ui,sans-serif;color:#1c1f26;background:#fff;margin:32px auto;max-width:1100px;padding:0 16px}
-h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px}
-.meta{color:#5b6170;font-size:13px}
-table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e3e5ea;vertical-align:top}
-th{color:#5b6170;font-weight:600}
-td{overflow-wrap:anywhere}
-</style>
-</head>
-<body>
-<h1>{{.Title}}</h1>
-<p class="meta">{{.Kind}} report · generated {{.Generated}}{{if .Filters}} · filters {{.Filters}}{{end}} · {{.Rows}} rows</p>
-{{range .Sections}}<h2>{{.Heading}}</h2>
-{{if .Table.Rows}}<table>
-<thead><tr>{{range .Table.Columns}}<th scope="col">{{.Label}}</th>{{end}}</tr></thead>
-<tbody>{{range .Table.Rows}}<tr>{{range .}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody>
-</table>{{else}}<p class="meta">No rows.</p>{{end}}
-{{end}}</body>
-</html>
-`))
 
 func HTML(d Document) (File, error) {
 	var out bytes.Buffer

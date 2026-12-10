@@ -22,11 +22,19 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
+var now = time.Date(2026, 12, 10, 23, 0, 0, 0, time.UTC)
+
+type testStore struct {
+	*sqlite.Store
+	path string
+	stop func()
+}
+
+var slotOne = mustSlot(1)
+
 func TestMain(m *testing.M) {
 	os.Exit(leakcheck.Main(m))
 }
-
-var now = time.Date(2026, 12, 10, 23, 0, 0, 0, time.UTC)
 
 func TestDatabaseFileIsPrivate(t *testing.T) {
 	path := openStore(t).path
@@ -308,12 +316,6 @@ func TestCommitAfterShutdownFailsInsteadOfHanging(t *testing.T) {
 	}
 }
 
-type testStore struct {
-	*sqlite.Store
-	path string
-	stop func()
-}
-
 func openStore(t *testing.T) testStore {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "beyond.db")
@@ -437,8 +439,6 @@ func TestOneGroupIsOneTransactionWithAtomicBatches(t *testing.T) {
 		t.Fatal("the good batch was undone by its failing neighbour")
 	}
 }
-
-var slotOne = mustSlot(1)
 
 func mustSlot(number int64) sqlite.PlayerSlot {
 	slot, err := sqlite.ParseSlot(number)

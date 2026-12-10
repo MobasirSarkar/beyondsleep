@@ -2,11 +2,6 @@ package repo
 
 import "strings"
 
-type FullName struct {
-	owner string
-	name  string
-}
-
 func ParseFullName(raw string) (FullName, error) {
 	owner, name, found := strings.Cut(raw, "/")
 	if !found || !isOwner(owner) || !isRepoName(name) {
@@ -18,11 +13,6 @@ func ParseFullName(raw string) (FullName, error) {
 func (f FullName) String() string {
 	return f.owner + "/" + f.name
 }
-
-const (
-	maxOwnerLength = 39
-	maxNameLength  = 100
-)
 
 func isOwner(raw string) bool {
 	return len(raw) > 0 && len(raw) <= maxOwnerLength && raw[0] != '-' &&

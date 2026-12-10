@@ -19,18 +19,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 )
 
-const (
-	recapWindow  = 24 * time.Hour
-	statusRecent = 50
-)
-
-type snapshot struct {
-	settings config.Config
-	missions []sqlite.Mission
-	corrupt  []*sqlite.CorruptRowError
-	bugs     map[id.Request]mission.Text
-}
-
 func statusCommand(ctx context.Context, args []string, out io.Writer) error {
 	var options statusOptions
 	return withSnapshot(ctx, commandStatus, args, options.define, func(reader *sqlite.Reader, view snapshot) error {

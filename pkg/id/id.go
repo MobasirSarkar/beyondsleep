@@ -5,21 +5,6 @@ import (
 	"uuid"
 )
 
-type Mission struct{ value }
-type Session struct{ value }
-type Run struct{ value }
-type Request struct{ value }
-type Event struct{ value }
-
-type Kind interface {
-	Mission | Session | Run | Request | Event
-}
-
-type ParseError struct {
-	Input  string
-	Reason string
-}
-
 func (e *ParseError) Error() string {
 	return fmt.Sprintf("id: %q: %s", e.Input, e.Reason)
 }
@@ -39,8 +24,6 @@ func Parse[K Kind](raw string) (K, error) {
 	return K{value{parsed}}, nil
 }
 
-type value struct{ uuid uuid.UUID }
-
 func (v value) String() string {
 	return v.uuid.String()
 }
@@ -57,8 +40,6 @@ func (v *value) UnmarshalText(text []byte) error {
 	v.uuid = parsed.uuid
 	return nil
 }
-
-const uuidVersion7 = 7
 
 func version(u uuid.UUID) byte {
 	return u[6] >> 4

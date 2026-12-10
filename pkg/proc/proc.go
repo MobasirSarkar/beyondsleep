@@ -11,21 +11,11 @@ import (
 	"os/exec"
 	"strings"
 	"syscall"
-	"time"
 )
 
-type Request struct {
-	Binary string
-	Args   []string
-	Dir    string
-	Env    []string
-}
-
-type ExitError struct {
-	Binary string
-	Args   []string
-	Stderr string
-	Err    error
+var allowedEnv = []string{
+	"HOME", "PATH", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR",
+	"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "SSH_AUTH_SOCK",
 }
 
 func (e *ExitError) Error() string {
@@ -34,17 +24,6 @@ func (e *ExitError) Error() string {
 
 func (e *ExitError) Unwrap() error {
 	return e.Err
-}
-
-const (
-	maxOutputBytes = 8 << 20
-	maxStderrBytes = 8 << 10
-	stopGrace      = 10 * time.Second
-)
-
-var allowedEnv = []string{
-	"HOME", "PATH", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR",
-	"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "SSH_AUTH_SOCK",
 }
 
 func AllowedEnv(lookup func(string) (string, bool)) []string {
@@ -83,11 +62,6 @@ func Output(ctx context.Context, request Request) ([]byte, error) {
 		return nil, &ExitError{Binary: request.Binary, Args: request.Args, Err: fmt.Errorf("output larger than %d bytes", maxOutputBytes)}
 	}
 	return output, nil
-}
-
-type limitedWriter struct {
-	buffer *bytes.Buffer
-	limit  int
 }
 
 func (w *limitedWriter) Write(chunk []byte) (int, error) {

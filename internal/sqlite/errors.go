@@ -2,29 +2,14 @@ package sqlite
 
 import (
 	"fmt"
-
-	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
-
-type VersionConflictError struct {
-	Mission  id.Mission
-	Expected Version
-}
 
 func (e *VersionConflictError) Error() string {
 	return fmt.Sprintf("sqlite: mission %s changed since version %d", e.Mission, e.Expected.number)
 }
 
-type NotFoundError struct{ What string }
-
 func (e *NotFoundError) Error() string {
 	return fmt.Sprintf("sqlite: %s not found", e.What)
-}
-
-type CorruptRowError struct {
-	Table string
-	Row   string
-	Err   error
 }
 
 func (e *CorruptRowError) Error() string {
@@ -33,11 +18,6 @@ func (e *CorruptRowError) Error() string {
 
 func (e *CorruptRowError) Unwrap() error {
 	return e.Err
-}
-
-type StoreError struct {
-	Operation string
-	Err       error
 }
 
 func (e *StoreError) Error() string {

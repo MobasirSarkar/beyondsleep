@@ -8,29 +8,10 @@ import (
 
 	"github.com/MobasirSarkar/beyondsleep/internal/config"
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
-	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
-)
-
-type Request struct {
-	Missions    sqlite.MissionList
-	Bugs        map[id.Request]mission.Text
-	Events      sqlite.EventPage
-	Facts       sqlite.StateFacts
-	Runs        sqlite.RunSpans
-	Repos       config.Repos
-	NightStarts clock.TimeOfDay
-	Zone        clock.Zone
-	Now         time.Time
-}
-
-const (
-	Nights    = 14
-	Hours     = 48
-	timestamp = time.RFC3339
 )
 
 func Window(nightStarts clock.TimeOfDay, zone clock.Zone, now time.Time) time.Time {

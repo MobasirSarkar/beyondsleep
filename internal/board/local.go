@@ -7,8 +7,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
 )
 
-type NotConfigured struct{ Key string }
-
 func (e *NotConfigured) Error() string {
 	return fmt.Sprintf("set %s in board.yaml to show this", e.Key)
 }

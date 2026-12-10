@@ -8,30 +8,10 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-type Map struct {
-	path   string
-	fields map[string]*yaml.Node
-}
-
-type Node struct {
-	path string
-	node *yaml.Node
-}
-
-//sumtype:decl
-type Field interface{ isField() }
-
-type Missing struct{}
-
-type Present struct{ Node Node }
+var standardTags = []string{"", "!!str", "!!int", "!!float", "!!bool", "!!null", "!!timestamp", "!!map", "!!seq"}
 
 func (Missing) isField() {}
 func (Present) isField() {}
-
-type Error struct {
-	Path string
-	Err  error
-}
 
 func (e *Error) Error() string {
 	return fmt.Sprintf("%s: %v", e.Path, e.Err)
@@ -135,10 +115,6 @@ func (n Node) List() ([]Node, error) {
 	}
 	return items, nil
 }
-
-const maxDepth = 8
-
-var standardTags = []string{"", "!!str", "!!int", "!!float", "!!bool", "!!null", "!!timestamp", "!!map", "!!seq"}
 
 func checkPlain(node *yaml.Node, path string, depth int) error {
 	if depth > maxDepth {

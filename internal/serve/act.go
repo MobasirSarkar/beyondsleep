@@ -17,28 +17,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
-type pendingStart struct {
-	mission sqlite.Mission
-	run     id.Run
-	session id.Session
-	kind    sqlite.RunKind
-	slot    sqlite.PlayerSlot
-	token   RunToken
-	work    work
-}
-
-//sumtype:decl
-type work interface{ isWork() }
-
-type newPlay struct{}
-
-type resumePlay struct{ message engine.ResumeMessage }
-
-type checkpointRun struct {
-	pr   repo.PRNumber
-	head repo.CommitSHA
-}
-
 func (newPlay) isWork()       {}
 func (resumePlay) isWork()    {}
 func (checkpointRun) isWork() {}

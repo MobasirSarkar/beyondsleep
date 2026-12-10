@@ -2,43 +2,10 @@ package mission
 
 import (
 	"fmt"
-	"time"
 	"unicode/utf8"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/repo"
-	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
-	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 	"github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 )
-
-type File struct {
-	Slug     Slug
-	Title    Title
-	Why      Text
-	DoneWhen DoneWhen
-	Context  Text
-	Extra    Text
-	Repo     repo.Name
-	Base     Base
-	Deadline Deadline
-	Budget   money.USD
-	Pace     Pace
-	Lives    Lives
-	Bosses   []BossID
-}
-
-type ParseRequest struct {
-	Raw      []byte
-	Slug     Slug
-	Defaults Defaults
-	Now      time.Time
-	Zone     clock.Zone
-}
-
-type FileError struct {
-	Part string
-	Err  error
-}
 
 func (e *FileError) Error() string {
 	return fmt.Sprintf("mission file: %s: %v", e.Part, e.Err)
@@ -47,8 +14,6 @@ func (e *FileError) Error() string {
 func (e *FileError) Unwrap() error {
 	return e.Err
 }
-
-const MaxFileSize = 64 << 10
 
 func Parse(request ParseRequest) (File, error) {
 	if request.Defaults.Pace == nil {

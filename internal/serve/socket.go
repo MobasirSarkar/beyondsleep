@@ -18,29 +18,10 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
-//sumtype:decl
-type socketRequest interface{ isSocketRequest() }
-
-type startRequest struct {
-	slug mission.Slug
-	raw  []byte
-}
-
-type bugRequest struct {
-	token   RunToken
-	problem mission.Text
-}
+var errTooManyConnections = errors.New("serve: too many connections from one caller")
 
 func (startRequest) isSocketRequest() {}
 func (bugRequest) isSocketRequest()   {}
-
-const (
-	socketMode     = 0o600
-	maxConnections = 16
-	maxPerCaller   = 4
-	requestWait    = 2 * time.Second
-	acceptBackoff  = time.Second
-)
 
 func (s *Server) ServeSocket(ctx context.Context) error {
 	home, err := sandbox.Self()
@@ -130,16 +111,9 @@ func (s *Server) handle(ctx context.Context, conn *net.UnixConn, home sandbox.Na
 	_ = json.MarshalWrite(conn, s.answer(ctx, conn, who))
 }
 
-type callerCounts struct {
-	lock   sync.Mutex
-	counts map[sandbox.Namespace]int
-}
-
 func newCallerCounts() *callerCounts {
 	return &callerCounts{counts: map[sandbox.Namespace]int{}}
 }
-
-var errTooManyConnections = errors.New("serve: too many connections from one caller")
 
 func (c *callerCounts) enter(namespace sandbox.Namespace) error {
 	c.lock.Lock()

@@ -10,29 +10,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
 
-type causeData struct {
-	Session string     `json:"session,omitzero"`
-	Outcome string     `json:"outcome,omitzero"`
-	Request string     `json:"request,omitzero"`
-	PR      int64      `json:"pr,omitzero"`
-	Head    string     `json:"head,omitzero"`
-	Checks  []string   `json:"checks,omitzero"`
-	LogTail string     `json:"log_tail,omitzero"`
-	Goals   []goalData `json:"goals,omitzero"`
-}
-
-type goalData struct {
-	Goal     string `json:"goal"`
-	Result   string `json:"result"`
-	Evidence string `json:"evidence"`
-}
-
-const (
-	causeQueued  = "queued"
-	causeUnknown = "unknown"
-	logTailLimit = 4 << 10
-)
-
 func encodeCause(observation engine.Observation) (string, string, error) {
 	tag, data, err := causeRow(observation)
 	if err != nil {

@@ -17,8 +17,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
 )
 
-const rawPolicy = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; frame-ancestors 'self'"
-
 func (s *Server) bugs(w http.ResponseWriter, r *http.Request) {
 	result, err := s.config.ReadBugs()
 	if err != nil {

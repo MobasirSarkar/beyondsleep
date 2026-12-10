@@ -24,15 +24,9 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
 )
 
-const (
-	fileMode     = 0o600
-	dirMode      = 0o700
-	titleLimit   = 120
-	sectionLimit = 8 << 10
-	slugLimit    = 60
-)
+var bugKeyParts = regexp.MustCompile(`^([A-Z]+)-(\d+)$`)
 
-type Invalid struct{ Problems map[string]string }
+var severities = []string{"High", "Medium", "Low"}
 
 func (e *Invalid) Error() string {
 	keys := slices.Sorted(maps.Keys(e.Problems))
@@ -42,8 +36,6 @@ func (e *Invalid) Error() string {
 	}
 	return "the form has problems: " + strings.Join(parts, "; ")
 }
-
-type Exists struct{ Name string }
 
 func (e *Exists) Error() string { return e.Name + " already exists" }
 
@@ -104,19 +96,6 @@ func Slugify(text string) string {
 	return slug
 }
 
-type BugInput struct {
-	Title, Folder, Severity, Repo, Where, What, Check, Fix string
-}
-
-type BugFolder struct {
-	Name   string
-	Prefix string
-	Domain string
-	Next   int
-}
-
-var bugKeyParts = regexp.MustCompile(`^([A-Z]+)-(\d+)$`)
-
 func BugFolders(bugs []source.Bug) []BugFolder {
 	prefixes := map[string]map[string]int{}
 	domains := map[string]map[string]int{}
@@ -163,8 +142,6 @@ func mostCommon(seen map[string]int) string {
 	}
 	return best
 }
-
-var severities = []string{"High", "Medium", "Low"}
 
 func NewBug(folders []BugFolder, input BugInput, day time.Time) (string, []byte, error) {
 	problems := map[string]string{}
@@ -225,10 +202,6 @@ func section(raw, key string, required bool, problems map[string]string) string 
 		problems[key] = "Lines cannot start with #; it would start a new section."
 	}
 	return text
-}
-
-type DraftInput struct {
-	Title, Repo string
 }
 
 func BugSections(text string) map[string]string {

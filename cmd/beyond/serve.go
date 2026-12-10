@@ -21,12 +21,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
-const (
-	claudeBinary = "claude"
-	ghBinary     = "gh"
-	gitBinary    = "git"
-)
-
 func serveCommand(ctx context.Context, args []string) error {
 	var configPath string
 	if _, err := parseFlags(commandServe, args, func(flags *flag.FlagSet) {

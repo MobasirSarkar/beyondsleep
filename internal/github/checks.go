@@ -9,75 +9,22 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 )
 
-//sumtype:decl
-type CIStatus interface{ isCIStatus() }
-
-type CIPending struct{ Head repo.CommitSHA }
-
-type CIFailed struct {
-	Head   repo.CommitSHA
-	Checks []FailedCheck
-}
-
-type CIPassed struct{ Head repo.CommitSHA }
+var actionsRunURL = regexp.MustCompile(`^https://github\.com/[^/]+/[^/]+/actions/runs/([0-9]{1,20})(/|$)`)
 
 func (CIPending) isCIStatus() {}
 func (CIFailed) isCIStatus()  {}
 func (CIPassed) isCIStatus()  {}
 
-type FailedCheck struct {
-	Name  string
-	RunID RunID
-}
-
-//sumtype:decl
-type RunID interface{ isRunID() }
-
-type ActionsRun struct{ Number string }
-
-type NoActionsRun struct{}
-
 func (ActionsRun) isRunID()   {}
 func (NoActionsRun) isRunID() {}
-
-type UnknownCheckStateError struct {
-	Check string
-	State string
-}
 
 func (e *UnknownCheckStateError) Error() string {
 	return fmt.Sprintf("github: check %q has unknown state %q", e.Check, e.State)
 }
 
-type checksView struct {
-	HeadRefOid        string        `json:"headRefOid"`
-	StatusCheckRollup []rollupEntry `json:"statusCheckRollup"`
-}
-
-type rollupEntry struct {
-	TypeName   string `json:"__typename"`
-	Name       string `json:"name"`
-	Context    string `json:"context"`
-	Status     string `json:"status"`
-	Conclusion string `json:"conclusion"`
-	State      string `json:"state"`
-	DetailsURL string `json:"detailsUrl"`
-}
-
-//sumtype:decl
-type checkOutcome interface{ isCheckOutcome() }
-
-type checkRunning struct{}
-
-type checkPassed struct{}
-
-type checkFailed struct{}
-
 func (checkRunning) isCheckOutcome() {}
 func (checkPassed) isCheckOutcome()  {}
 func (checkFailed) isCheckOutcome()  {}
-
-var actionsRunURL = regexp.MustCompile(`^https://github\.com/[^/]+/[^/]+/actions/runs/([0-9]{1,20})(/|$)`)
 
 func ParseChecks(raw []byte) (CIStatus, error) {
 	var view checksView
@@ -100,11 +47,6 @@ func ParseChecks(raw []byte) (CIStatus, error) {
 		counted.add(entry, outcome)
 	}
 	return counted.status(head), nil
-}
-
-type tally struct {
-	running int
-	failed  []FailedCheck
 }
 
 func (t *tally) add(entry rollupEntry, outcome checkOutcome) {

@@ -18,12 +18,27 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
 )
 
-type exportColumn[T any] struct {
-	key, label string
-	value      func(T) string
+var docExport = []exportColumn[source.Doc]{
+	{"path", "Path", func(d source.Doc) string { return d.Path }},
+	{"title", "Title", func(d source.Doc) string { return d.Title }},
+	{"pinned_folder", "Pinned folder", func(d source.Doc) string { return d.Pin }},
+	{"format", "Format", func(d source.Doc) string { return board.FormatName(d.Format) }},
+	{"date", "Date", func(d source.Doc) string { return isoDate(d.Date) }},
+	{"size_bytes", "Size (bytes)", func(d source.Doc) string { return strconv.FormatInt(d.Size, 10) }},
 }
 
-type badRequest struct{ reason string }
+var reportExport = []exportColumn[source.Report]{
+	{"id", "ID", reportID},
+	{"title", "Title", func(r source.Report) string { return r.Title }},
+	{"origin", "Origin", func(r source.Report) string { return board.OriginName(r.Origin) }},
+	{"kind", "Kind", func(r source.Report) string { return board.ReportKind(r.Origin) }},
+	{"source_host", "Source", func(r source.Report) string { return board.ReportHost(r.Origin) }},
+	{"format", "Format", func(r source.Report) string { return board.FormatName(r.Format) }},
+	{"confidential", "Confidential", func(r source.Report) string { return board.Confidential(r.Origin) }},
+	{"version", "Version", func(r source.Report) string { return board.VersionName(r.Version) }},
+	{"date", "Date", func(r source.Report) string { return r.Date.UTC().Format(time.RFC3339) }},
+	{"file", "File", func(r source.Report) string { return path.Base(r.Path) }},
+}
 
 func (e *badRequest) Error() string { return e.reason }
 
@@ -137,28 +152,6 @@ func (s *Server) bugExport() []exportColumn[source.Bug] {
 		{"fix_prs", "Fix PRs", func(b source.Bug) string { return strings.Join(b.PullLinks, " ") }},
 		{"path", "Path", func(b source.Bug) string { return s.bugPath(b) }},
 	}
-}
-
-var docExport = []exportColumn[source.Doc]{
-	{"path", "Path", func(d source.Doc) string { return d.Path }},
-	{"title", "Title", func(d source.Doc) string { return d.Title }},
-	{"pinned_folder", "Pinned folder", func(d source.Doc) string { return d.Pin }},
-	{"format", "Format", func(d source.Doc) string { return board.FormatName(d.Format) }},
-	{"date", "Date", func(d source.Doc) string { return isoDate(d.Date) }},
-	{"size_bytes", "Size (bytes)", func(d source.Doc) string { return strconv.FormatInt(d.Size, 10) }},
-}
-
-var reportExport = []exportColumn[source.Report]{
-	{"id", "ID", reportID},
-	{"title", "Title", func(r source.Report) string { return r.Title }},
-	{"origin", "Origin", func(r source.Report) string { return board.OriginName(r.Origin) }},
-	{"kind", "Kind", func(r source.Report) string { return board.ReportKind(r.Origin) }},
-	{"source_host", "Source", func(r source.Report) string { return board.ReportHost(r.Origin) }},
-	{"format", "Format", func(r source.Report) string { return board.FormatName(r.Format) }},
-	{"confidential", "Confidential", func(r source.Report) string { return board.Confidential(r.Origin) }},
-	{"version", "Version", func(r source.Report) string { return board.VersionName(r.Version) }},
-	{"date", "Date", func(r source.Report) string { return r.Date.UTC().Format(time.RFC3339) }},
-	{"file", "File", func(r source.Report) string { return path.Base(r.Path) }},
 }
 
 func (s *Server) bugPath(bug source.Bug) string {

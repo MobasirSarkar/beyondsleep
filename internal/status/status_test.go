@@ -24,12 +24,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
-var update = flag.Bool("update", false, "rewrite the golden snapshot")
-
-func TestMain(m *testing.M) {
-	os.Exit(leakcheck.Main(m))
-}
-
 var (
 	now        = time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
 	missionID  = mustID[id.Mission]("019b0a00-0000-7000-8000-000000000001")
@@ -39,6 +33,18 @@ var (
 	eventIDs   = regexp.MustCompile(`"(id|next)":"[0-9a-f-]{36}"`)
 	missionIDs = regexp.MustCompile(missionID.String() + "|" + other.String())
 )
+
+type seeded struct {
+	store *sqlite.Store
+	zone  clock.Zone
+	repos config.Repos
+}
+
+var update = flag.Bool("update", false, "rewrite the golden snapshot")
+
+func TestMain(m *testing.M) {
+	os.Exit(leakcheck.Main(m))
+}
 
 func TestSnapshotContract(t *testing.T) {
 	snapshot := build(t, seed(t))
@@ -91,12 +97,6 @@ func TestHoursSplitRunsAtLocalHourEdges(t *testing.T) {
 	if last.Starts != "2026-12-10T19:30:00Z" || last.PlayerMinutes != 30 || previous.PlayerMinutes != 30 {
 		t.Fatalf("hours: last %+v, previous %+v; want 30 minutes on each side of 01:00 Kolkata", last, previous)
 	}
-}
-
-type seeded struct {
-	store *sqlite.Store
-	zone  clock.Zone
-	repos config.Repos
 }
 
 func seed(t *testing.T) seeded {

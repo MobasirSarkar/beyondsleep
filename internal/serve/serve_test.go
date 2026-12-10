@@ -27,6 +27,37 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
+type harness struct {
+	server  *Server
+	store   *sqlite.Store
+	players *fakePlayers
+	ci      *fakeCI
+	config  config.Config
+}
+
+type fakePlayers struct {
+	lock    sync.Mutex
+	next    []func(claude.Invocation) claude.Result
+	block   chan struct{}
+	invoked []claude.Invocation
+}
+
+type fakeCI struct {
+	pullRequest engine.PullRequest
+	checks      github.CIStatus
+	log         string
+}
+
+type fakeWorktrees struct{ dir string }
+
+var slotOne = func() sqlite.PlayerSlot {
+	slot, err := sqlite.ParseSlot(1)
+	if err != nil {
+		panic(err)
+	}
+	return slot
+}()
+
 func TestMain(m *testing.M) {
 	switch {
 	case os.Getenv(helperClientEnv) != "":
@@ -201,14 +232,6 @@ func TestBugReportMakesTheMissionStuck(t *testing.T) {
 	}
 }
 
-type harness struct {
-	server  *Server
-	store   *sqlite.Store
-	players *fakePlayers
-	ci      *fakeCI
-	config  config.Config
-}
-
 func newHarness(t *testing.T, slots int) *harness {
 	t.Helper()
 	store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "beyond.db"))
@@ -318,13 +341,6 @@ func (h *harness) commit(t *testing.T, batch sqlite.Batch) {
 	}
 }
 
-type fakePlayers struct {
-	lock    sync.Mutex
-	next    []func(claude.Invocation) claude.Result
-	block   chan struct{}
-	invoked []claude.Invocation
-}
-
 func (f *fakePlayers) Run(ctx context.Context, invocation claude.Invocation, started func(sandbox.Namespace)) (claude.Result, error) {
 	started(sandbox.Namespace{})
 	f.lock.Lock()
@@ -347,12 +363,6 @@ func (f *fakePlayers) calls() []claude.Invocation {
 	return append([]claude.Invocation(nil), f.invoked...)
 }
 
-type fakeCI struct {
-	pullRequest engine.PullRequest
-	checks      github.CIStatus
-	log         string
-}
-
 func (f *fakeCI) PullRequest(context.Context, repo.FullName, repo.Branch) (engine.PullRequest, error) {
 	if f.pullRequest == nil {
 		return engine.NoPullRequest{}, nil
@@ -371,8 +381,6 @@ func (f *fakeCI) FailedLog(context.Context, repo.FullName, github.ActionsRun) (s
 func (f *fakeCI) DefaultBranch(context.Context, repo.FullName) (repo.Branch, error) {
 	return repo.ParseBranch("main")
 }
-
-type fakeWorktrees struct{ dir string }
 
 func (f fakeWorktrees) Prepare(_ context.Context, request gitwork.WorktreeRequest) (gitwork.Worktree, error) {
 	branch, err := gitwork.BranchFor(request.Mission)
@@ -420,11 +428,3 @@ func text(t *testing.T, raw string) mission.Text {
 	}
 	return parsed
 }
-
-var slotOne = func() sqlite.PlayerSlot {
-	slot, err := sqlite.ParseSlot(1)
-	if err != nil {
-		panic(err)
-	}
-	return slot
-}()

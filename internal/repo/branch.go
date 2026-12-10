@@ -2,15 +2,6 @@ package repo
 
 import "strings"
 
-type Branch struct{ name string }
-
-//sumtype:decl
-type BaseBranch interface{ isBaseBranch() }
-
-type DefaultBranch struct{}
-
-type NamedBranch struct{ Branch Branch }
-
 func (DefaultBranch) isBaseBranch() {}
 func (NamedBranch) isBaseBranch()   {}
 
@@ -24,8 +15,6 @@ func ParseBranch(raw string) (Branch, error) {
 func (b Branch) String() string {
 	return b.name
 }
-
-const maxBranchLength = 200
 
 func isBranchName(raw string) bool {
 	if len(raw) == 0 || len(raw) > maxBranchLength || raw[0] == '-' || raw[0] == '/' || raw[0] == '.' {

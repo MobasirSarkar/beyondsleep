@@ -18,13 +18,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board/web"
 )
 
-const (
-	commandBoard       = "board"
-	defaultBoardConfig = "board.yaml"
-	defaultListen      = "127.0.0.1:7777"
-	shutdownGrace      = 5 * time.Second
-)
-
 func boardCommand(ctx context.Context, args []string, out io.Writer) error {
 	var configPath, listen string
 	if _, err := parseFlags(commandBoard, args, func(flags *flag.FlagSet) {

@@ -1,24 +1,8 @@
 package engine
 
 import (
-	"time"
-
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 )
-
-type Input struct {
-	State       State
-	Lives       mission.Lives
-	Deadline    mission.Deadline
-	Observation Observation
-	Now         time.Time
-}
-
-type Decision struct {
-	State   State
-	Lives   mission.Lives
-	Actions []Action
-}
 
 func Decide(in Input) (Decision, error) {
 	switch in.Deadline.Check(in.Now).(type) {

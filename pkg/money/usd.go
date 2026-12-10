@@ -6,13 +6,6 @@ import (
 	"strings"
 )
 
-type USD struct{ cents int64 }
-
-type ParseError struct {
-	Input  string
-	Reason string
-}
-
 func (e *ParseError) Error() string {
 	return fmt.Sprintf("money: %q: %s", e.Input, e.Reason)
 }
@@ -47,8 +40,6 @@ func (u USD) Cents() int64 {
 func (u USD) String() string {
 	return fmt.Sprintf("%d.%02d", u.cents/100, u.cents%100)
 }
-
-const maxDollars = 10_000
 
 func isDigits(raw string) bool {
 	return strings.IndexFunc(raw, func(char rune) bool { return char < '0' || char > '9' }) < 0

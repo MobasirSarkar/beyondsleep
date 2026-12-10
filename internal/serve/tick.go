@@ -11,13 +11,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
 
-type step struct {
-	mission  sqlite.Mission
-	decision engine.Decision
-	batch    sqlite.Batch
-	starts   []pendingStart
-}
-
 func (s *Server) tick(ctx context.Context) {
 	completed := s.collectFinished()
 	list, err := s.deps.Store.ActiveMissions(ctx)

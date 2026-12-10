@@ -12,19 +12,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
 )
 
-const (
-	stateFolderName  = "beyond"
-	databaseName     = "beyond.db"
-	socketName       = "beyond.sock"
-	defaultConfig    = "beyond.yaml"
-	stateFolderMode  = 0o700
-	maxConfigBytes   = 64 << 10
-	socketEnv        = "BEYOND_SOCKET"
-	runTokenEnv      = "BEYOND_RUN_TOKEN"
-	stateHomeEnv     = "XDG_STATE_HOME"
-	fallbackStateDir = ".local/state"
-)
-
 func stateFolder() (string, error) {
 	base, inside, err := stateRoot()
 	if err != nil {

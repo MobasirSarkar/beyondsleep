@@ -11,10 +11,6 @@ import (
 	"syscall"
 )
 
-type Namespace struct{ inode uint64 }
-
-type UnavailableError struct{ Err error }
-
 func (e *UnavailableError) Error() string {
 	return fmt.Sprintf("sandbox: cannot create a user and PID namespace (%v); check that user.max_user_namespaces is above 0", e.Err)
 }
@@ -22,8 +18,6 @@ func (e *UnavailableError) Error() string {
 func (e *UnavailableError) Unwrap() error {
 	return e.Err
 }
-
-const probeBinary = "true"
 
 func Attr() *syscall.SysProcAttr {
 	uid, gid := os.Getuid(), os.Getgid()

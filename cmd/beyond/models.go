@@ -1,0 +1,78 @@
+package main
+
+import (
+	"time"
+
+	"github.com/MobasirSarkar/beyondsleep/internal/config"
+	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+)
+
+const (
+	commandBoard       = "board"
+	defaultBoardConfig = "board.yaml"
+	defaultListen      = "127.0.0.1:7777"
+	shutdownGrace      = 5 * time.Second
+)
+
+const (
+	commandServe  = "serve"
+	commandStart  = "start"
+	commandStatus = "status"
+	commandRecap  = "recap"
+	commandBug    = "bug"
+)
+
+const usageText = `
+usage:
+  beyond serve [--config beyond.yaml]     run the engine (arena)
+  beyond start <mission.md>               queue a mission (paths stay inside the current folder)
+  beyond status [--config beyond.yaml]    list recent missions
+         [--json] [--since <event id>] [--limit 500]
+  beyond recap [--config beyond.yaml]     print the recap
+  beyond bug <problem>                    report a broken setup (players only)
+  beyond board [--config board.yaml]      open the Mission Board (laptop)
+         [--listen 127.0.0.1:7777]
+`
+
+const (
+	stateFolderName  = "beyond"
+	databaseName     = "beyond.db"
+	socketName       = "beyond.sock"
+	defaultConfig    = "beyond.yaml"
+	stateFolderMode  = 0o700
+	maxConfigBytes   = 64 << 10
+	socketEnv        = "BEYOND_SOCKET"
+	runTokenEnv      = "BEYOND_RUN_TOKEN"
+	stateHomeEnv     = "XDG_STATE_HOME"
+	fallbackStateDir = ".local/state"
+)
+
+const (
+	recapWindow  = 24 * time.Hour
+	statusRecent = 50
+)
+
+const (
+	claudeBinary = "claude"
+	ghBinary     = "gh"
+	gitBinary    = "git"
+)
+
+const defaultEventPage = 500
+
+type UsageError struct{ Message string }
+
+type snapshot struct {
+	settings config.Config
+	missions []sqlite.Mission
+	corrupt  []*sqlite.CorruptRowError
+	bugs     map[id.Request]mission.Text
+}
+
+type statusOptions struct {
+	json  bool
+	since string
+	limit int
+}

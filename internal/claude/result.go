@@ -8,55 +8,16 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
-//sumtype:decl
-type Exit interface{ isExit() }
-
-type Finished struct{}
-
-type BudgetSpent struct{}
-
-type Crashed struct{ Detail string }
-
-type Stopped struct{}
-
 func (Finished) isExit()    {}
 func (BudgetSpent) isExit() {}
 func (Crashed) isExit()     {}
 func (Stopped) isExit()     {}
 
-//sumtype:decl
-type Cost interface{ isCost() }
-
-type KnownCost struct{ Total money.USD }
-
-type UnknownCost struct{}
-
 func (KnownCost) isCost()   {}
 func (UnknownCost) isCost() {}
 
-//sumtype:decl
-type Output interface{ isOutput() }
-
-type NoOutput struct{}
-
-type StructuredOutput struct{ JSON []byte }
-
 func (NoOutput) isOutput()         {}
 func (StructuredOutput) isOutput() {}
-
-type Result struct {
-	Exit   Exit
-	Cost   Cost
-	Output Output
-}
-
-type resultLine struct {
-	Type       string         `json:"type"`
-	Subtype    string         `json:"subtype"`
-	IsError    bool           `json:"is_error"`
-	TotalCost  jsontext.Value `json:"total_cost_usd"`
-	Structured jsontext.Value `json:"structured_output,omitzero"`
-}
 
 func parseResultLine(line []byte) (Result, error) {
 	var parsed resultLine

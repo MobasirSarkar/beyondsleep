@@ -14,19 +14,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
 )
 
-type Draft struct {
-	Name     string
-	Modified time.Time
-	Check    DraftCheck
-}
-
-//sumtype:decl
-type DraftCheck interface{ isDraftCheck() }
-
-type Ready struct{ Title, Repo string }
-
-type Broken struct{ Problem string }
-
 func (Ready) isDraftCheck()  {}
 func (Broken) isDraftCheck() {}
 

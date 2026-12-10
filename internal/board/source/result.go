@@ -10,44 +10,8 @@ import (
 	"unicode/utf8"
 )
 
-type Result[T any] struct {
-	Rows       []T
-	Unreadable []Unreadable
-	Notes      []Note
-}
-
-type Unreadable struct {
-	Path   string
-	Reason string
-}
-
-type Note struct {
-	Path  string
-	Field string
-	Value string
-}
-
-//sumtype:decl
-type Date interface{ isDate() }
-
-type KnownDate struct{ Day time.Time }
-
-type UnknownDate struct{}
-
 func (KnownDate) isDate()   {}
 func (UnknownDate) isDate() {}
-
-type file struct {
-	path     string
-	text     string
-	size     int64
-	modified time.Time
-}
-
-type walk struct {
-	files      []file
-	unreadable []Unreadable
-}
 
 func readDir(dir string, keep func(string) bool, limit int64) (walk, error) {
 	root, err := os.OpenRoot(dir)

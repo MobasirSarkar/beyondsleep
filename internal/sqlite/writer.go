@@ -7,21 +7,6 @@ import (
 	"fmt"
 )
 
-type Writer struct {
-	db       *sql.DB
-	requests chan commitRequest
-}
-
-type commitRequest struct {
-	batch Batch
-	reply chan error
-}
-
-const (
-	pendingCommits = 64
-	maxGroupSize   = 32
-)
-
 func newWriter(db *sql.DB) *Writer {
 	return &Writer{db: db, requests: make(chan commitRequest, pendingCommits)}
 }

@@ -6,31 +6,9 @@ import (
 	"net"
 	"net/http"
 	"strings"
-	"sync"
-	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/board"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
 )
-
-type Server struct {
-	renderer *ui.Renderer
-	clock    func() time.Time
-	config   board.Config
-	feed     *board.Feed
-	mux      *http.ServeMux
-	token    string
-	writes   sync.Mutex
-}
-
-type Options struct {
-	Renderer *ui.Renderer
-	Clock    func() time.Time
-	Config   board.Config
-	Feed     *board.Feed
-}
-
-const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'"
 
 func New(options Options) *Server {
 	server := &Server{renderer: options.Renderer, clock: options.Clock, config: options.Config, feed: options.Feed, mux: http.NewServeMux(), token: rand.Text()}

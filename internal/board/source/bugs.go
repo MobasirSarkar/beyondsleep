@@ -7,60 +7,17 @@ import (
 	"time"
 )
 
-type Bug struct {
-	Key        string
-	Path       string
-	Folder     string
-	Title      string
-	Summary    string
-	Found      Date
-	Domain     string
-	Severity   Severity
-	Status     Status
-	StatusText string
-	Repo       string
-	Verified   string
-	Source     string
-	PullLinks  []string
-	Sections   []Section
-	Modified   time.Time
-}
-
-type Section struct {
-	Heading string
-	Body    string
-}
-
-//sumtype:decl
-type Severity interface{ isSeverity() }
-
-type SeverityHigh struct{}
-
-type SeverityMedium struct{}
-
-type SeverityLow struct{}
-
-type SeverityUnknown struct{ Raw string }
+var (
+	titleKey  = regexp.MustCompile(`^([A-Z]+-\d+):`)
+	fileKey   = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-([a-z]+-\d+)-`)
+	foundText = regexp.MustCompile(`(?m)^Found (\d{4}-\d{2}-\d{2})`)
+	pullLinks = regexp.MustCompile(`https://github\.com/[\w.-]+/[\w.-]+/pull/\d+`)
+)
 
 func (SeverityHigh) isSeverity()    {}
 func (SeverityMedium) isSeverity()  {}
 func (SeverityLow) isSeverity()     {}
 func (SeverityUnknown) isSeverity() {}
-
-//sumtype:decl
-type Status interface{ isStatus() }
-
-type StatusOpen struct{}
-
-type StatusInProgress struct{}
-
-type StatusFixed struct{}
-
-type StatusDeployed struct{}
-
-type StatusNotABug struct{}
-
-type StatusUnknown struct{ Raw string }
 
 func (StatusOpen) isStatus()       {}
 func (StatusInProgress) isStatus() {}
@@ -68,8 +25,6 @@ func (StatusFixed) isStatus()      {}
 func (StatusDeployed) isStatus()   {}
 func (StatusNotABug) isStatus()    {}
 func (StatusUnknown) isStatus()    {}
-
-const bugFileLimit = 256 << 10
 
 func ReadBugs(dir string) (Result[Bug], error) {
 	tree, err := readDir(dir, isBugFile, bugFileLimit)
@@ -149,13 +104,6 @@ func tableField(line string) (string, string, bool) {
 	}
 	return key, value, true
 }
-
-var (
-	titleKey  = regexp.MustCompile(`^([A-Z]+-\d+):`)
-	fileKey   = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-([a-z]+-\d+)-`)
-	foundText = regexp.MustCompile(`(?m)^Found (\d{4}-\d{2}-\d{2})`)
-	pullLinks = regexp.MustCompile(`https://github\.com/[\w.-]+/[\w.-]+/pull/\d+`)
-)
 
 func bugKey(title, name string) string {
 	if match := titleKey.FindStringSubmatch(title); match != nil {

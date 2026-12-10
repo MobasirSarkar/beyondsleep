@@ -5,7 +5,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
@@ -13,52 +12,10 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
 
-type Syncer interface {
-	Sync(ctx context.Context, cursor source.Cursor) (status.Snapshot, error)
-	Host() string
-}
-
-//sumtype:decl
-type Health interface{ isHealth() }
-
-type Waiting struct{}
-
-type Fresh struct{ At time.Time }
-
-type Stale struct {
-	At      time.Time
-	Problem string
-}
-
-type Down struct{ Problem string }
-
 func (Waiting) isHealth() {}
 func (Fresh) isHealth()   {}
 func (Stale) isHealth()   {}
 func (Down) isHealth()    {}
-
-type View struct {
-	Snapshot status.Snapshot
-	Health   Health
-	Host     string
-	Version  uint64
-}
-
-type Feed struct {
-	arena Syncer
-	clock func() time.Time
-
-	mu       sync.RWMutex
-	snapshot status.Snapshot
-	events   map[string]status.Event
-	corrupt  map[string]status.CorruptRow
-	cursor   source.Cursor
-	health   Health
-	changed  chan struct{}
-	version  uint64
-}
-
-const keptEvents = 20_000
 
 func NewFeed(arena Syncer, clock func() time.Time) *Feed {
 	return &Feed{arena: arena, clock: clock, events: map[string]status.Event{}, corrupt: map[string]status.CorruptRow{}, cursor: source.FromTheStart{}, health: Waiting{}, changed: make(chan struct{})}

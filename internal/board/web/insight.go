@@ -19,8 +19,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
 )
 
-const repoTimeout = 15 * time.Second
-
 func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 	view := s.feed.View()
 	snapshot := view.Snapshot
@@ -217,12 +215,6 @@ func rangeButton(label, href string, current bool) ui.LinkButton {
 		return ui.LinkButton{Link: ui.Link{Label: label, Href: href}, Style: ui.Primary{}}
 	}
 	return ui.LinkButton{Link: ui.Link{Label: label, Href: href}, Style: ui.Secondary{}}
-}
-
-type stageTally struct {
-	stage    string
-	lives    int64
-	failures int
 }
 
 func toughestStages(events []status.Event, nights []status.Night) []stageTally {

@@ -9,55 +9,6 @@ import (
 	"github.com/yuin/goldmark/parser"
 )
 
-type DocCard struct {
-	Title  string
-	Path   string
-	Href   string
-	Format DocFormat
-	Date   string
-	Size   string
-	Tags   []Component
-	End    []Component
-}
-
-//sumtype:decl
-type DocFormat interface{ formatClass() string }
-
-type MarkdownDoc struct{}
-
-type HTMLDoc struct{}
-
-func (MarkdownDoc) formatClass() string { return "md" }
-func (HTMLDoc) formatClass() string     { return "html" }
-
-type DocList struct {
-	Docs  []DocCard
-	Empty EmptyState
-}
-
-type DocViewer struct {
-	Title   string
-	Path    string
-	Body    DocBody
-	Outline DocOutline
-	Tools   []Component
-}
-
-//sumtype:decl
-type DocBody interface{ isDocBody() }
-
-type RenderedMarkdown struct{ HTML template.HTML }
-
-type FramedHTML struct{ Src string }
-
-type Unviewable struct{ Reason string }
-
-func (RenderedMarkdown) isDocBody() {}
-func (FramedHTML) isDocBody()       {}
-func (Unviewable) isDocBody()       {}
-
-type DocOutline struct{ Headings []Link }
-
 var markdown = goldmark.New(
 	goldmark.WithExtensions(
 		extension.Linkify,
@@ -67,6 +18,13 @@ var markdown = goldmark.New(
 	),
 	goldmark.WithParserOptions(parser.WithAutoHeadingID()),
 )
+
+func (MarkdownDoc) formatClass() string { return "md" }
+func (HTMLDoc) formatClass() string     { return "html" }
+
+func (RenderedMarkdown) isDocBody() {}
+func (FramedHTML) isDocBody()       {}
+func (Unviewable) isDocBody()       {}
 
 func RenderMarkdown(source string) (RenderedMarkdown, error) {
 	var out bytes.Buffer

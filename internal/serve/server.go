@@ -2,54 +2,9 @@ package serve
 
 import (
 	"context"
-	"log/slog"
-	"sync"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/claude"
-	"github.com/MobasirSarkar/beyondsleep/internal/config"
-	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
-)
-
-type Dependencies struct {
-	Config     config.Config
-	Store      Store
-	Players    Players
-	CI         CI
-	Worktrees  Worktrees
-	SocketPath string
-	Packs      func() (claude.Packs, error)
-	Logger     *slog.Logger
-}
-
-type Server struct {
-	deps     Dependencies
-	tokens   *tokenBook
-	running  map[id.Mission]activeRun
-	finished chan finishedRun
-	players  sync.WaitGroup
-}
-
-type activeRun struct {
-	run    id.Run
-	kind   sqlite.RunKind
-	slot   sqlite.PlayerSlot
-	token  RunToken
-	cancel context.CancelFunc
-}
-
-type finishedRun struct {
-	mission id.Mission
-	run     id.Run
-	kind    sqlite.RunKind
-	result  claude.Result
-}
-
-const (
-	tickEvery        = 30 * time.Second
-	finishedBuffer   = 64
-	shutdownDeadline = 2 * time.Minute
 )
 
 func New(deps Dependencies) *Server {

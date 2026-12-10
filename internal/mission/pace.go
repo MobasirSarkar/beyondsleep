@@ -1,12 +1,5 @@
 package mission
 
-//sumtype:decl
-type Pace interface{ isPace() }
-
-type UseTheTime struct{}
-
-type FinishFast struct{}
-
 func (UseTheTime) isPace() {}
 func (FinishFast) isPace() {}
 

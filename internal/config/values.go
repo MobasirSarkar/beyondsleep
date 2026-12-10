@@ -8,31 +8,8 @@ import (
 	"unicode"
 )
 
-type Slots struct{ count int }
-
-type FileName struct{ name string }
-
-type PackDir struct{ path string }
-
-type Command struct {
-	program string
-	args    []string
-}
-
-//sumtype:decl
-type RecapSend interface{ isRecapSend() }
-
-type KeepRecapLocal struct{}
-
-type SendRecap struct{ Command Command }
-
 func (KeepRecapLocal) isRecapSend() {}
 func (SendRecap) isRecapSend()      {}
-
-type ParseError struct {
-	Input  string
-	Reason string
-}
 
 func (e *ParseError) Error() string {
 	return fmt.Sprintf("%q: %s", e.Input, e.Reason)
@@ -96,13 +73,6 @@ func (c Command) Program() string {
 func (c Command) Args() []string {
 	return append([]string(nil), c.args...)
 }
-
-const (
-	maxSlots            = 16
-	maxFileNameLength   = 100
-	maxCommandArgs      = 32
-	maxCommandArgLength = 1024
-)
 
 func isFileNameChar(char rune) bool {
 	return ('a' <= char && char <= 'z') || ('A' <= char && char <= 'Z') || ('0' <= char && char <= '9') || strings.ContainsRune("._-", char)

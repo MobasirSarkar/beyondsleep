@@ -26,8 +26,6 @@ func Assets() fs.FS {
 	return sub
 }
 
-type Renderer struct{ templates *template.Template }
-
 func NewRenderer() (*Renderer, error) {
 	renderer := &Renderer{}
 	parsed, err := template.New("ui").Funcs(renderer.funcs()).ParseFS(templateFiles, "templates/*.tmpl")
@@ -210,14 +208,6 @@ func currentName(c Current) string {
 	return "other"
 }
 
-type arenaView struct {
-	Host   string
-	Status string
-	Dot    string
-	Detail string
-	Bar    string
-}
-
 func arenaViewOf(state ArenaState) arenaView {
 	switch s := state.(type) {
 	case ArenaLive:
@@ -244,8 +234,6 @@ func ago(elapsed time.Duration) string {
 	return fmt.Sprintf("%d days ago", int(elapsed.Hours()/24))
 }
 
-type heartView struct{ Full bool }
-
 func heartsOf(h Hearts) []heartView {
 	total := min(max(h.Total, 0), 9)
 	hearts := make([]heartView, total)
@@ -255,21 +243,12 @@ func heartsOf(h Hearts) []heartView {
 	return hearts
 }
 
-type progressView struct {
-	Width string
-	Class string
-}
-
 func progressOf(p Progress) progressView {
 	fraction := 0.0
 	if p.Max > 0 {
 		fraction = math.Max(0, math.Min(1, float64(p.Value)/float64(p.Max)))
 	}
 	return progressView{Width: num(110 * fraction), Class: p.Tone.progressClass()}
-}
-
-type fieldView struct {
-	Name, Label, Hint, Value, Problem string
 }
 
 func fieldOf(name, label, hint, value string, problems map[string]string) fieldView {
