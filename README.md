@@ -66,6 +66,8 @@ The engine fixes how work flows. You bring the rules, setup and words.
 
 Fixed on purpose: agents read plain words only; one checkpoint at the end, with limited lives; a boss level is a deny rule plus a queue item and never asks at night; sessions resume, they do not restart.
 
+How the engine is built, and the rules every change follows: [docs/engineering.md](docs/engineering.md).
+
 ## Commands
 
 | Command | Who | Does |
@@ -81,7 +83,7 @@ Fixed on purpose: agents read plain words only; one checkpoint at the end, with 
 
 ## Requirements
 
-- Go 1.27 or later to build
+- Go 1.27 or later, built with `GOEXPERIMENT=jsonv2`
 - `claude` (Claude Code), `gh` and `git` on the arena
 - A GitHub repository with CI on pull requests
 
