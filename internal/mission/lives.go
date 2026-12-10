@@ -36,6 +36,10 @@ func (l Lives) Use() LifeUse {
 	return LivesLeft{Lives: Lives{left: l.left - 1}}
 }
 
+func (l Lives) Int64() int64 {
+	return int64(l.left)
+}
+
 func (l Lives) String() string {
 	return strconv.Itoa(int(l.left))
 }

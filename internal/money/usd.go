@@ -33,6 +33,17 @@ func ParseUSD(raw string) (USD, error) {
 	return USD{cents: cents}, nil
 }
 
+func FromCents(cents int64) (USD, error) {
+	if cents < 0 || cents > maxDollars*100 {
+		return USD{}, &ParseError{Input: strconv.FormatInt(cents, 10), Reason: "cents must be from 0 to 1000000"}
+	}
+	return USD{cents: cents}, nil
+}
+
+func (u USD) Cents() int64 {
+	return u.cents
+}
+
 func (u USD) String() string {
 	return fmt.Sprintf("%d.%02d", u.cents/100, u.cents%100)
 }
