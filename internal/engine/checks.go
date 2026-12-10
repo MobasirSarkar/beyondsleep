@@ -1,6 +1,6 @@
 package engine
 
-import "github.com/MobasirSarkar/beyondsleep/internal/safetext"
+import "github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 
 type FailedChecks []CheckName
 

@@ -3,7 +3,7 @@ package sqlite
 import (
 	"context"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
 
 func (s *Store) ActiveMissions(ctx context.Context) (MissionList, error) {

@@ -10,8 +10,8 @@ import (
 	"sync"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
-	"github.com/MobasirSarkar/beyondsleep/internal/proc"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+	"github.com/MobasirSarkar/beyondsleep/pkg/proc"
 )
 
 type Workspace struct {

@@ -3,7 +3,7 @@ package theme
 import (
 	"fmt"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/safetext"
+	"github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 )
 
 type Key int

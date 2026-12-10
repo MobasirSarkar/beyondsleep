@@ -3,8 +3,8 @@ package claude
 import (
 	"errors"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
-	"github.com/MobasirSarkar/beyondsleep/internal/money"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
 //sumtype:decl

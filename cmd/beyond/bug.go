@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/wire"
+	"github.com/MobasirSarkar/beyondsleep/internal/serve"
 )
 
 func bugCommand(ctx context.Context, args []string, out io.Writer) error {
@@ -25,7 +25,7 @@ func bugCommand(ctx context.Context, args []string, out io.Writer) error {
 	if socket == "" || token == "" {
 		return errors.New("bug only works inside a running player")
 	}
-	response, err := wire.Send(ctx, socket, wire.Request{Kind: wire.KindBug, Token: token, Problem: problem})
+	response, err := serve.Send(ctx, socket, serve.Request{Kind: serve.KindBug, Token: token, Problem: problem})
 	if err != nil {
 		return err
 	}

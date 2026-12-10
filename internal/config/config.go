@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"unicode/utf8"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/theme"
-	"github.com/MobasirSarkar/beyondsleep/internal/yamlnode"
+	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
+	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
 
 type Config struct {

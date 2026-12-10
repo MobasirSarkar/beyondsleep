@@ -18,7 +18,7 @@ var Analyzer = &analysis.Analyzer{
 	Run:      run,
 }
 
-var domainPackages = []string{"engine", "mission", "id", "repo", "money", "clock", "slug", "boss"}
+var domainPackages = []string{"engine", "mission", "id", "repo", "money", "clock"}
 
 func run(pass *analysis.Pass) (any, error) {
 	walker := pass.ResultOf[inspect.Analyzer].(*inspector.Inspector)
@@ -88,7 +88,7 @@ func isResultOrTypeParam(stack []ast.Node) bool {
 
 func isDomain(path string) bool {
 	last := path[strings.LastIndex(path, "/")+1:]
-	return strings.Contains(path, "/internal/") && slices.Contains(domainPackages, last)
+	return (strings.Contains(path, "/internal/") || strings.Contains(path, "/pkg/")) && slices.Contains(domainPackages, last)
 }
 
 func isTestFile(pass *analysis.Pass, node ast.Node) bool {

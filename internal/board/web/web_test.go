@@ -18,8 +18,8 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/web"
-	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
+	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
 )
 
 func TestMain(m *testing.M) {

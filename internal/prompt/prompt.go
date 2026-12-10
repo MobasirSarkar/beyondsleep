@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
 )
 
 type PlayRequest struct {

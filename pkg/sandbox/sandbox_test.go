@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
-	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
+	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
+	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
 const helperEnv = "SANDBOX_TEST_PARENT"

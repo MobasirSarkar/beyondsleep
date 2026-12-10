@@ -5,8 +5,8 @@ import (
 	"maps"
 	"sync/atomic"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
-	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
 type RunToken struct{ text string }

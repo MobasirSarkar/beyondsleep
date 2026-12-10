@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/yamlnode"
+	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
 
 type Doc struct {

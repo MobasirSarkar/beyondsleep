@@ -12,7 +12,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/secrets"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
+	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
 )
 
 var day = time.Date(2026, 12, 11, 9, 30, 0, 0, time.UTC)

@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
-	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
-	"github.com/MobasirSarkar/beyondsleep/internal/money"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
+	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
 func TestMain(m *testing.M) {

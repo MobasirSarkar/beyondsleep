@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
-	"github.com/MobasirSarkar/beyondsleep/internal/yamlnode"
+	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
 
 type Config struct {

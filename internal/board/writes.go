@@ -18,10 +18,10 @@ import (
 
 	"github.com/MobasirSarkar/beyondsleep/internal/board/secrets"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
 	"github.com/MobasirSarkar/beyondsleep/internal/config"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
 )
 
 const (

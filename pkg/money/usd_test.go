@@ -3,7 +3,7 @@ package money_test
 import (
 	"testing"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/money"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
 func TestParseUSD(t *testing.T) {

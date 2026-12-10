@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
+	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
 )
 
 func TestNextIsTheNextOccurrenceInTheZone(t *testing.T) {

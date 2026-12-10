@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
-	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
 )
 
 func TestMain(m *testing.M) {

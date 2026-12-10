@@ -5,11 +5,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/boss"
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
-	"github.com/MobasirSarkar/beyondsleep/internal/frontmatter"
-	"github.com/MobasirSarkar/beyondsleep/internal/money"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
+	"github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 )
 
 type File struct {
@@ -25,7 +24,7 @@ type File struct {
 	Budget   money.USD
 	Pace     Pace
 	Lives    Lives
-	Bosses   []boss.ID
+	Bosses   []BossID
 }
 
 type ParseRequest struct {
@@ -91,14 +90,14 @@ func Parse(request ParseRequest) (File, error) {
 }
 
 func splitFrontMatter(raw string) (string, string, error) {
-	document, err := frontmatter.Split(raw)
+	document, err := safetext.SplitFrontMatter(raw)
 	if err != nil {
 		return "", "", &FileError{Part: "front matter", Err: fmt.Errorf("no closing --- line")}
 	}
 	switch d := document.(type) {
-	case frontmatter.WithFrontMatter:
+	case safetext.WithFrontMatter:
 		return d.Head, d.Body, nil
-	case frontmatter.Plain:
+	case safetext.Plain:
 	}
 	return "", "", &FileError{Part: "front matter", Err: fmt.Errorf("the file must start with a --- line")}
 }

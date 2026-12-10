@@ -3,7 +3,7 @@ package sqlite
 import (
 	"fmt"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
 
 type VersionConflictError struct {

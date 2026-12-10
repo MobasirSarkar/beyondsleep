@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
 	"github.com/MobasirSarkar/beyondsleep/internal/config"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/internal/theme"
+	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
 )
 
 const fullConfig = `

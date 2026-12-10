@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
-	"github.com/MobasirSarkar/beyondsleep/internal/proc"
+	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
+	"github.com/MobasirSarkar/beyondsleep/pkg/proc"
 )
 
 func TestMain(m *testing.M) {

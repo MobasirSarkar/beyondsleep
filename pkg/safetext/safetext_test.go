@@ -3,7 +3,7 @@ package safetext_test
 import (
 	"testing"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/safetext"
+	"github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 )
 
 func TestLine(t *testing.T) {

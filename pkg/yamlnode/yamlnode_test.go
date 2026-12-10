@@ -3,7 +3,7 @@ package yamlnode_test
 import (
 	"testing"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/yamlnode"
+	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
 
 func TestOpenDocumentKeepsSafetyButAcceptsAnyKey(t *testing.T) {

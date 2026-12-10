@@ -12,7 +12,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board/report"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/secrets"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
-	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
+	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
 )
 
 func TestMain(m *testing.M) {

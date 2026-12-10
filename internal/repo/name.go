@@ -1,11 +1,11 @@
 package repo
 
-import "github.com/MobasirSarkar/beyondsleep/internal/slug"
+import "github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 
 type Name struct{ text string }
 
 func ParseName(raw string) (Name, error) {
-	if err := slug.Check(raw); err != nil {
+	if err := safetext.CheckSlug(raw); err != nil {
 		return Name{}, &ParseError{Input: raw, Reason: "a repo name: " + err.Error()}
 	}
 	return Name{text: raw}, nil

@@ -1,11 +1,11 @@
 package mission
 
-import "github.com/MobasirSarkar/beyondsleep/internal/slug"
+import "github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 
 type Slug struct{ text string }
 
 func ParseSlug(raw string) (Slug, error) {
-	if err := slug.Check(raw); err != nil {
+	if err := safetext.CheckSlug(raw); err != nil {
 		return Slug{}, &ParseError{Input: raw, Reason: "a mission name: " + err.Error()}
 	}
 	return Slug{text: raw}, nil

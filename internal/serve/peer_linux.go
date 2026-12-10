@@ -8,7 +8,7 @@ import (
 	"os"
 	"syscall"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
+	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
 //sumtype:decl

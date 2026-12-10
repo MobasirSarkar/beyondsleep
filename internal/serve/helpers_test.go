@@ -14,8 +14,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
-	"github.com/MobasirSarkar/beyondsleep/internal/wire"
+	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
 const (
@@ -46,7 +45,7 @@ func runFloodHelper() int {
 }
 
 func runClientHelper() int {
-	var request wire.Request
+	var request Request
 	if err := json.Unmarshal([]byte(os.Getenv(helperClientEnv)), &request); err != nil {
 		return 3
 	}
@@ -54,7 +53,7 @@ func runClientHelper() int {
 	if _, err := bufio.NewReader(os.Stdin).ReadString('\n'); err != nil {
 		return 3
 	}
-	response, err := wire.Send(context.Background(), os.Getenv(helperSocketEnv), request)
+	response, err := Send(context.Background(), os.Getenv(helperSocketEnv), request)
 	if err != nil {
 		fmt.Println("refused:", err)
 		return 0
@@ -85,7 +84,7 @@ type sandboxedClient struct {
 	stdout    *bufio.Reader
 }
 
-func startSandboxedClient(t *testing.T, socketPath string, request wire.Request) sandboxedClient {
+func startSandboxedClient(t *testing.T, socketPath string, request Request) sandboxedClient {
 	t.Helper()
 	raw, err := json.Marshal(request)
 	if err != nil {

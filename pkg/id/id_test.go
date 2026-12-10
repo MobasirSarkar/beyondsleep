@@ -5,7 +5,7 @@ import (
 	"testing"
 	"uuid"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
 
 func TestNewIsVersion7AndRoundTrips(t *testing.T) {

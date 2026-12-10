@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
 	"github.com/MobasirSarkar/beyondsleep/internal/config"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
 )
 
 type Draft struct {

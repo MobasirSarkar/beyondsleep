@@ -15,10 +15,10 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/github"
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
 	"github.com/MobasirSarkar/beyondsleep/internal/pack"
-	"github.com/MobasirSarkar/beyondsleep/internal/proc"
-	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
 	"github.com/MobasirSarkar/beyondsleep/internal/serve"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
+	"github.com/MobasirSarkar/beyondsleep/pkg/proc"
+	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
 const (

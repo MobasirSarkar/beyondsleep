@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
-	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
 	"github.com/MobasirSarkar/beyondsleep/internal/prompt"
+	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
 )
 
 func TestMain(m *testing.M) {

@@ -12,8 +12,8 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
+	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
 )
 
 func (s *Server) bugForm(w http.ResponseWriter, r *http.Request) {

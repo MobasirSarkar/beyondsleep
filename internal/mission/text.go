@@ -1,6 +1,6 @@
 package mission
 
-import "github.com/MobasirSarkar/beyondsleep/internal/safetext"
+import "github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 
 type Title struct{ text string }
 

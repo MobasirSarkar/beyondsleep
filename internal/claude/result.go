@@ -5,7 +5,7 @@ import (
 	"encoding/json/v2"
 	"math/big"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/money"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
 //sumtype:decl

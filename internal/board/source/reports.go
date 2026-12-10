@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/frontmatter"
-	"github.com/MobasirSarkar/beyondsleep/internal/yamlnode"
+	"github.com/MobasirSarkar/beyondsleep/pkg/safetext"
+	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
 
 type Report struct {
@@ -149,11 +149,11 @@ func readExternal(folder string) ([]Report, []Unreadable, error) {
 }
 
 func externalReport(folder string, found file) (Report, bool, error) {
-	document, err := frontmatter.Split(found.text)
+	document, err := safetext.SplitFrontMatter(found.text)
 	if err != nil {
 		return Report{}, false, nil
 	}
-	with, hasHead := document.(frontmatter.WithFrontMatter)
+	with, hasHead := document.(safetext.WithFrontMatter)
 	if !hasHead || !strings.Contains(with.Head, "export_id:") {
 		return Report{}, false, nil
 	}
@@ -218,11 +218,11 @@ func exportIDOf(report Report) string {
 }
 
 func frontMatterFields(text string, allowed []string) (map[string]string, error) {
-	document, err := frontmatter.Split(text)
+	document, err := safetext.SplitFrontMatter(text)
 	if err != nil {
 		return nil, err
 	}
-	with, hasHead := document.(frontmatter.WithFrontMatter)
+	with, hasHead := document.(safetext.WithFrontMatter)
 	if !hasHead {
 		return map[string]string{}, nil
 	}

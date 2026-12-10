@@ -5,10 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/boss"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
-	"github.com/MobasirSarkar/beyondsleep/internal/money"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
 type missionColumns struct {
@@ -123,9 +122,9 @@ func decodeLists(file *mission.File, columns missionColumns) error {
 		return err
 	}
 	file.DoneWhen = parsedDoneWhen
-	file.Bosses = make([]boss.ID, 0, len(bosses))
+	file.Bosses = make([]mission.BossID, 0, len(bosses))
 	for _, raw := range bosses {
-		bossID, err := boss.ParseID(raw)
+		bossID, err := mission.ParseBossID(raw)
 		if err != nil {
 			return err
 		}
@@ -169,7 +168,7 @@ func encodePace(pace mission.Pace) (string, error) {
 	return "", &StoreError{Operation: "encode pace", Err: fmt.Errorf("unknown pace %T", pace)}
 }
 
-func bossTexts(bosses []boss.ID) []string {
+func bossTexts(bosses []mission.BossID) []string {
 	texts := make([]string, 0, len(bosses))
 	for _, bossID := range bosses {
 		texts = append(texts, bossID.String())

@@ -1,4 +1,4 @@
-package frontmatter
+package safetext
 
 import (
 	"errors"
@@ -18,19 +18,19 @@ type Plain struct{ Body string }
 func (WithFrontMatter) isDocument() {}
 func (Plain) isDocument()           {}
 
-var ErrUnclosed = errors.New("front matter has no closing --- line")
+var ErrUnclosedFrontMatter = errors.New("front matter has no closing --- line")
 
-func Split(raw string) (Document, error) {
+func SplitFrontMatter(raw string) (Document, error) {
 	normalized := strings.ReplaceAll(raw, "\r\n", "\n")
-	rest, opened := strings.CutPrefix(normalized, fence+"\n")
+	rest, opened := strings.CutPrefix(normalized, frontMatterFence+"\n")
 	if !opened {
 		return Plain{Body: normalized}, nil
 	}
-	head, body, closed := strings.Cut(rest, "\n"+fence+"\n")
+	head, body, closed := strings.Cut(rest, "\n"+frontMatterFence+"\n")
 	if !closed {
-		return nil, ErrUnclosed
+		return nil, ErrUnclosedFrontMatter
 	}
 	return WithFrontMatter{Head: head, Body: body}, nil
 }
 
-const fence = "---"
+const frontMatterFence = "---"
