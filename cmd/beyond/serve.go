@@ -14,6 +14,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/claude"
 	"github.com/MobasirSarkar/beyondsleep/internal/github"
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
+	"github.com/MobasirSarkar/beyondsleep/internal/pack"
 	"github.com/MobasirSarkar/beyondsleep/internal/proc"
 	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
 	"github.com/MobasirSarkar/beyondsleep/internal/serve"
@@ -53,6 +54,14 @@ func serveCommand(ctx context.Context, args []string) error {
 	if err != nil {
 		return errors.Join(err, store.Close())
 	}
+	base, err := os.Getwd()
+	if err != nil {
+		return errors.Join(err, store.Close())
+	}
+	packs := pack.Loader{Base: base, Dirs: settings.Packs, State: folder}
+	if _, err := packs.Load(); err != nil {
+		return errors.Join(err, store.Close())
+	}
 	server := serve.New(serve.Dependencies{
 		Config:     settings,
 		Store:      store,
@@ -60,6 +69,7 @@ func serveCommand(ctx context.Context, args []string) error {
 		CI:         github.NewClient(ghBinary, env),
 		Worktrees:  worktrees,
 		SocketPath: filepath.Join(folder, socketName),
+		Packs:      packs.Load,
 		Logger:     slog.New(slog.NewTextHandler(os.Stderr, nil)),
 	})
 	return runServer(ctx, store, server)

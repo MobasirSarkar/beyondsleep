@@ -65,6 +65,12 @@ func TestFullLifecycleEndsInWon(t *testing.T) {
 	if !has(calls[2].Args, "--json-schema") || !strings.Contains(calls[2].Prompt, strings.Repeat("b", 40)) {
 		t.Errorf("checkpoint must check the green head: %v", calls[2].Args)
 	}
+	for i, call := range calls {
+		players := i < 2
+		if has(call.Args, "/base/packs/team") != players || has(call.Args, "/state/guidance.md") != players {
+			t.Errorf("run %d: packs reach players only, never the checkpoint: %v", i, call.Args)
+		}
+	}
 	if calls[0].Env[1] == calls[1].Env[1] {
 		t.Error("every run needs a fresh run token")
 	}
@@ -230,7 +236,10 @@ func newHarness(t *testing.T, slots int) *harness {
 		CI:         h.ci,
 		Worktrees:  fakeWorktrees{dir: t.TempDir()},
 		SocketPath: "/tmp/beyond.sock",
-		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Packs: func() (claude.Packs, error) {
+			return claude.Packs{PluginDirs: []string{"/base/packs/team"}, Guidance: claude.GuidanceFile{Path: "/state/guidance.md"}}, nil
+		},
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	return h
 }
