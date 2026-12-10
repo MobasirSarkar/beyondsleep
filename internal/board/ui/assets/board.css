@@ -499,3 +499,7 @@ td{padding:8px 12px 8px 0}
 .card>.filterbar{margin-bottom:0}
 .card>.chips{margin:10px 0 0}
 @media (max-width:720px){.data td small{white-space:normal;overflow-wrap:anywhere;max-width:none}.data td b{overflow-wrap:anywhere}}
+.fgroup .pop{overflow-x:hidden}
+.fgroup .range{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.fgroup .range.days{grid-template-columns:minmax(0,1fr)}
+.field-in{min-width:0}

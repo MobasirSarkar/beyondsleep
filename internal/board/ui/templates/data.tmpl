@@ -36,7 +36,7 @@
     <div class="pop" role="group" aria-label="{{.Label}}">
       {{$key := .Key}}
       {{with choices .Input}}{{range .Options}}<label class="opt"><input type="checkbox" name="{{$key}}" value="{{.Value}}"{{if checked .Checked}} checked{{end}}><span>{{.Label}}</span><small>{{.Count}}</small></label>{{end}}{{end}}
-      {{with dayRange .Input}}<div class="range"><label>From<input class="field-in" type="date" name="{{$key}}.from" value="{{.From}}"></label><label>To<input class="field-in" type="date" name="{{$key}}.to" value="{{.To}}"></label></div>{{end}}
+      {{with dayRange .Input}}<div class="range days"><label>From<input class="field-in" type="date" name="{{$key}}.from" value="{{.From}}"></label><label>To<input class="field-in" type="date" name="{{$key}}.to" value="{{.To}}"></label></div>{{end}}
       {{with numberRange .Input}}<div class="range"><label>Min<input class="field-in" type="number" name="{{$key}}.min" value="{{.Min}}"></label><label>Max<input class="field-in" type="number" name="{{$key}}.max" value="{{.Max}}"></label></div>{{end}}
       {{with textMatch .Input}}<div class="range"><label>Contains<input class="field-in" type="text" name="{{$key}}" value="{{.Value}}"></label></div>{{end}}
       <div class="acts"><button class="apply" type="submit">Apply</button></div>
