@@ -384,3 +384,30 @@ func (b *browser) eval(t *testing.T, expression string) string {
 	}
 	return text
 }
+
+func TestFormsWorkBeforeHtmxWiresThem(t *testing.T) {
+	chrome := findChrome()
+	if chrome == "" {
+		t.Skip("no Chrome found; set BEYOND_CHROME or install google-chrome to run the browser check")
+	}
+	handler, _, _, _ := writableFixture(t)
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	browser := launch(t, chrome)
+	browser.open(t, server.URL+"/bugs/view/api/2026-12-01-API-001-digest-email-never-sends.md")
+	for len(browser.loaded) > 0 {
+		<-browser.loaded
+	}
+	browser.eval(t, `window.boardMarker = "native"; const draft = document.querySelector('form[action="/missions/drafts"]'); setTimeout(() => HTMLFormElement.prototype.submit.call(draft), 0); "ok"`)
+	select {
+	case <-browser.loaded:
+	case <-time.After(15 * time.Second):
+		t.Fatal("the plain form post never loaded a page")
+	}
+	if got := browser.waitFor(t, `location.pathname === "/base" && document.querySelector('[data-region="drafts"]').textContent.includes("ready to start")`); got != "undefined" {
+		t.Errorf("a plain form post, sent before htmx wires the form, saves the draft with a full load: %s", got)
+	}
+	for _, problem := range browser.takeProblems() {
+		t.Errorf("plain form post: %s", problem)
+	}
+}

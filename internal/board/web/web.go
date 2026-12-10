@@ -61,6 +61,7 @@ func New(options Options) *Server {
 	server.mux.HandleFunc("GET /bugs/new", server.bugForm)
 	server.mux.HandleFunc("POST /bugs/new", server.newBug)
 	server.mux.HandleFunc("POST /missions/drafts", server.newDraft)
+	server.mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	server.mux.HandleFunc("POST /library/pins", server.changePin)
 	server.mux.HandleFunc("/", server.notFound)
 	return server

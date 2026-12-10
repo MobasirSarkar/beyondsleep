@@ -61,15 +61,13 @@ func (s *Server) form(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+var crossOrigin = http.NewCrossOriginProtection()
+
 func (s *Server) trusted(r *http.Request) bool {
 	if subtle.ConstantTimeCompare([]byte(r.PostForm.Get("token")), []byte(s.token)) != 1 {
 		return false
 	}
-	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" {
-		return false
-	}
-	origin := r.Header.Get("Origin")
-	return origin == "" || origin == "http://"+r.Host
+	return crossOrigin.Check(r) == nil
 }
 
 func saveDocument(folder string, doc report.Document) (string, error) {
