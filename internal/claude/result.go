@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"math/big"
@@ -27,11 +28,20 @@ func parseResultLine(line []byte) (Result, error) {
 	return Result{Exit: exitFor(parsed), Cost: costFor(parsed.TotalCost), Output: outputFor(parsed.Structured)}, nil
 }
 
-func isResultLine(line []byte) bool {
-	var head struct {
-		Type string `json:"type"`
+func eventType(head []byte) string {
+	decoder := jsontext.NewDecoder(bytes.NewReader(head))
+	if token, err := decoder.ReadToken(); err != nil || token.Kind() != '{' {
+		return ""
 	}
-	return json.Unmarshal(line, &head) == nil && head.Type == "result"
+	key, err := decoder.ReadToken()
+	if err != nil || key.String() != "type" {
+		return ""
+	}
+	value, err := decoder.ReadToken()
+	if err != nil || value.Kind() != '"' {
+		return ""
+	}
+	return value.String()
 }
 
 func exitFor(parsed resultLine) Exit {

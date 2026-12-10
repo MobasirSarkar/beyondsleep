@@ -11,6 +11,8 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
 )
 
+const liveWriteBuffer = 32 << 10
+
 const rawPolicy = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; frame-ancestors 'self'"
 
 const repoTimeout = 15 * time.Second

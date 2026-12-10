@@ -67,6 +67,30 @@ func TestExits(t *testing.T) {
 	}
 }
 
+func TestLongEventLinesAndNoiseDoNotHideTheResult(t *testing.T) {
+	result := run(t, "noisy", play(t, claude.NewSession{}))
+	if _, finished := result.Exit.(claude.Finished); !finished {
+		t.Fatalf("exit: got %#v, want Finished", result.Exit)
+	}
+	if known, isKnown := result.Cost.(claude.KnownCost); !isKnown || known.Total.String() != "1.26" {
+		t.Fatalf("cost: got %#v", result.Cost)
+	}
+}
+
+func TestOversizedResultLineIsACrashWithAReason(t *testing.T) {
+	crashed, isCrash := run(t, "huge-result", play(t, claude.NewSession{})).Exit.(claude.Crashed)
+	if !isCrash || !strings.Contains(crashed.Detail, "result line is over") {
+		t.Fatalf("got %#v", crashed)
+	}
+}
+
+func TestStderrTailKeepsOnlyTheEnd(t *testing.T) {
+	crashed, isCrash := run(t, "stderr-flood", play(t, claude.NewSession{})).Exit.(claude.Crashed)
+	if !isCrash || !strings.HasSuffix(crashed.Detail, "boom at the end") || len(crashed.Detail) > 9<<10 {
+		t.Fatalf("got %d bytes ending %q", len(crashed.Detail), crashed.Detail[max(0, len(crashed.Detail)-40):])
+	}
+}
+
 func TestCrashKeepsTheStderrTail(t *testing.T) {
 	crashed, isCrash := run(t, "crash", play(t, claude.NewSession{})).Exit.(claude.Crashed)
 	if !isCrash || !strings.Contains(crashed.Detail, "boom") {

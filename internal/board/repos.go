@@ -3,14 +3,14 @@ package board
 import (
 	"bufio"
 	"context"
-	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/MobasirSarkar/beyondsleep/pkg/proc"
 )
 
 func (Tracked) isTracking()    {}
@@ -100,22 +100,10 @@ func parseCommits(log string) []Commit {
 func git(ctx context.Context, dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
-	command := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
-	command.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "LC_ALL=C"}
-	out, err := command.Output()
+	env := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "LC_ALL=C"}
+	out, err := proc.Output(ctx, proc.Request{Binary: "git", Args: append([]string{"-C", dir}, args...), Env: env, Limit: gitOutputLimit})
 	if err != nil {
-		if exit, isExit := errors.AsType[*exec.ExitError](err); isExit {
-			return "", &gitError{err: err, stderr: strings.TrimSpace(string(exit.Stderr))}
-		}
 		return "", err
 	}
 	return string(out), nil
-}
-
-func (e *gitError) Error() string {
-	return "git: " + e.err.Error() + ": " + e.stderr
-}
-
-func (e *gitError) Unwrap() error {
-	return e.err
 }

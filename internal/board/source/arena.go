@@ -1,15 +1,15 @@
 package source
 
 import (
-	"bytes"
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
-	"os/exec"
 	"regexp"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/proc"
 )
 
 var (
@@ -71,32 +71,19 @@ func (a Arena) fetch(ctx context.Context, cursor Cursor) (status.Snapshot, error
 	if after, isAfter := cursor.(AfterEventID); isAfter {
 		remote += " --since " + after.Event.String()
 	}
-	command := exec.CommandContext(ctx, "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", a.host, remote)
-	var stdout, stderr limitedBuffer
-	stdout.limit, stderr.limit = snapshotLimit, stderrLimit
-	command.Stdout, command.Stderr = &stdout, &stderr
-	if err := command.Run(); err != nil {
-		return status.Snapshot{}, &ArenaError{Step: "ssh", Err: fmt.Errorf("%w: %s", err, bytes.TrimSpace(stderr.Bytes()))}
+	out, err := proc.Output(ctx, proc.Request{Binary: "ssh", Args: []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", a.host, remote}, Limit: snapshotLimit})
+	if _, tooLarge := errors.AsType[*proc.TooLargeError](err); tooLarge {
+		return status.Snapshot{}, &ArenaError{Step: "read", Err: err}
 	}
-	if stdout.dropped > 0 {
-		return status.Snapshot{}, &ArenaError{Step: "read", Err: fmt.Errorf("snapshot larger than %d bytes", snapshotLimit)}
+	if err != nil {
+		return status.Snapshot{}, &ArenaError{Step: "ssh", Err: err}
 	}
 	var snapshot status.Snapshot
-	if err := json.Unmarshal(stdout.Bytes(), &snapshot, json.RejectUnknownMembers(true)); err != nil {
+	if err := json.Unmarshal(out, &snapshot, json.RejectUnknownMembers(true)); err != nil {
 		return status.Snapshot{}, &ArenaError{Step: "decode", Err: err}
 	}
 	if snapshot.Version != status.Version {
 		return status.Snapshot{}, &ArenaError{Step: "version", Err: fmt.Errorf("arena sends version %d, board reads %d: install the same beyond build on both", snapshot.Version, status.Version)}
 	}
 	return snapshot, nil
-}
-
-func (b *limitedBuffer) Write(chunk []byte) (int, error) {
-	room := b.limit - b.Len()
-	if len(chunk) > room {
-		b.dropped += len(chunk) - max(0, room)
-		b.Buffer.Write(chunk[:max(0, room)])
-		return len(chunk), nil
-	}
-	return b.Buffer.Write(chunk)
 }

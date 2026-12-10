@@ -9,6 +9,8 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
 )
 
+const gitOutputLimit = 1 << 20
+
 const (
 	configLimit    = 16 << 10
 	defaultRefresh = 15 * time.Second
@@ -155,11 +157,6 @@ type Commit struct {
 	Hash    string
 	Subject string
 	At      time.Time
-}
-
-type gitError struct {
-	err    error
-	stderr string
 }
 
 type Invalid struct{ Problems map[string]string }

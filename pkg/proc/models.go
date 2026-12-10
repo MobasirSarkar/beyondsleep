@@ -16,6 +16,12 @@ type Request struct {
 	Args   []string
 	Dir    string
 	Env    []string
+	Limit  int
+}
+
+type TooLargeError struct {
+	Binary string
+	Limit  int
 }
 
 type ExitError struct {

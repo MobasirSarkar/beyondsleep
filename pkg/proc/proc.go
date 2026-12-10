@@ -22,6 +22,10 @@ func (e *ExitError) Error() string {
 	return fmt.Sprintf("%s %s: %v: %s", e.Binary, strings.Join(e.Args, " "), e.Err, e.Stderr)
 }
 
+func (e *TooLargeError) Error() string {
+	return fmt.Sprintf("%s: output larger than %d bytes", e.Binary, e.Limit)
+}
+
 func (e *ExitError) Unwrap() error {
 	return e.Err
 }
@@ -52,14 +56,18 @@ func Output(ctx context.Context, request Request) ([]byte, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, &ExitError{Binary: request.Binary, Args: request.Args, Err: err}
 	}
-	output, readErr := io.ReadAll(io.LimitReader(stdout, maxOutputBytes+1))
+	limit := request.Limit
+	if limit <= 0 {
+		limit = maxOutputBytes
+	}
+	output, readErr := io.ReadAll(io.LimitReader(stdout, int64(limit)+1))
 	_, _ = io.Copy(io.Discard, stdout)
 	waitErr := cmd.Wait()
 	if err := errors.Join(readErr, waitErr); err != nil {
 		return nil, &ExitError{Binary: request.Binary, Args: request.Args, Stderr: strings.TrimSpace(stderr.String()), Err: err}
 	}
-	if len(output) > maxOutputBytes {
-		return nil, &ExitError{Binary: request.Binary, Args: request.Args, Err: fmt.Errorf("output larger than %d bytes", maxOutputBytes)}
+	if len(output) > limit {
+		return nil, &TooLargeError{Binary: request.Binary, Limit: limit}
 	}
 	return output, nil
 }

@@ -37,8 +37,18 @@ func TestFailureCarriesStderr(t *testing.T) {
 
 func TestOversizedOutputIsRefused(t *testing.T) {
 	_, err := proc.Output(t.Context(), shell("head -c 9000000 /dev/zero"))
-	if _, typed := errors.AsType[*proc.ExitError](err); !typed || !strings.Contains(err.Error(), "larger than") {
-		t.Fatalf("got %v", err)
+	if tooLarge, typed := errors.AsType[*proc.TooLargeError](err); !typed || tooLarge.Limit != 8<<20 {
+		t.Fatalf("default limit: got %v", err)
+	}
+	request := shell("head -c 2000 /dev/zero")
+	request.Limit = 1000
+	_, err = proc.Output(t.Context(), request)
+	if tooLarge, typed := errors.AsType[*proc.TooLargeError](err); !typed || tooLarge.Limit != 1000 {
+		t.Fatalf("custom limit: got %v", err)
+	}
+	request.Limit = 2000
+	if out, err := proc.Output(t.Context(), request); err != nil || len(out) != 2000 {
+		t.Fatalf("output at the limit: %d bytes, %v", len(out), err)
 	}
 }
 

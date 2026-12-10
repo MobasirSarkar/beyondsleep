@@ -14,6 +14,8 @@ const checkpointSchema = `{"type":"object","properties":{"lines":{"type":"array"
 const (
 	stopGrace       = 30 * time.Second
 	maxLineBytes    = 4 << 20
+	readBufferBytes = 64 << 10
+	resultType      = "result"
 	stderrTailBytes = 8 << 10
 )
 
@@ -71,8 +73,9 @@ type RunError struct {
 }
 
 type tail struct {
-	limit int
-	data  []byte
+	ring []byte
+	next int
+	full bool
 }
 
 //sumtype:decl

@@ -1,7 +1,6 @@
 package source
 
 import (
-	"bytes"
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
@@ -9,7 +8,6 @@ import (
 
 const (
 	snapshotLimit = 16 << 20
-	stderrLimit   = 4 << 10
 	arenaTimeout  = 30 * time.Second
 	maxPages      = 20
 )
@@ -39,12 +37,6 @@ type Cursor interface{ isCursor() }
 type FromTheStart struct{}
 
 type AfterEventID struct{ Event id.Event }
-
-type limitedBuffer struct {
-	bytes.Buffer
-	limit   int
-	dropped int
-}
 
 type Bug struct {
 	Key        string

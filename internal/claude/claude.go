@@ -33,7 +33,7 @@ func (r *Runner) Run(ctx context.Context, invocation Invocation, started func(sa
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	cmd := r.command(ctx, invocation)
-	stderr := &tail{limit: stderrTailBytes}
+	stderr := &tail{ring: make([]byte, stderrTailBytes)}
 	cmd.Stderr = stderr
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -66,25 +66,42 @@ func (r *Runner) command(ctx context.Context, invocation Invocation) *exec.Cmd {
 }
 
 func readResult(stdout io.Reader) (Result, error) {
-	scanner := bufio.NewScanner(stdout)
-	scanner.Buffer(make([]byte, 0, 64<<10), maxLineBytes)
+	reader := bufio.NewReaderSize(stdout, readBufferBytes)
 	found := Result{Exit: Crashed{Detail: "claude printed no result"}, Cost: UnknownCost{}, Output: NoOutput{}}
-	for scanner.Scan() {
-		line := scanner.Bytes()
-		if !isResultLine(line) {
+	line := make([]byte, 0, readBufferBytes)
+	kind, overflow := "", false
+	for {
+		chunk, err := reader.ReadSlice('\n')
+		if kind == "" && len(line) == 0 {
+			kind = eventType(chunk)
+		}
+		if len(line)+len(chunk) <= maxLineBytes {
+			line = append(line, chunk...)
+		} else {
+			overflow = true
+		}
+		if errors.Is(err, bufio.ErrBufferFull) {
 			continue
 		}
-		parsed, err := parseResultLine(line)
-		if err != nil {
-			return found, &RunError{Stage: "parse result", Err: err}
+		if kind == resultType {
+			if overflow {
+				return found, &RunError{Stage: "read result", Err: fmt.Errorf("result line is over %d bytes", maxLineBytes)}
+			}
+			parsed, parseErr := parseResultLine(line)
+			if parseErr != nil {
+				return found, &RunError{Stage: "parse result", Err: parseErr}
+			}
+			found = parsed
 		}
-		found = parsed
+		line, kind, overflow = line[:0], "", false
+		if errors.Is(err, io.EOF) {
+			return found, nil
+		}
+		if err != nil {
+			_, _ = io.Copy(io.Discard, reader)
+			return found, &RunError{Stage: "read output", Err: err}
+		}
 	}
-	if err := scanner.Err(); err != nil {
-		_, _ = io.Copy(io.Discard, stdout)
-		return found, &RunError{Stage: "read output", Err: err}
-	}
-	return found, nil
 }
 
 func classify(ctx context.Context, result Result, err error, stderr string) (Result, error) {
@@ -94,20 +111,41 @@ func classify(ctx context.Context, result Result, err error, stderr string) (Res
 	if _, finished := result.Exit.(Finished); finished && err != nil {
 		result.Exit = Crashed{Detail: fmt.Sprintf("%v: %s", err, stderr)}
 	}
-	if crashed, isCrash := result.Exit.(Crashed); isCrash && stderr != "" {
-		result.Exit = Crashed{Detail: crashed.Detail + ": " + stderr}
+	if crashed, isCrash := result.Exit.(Crashed); isCrash {
+		detail := crashed.Detail
+		if err != nil {
+			detail += ": " + err.Error()
+		}
+		if stderr != "" {
+			detail += ": " + stderr
+		}
+		result.Exit = Crashed{Detail: detail}
 	}
 	return result, nil
 }
 
 func (t *tail) Write(chunk []byte) (int, error) {
-	t.data = append(t.data, chunk...)
-	if len(t.data) > t.limit {
-		t.data = t.data[len(t.data)-t.limit:]
+	if len(chunk) >= len(t.ring) {
+		copy(t.ring, chunk[len(chunk)-len(t.ring):])
+		t.next, t.full = 0, true
+		return len(chunk), nil
+	}
+	written := copy(t.ring[t.next:], chunk)
+	if written < len(chunk) {
+		copy(t.ring, chunk[written:])
+		t.full = true
+	}
+	t.next = (t.next + len(chunk)) % len(t.ring)
+	if t.next == 0 {
+		t.full = true
 	}
 	return len(chunk), nil
 }
 
 func (t *tail) String() string {
-	return strings.TrimSpace(strings.ToValidUTF8(string(t.data), ""))
+	text := t.ring[:t.next]
+	if t.full {
+		text = append(append([]byte(nil), t.ring[t.next:]...), t.ring[:t.next]...)
+	}
+	return strings.TrimSpace(strings.ToValidUTF8(string(text), ""))
 }

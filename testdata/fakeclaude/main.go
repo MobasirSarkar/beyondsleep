@@ -28,6 +28,15 @@ func main() {
 		os.Exit(2)
 	case strings.HasPrefix(mode, "structured:"):
 		fmt.Printf(`{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.1,"structured_output":%s}`+"\n", strings.TrimPrefix(mode, "structured:"))
+	case mode == "noisy":
+		fmt.Printf(`{"type":"assistant","message":{"content":"%s"}}`+"\n", strings.Repeat("x", 10<<20))
+		fmt.Println("warning: not json")
+		fmt.Print(`{"type":"result","subtype":"success","is_error":false,"total_cost_usd":1.255}`)
+	case mode == "huge-result":
+		fmt.Printf(`{"type":"result","subtype":"success","is_error":false,"total_cost_usd":1,"result":"%s"}`+"\n", strings.Repeat("x", 5<<20))
+	case mode == "stderr-flood":
+		fmt.Fprint(os.Stderr, strings.Repeat("noise ", 20000)+"boom at the end")
+		os.Exit(3)
 	case mode == "hang":
 		child := exec.Command("setsid", "sh", "-c", `cut -d" " -f4 /proc/self/stat > "$0"; exec sleep 300`, os.Getenv("FAKECLAUDE_CHILD_PID"))
 		_ = child.Start()
