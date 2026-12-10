@@ -57,7 +57,9 @@ func boardCommand(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	feed := board.NewFeed(settings.Arena, time.Now)
+	group, groupCtx := errgroup.WithContext(ctx)
 	server := &http.Server{
+		BaseContext:       func(net.Listener) context.Context { return groupCtx },
 		Handler:           web.New(web.Options{Renderer: renderer, Clock: time.Now, Config: settings, Feed: feed}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
@@ -68,7 +70,6 @@ func boardCommand(ctx context.Context, args []string, out io.Writer) error {
 		_ = listener.Close()
 		return err
 	}
-	group, groupCtx := errgroup.WithContext(ctx)
 	group.Go(func() error {
 		feed.Run(groupCtx, settings.Refresh)
 		return nil

@@ -41,6 +41,7 @@ type View struct {
 	Snapshot status.Snapshot
 	Health   Health
 	Host     string
+	Version  uint64
 }
 
 type Feed struct {
@@ -54,6 +55,7 @@ type Feed struct {
 	cursor   source.Cursor
 	health   Health
 	changed  chan struct{}
+	version  uint64
 }
 
 const keptEvents = 20_000
@@ -99,12 +101,17 @@ func (f *Feed) View() View {
 	snapshot := f.snapshot
 	snapshot.Events = slices.SortedFunc(maps.Values(f.events), func(a, b status.Event) int { return strings.Compare(b.ID, a.ID) })
 	snapshot.Corrupt = slices.SortedFunc(maps.Values(f.corrupt), func(a, b status.CorruptRow) int { return strings.Compare(a.Table+a.Row, b.Table+b.Row) })
-	return View{Snapshot: snapshot, Health: f.health, Host: f.arena.Host()}
+	return View{Snapshot: snapshot, Health: f.health, Host: f.arena.Host(), Version: f.version}
 }
 
-func (f *Feed) Changed() <-chan struct{} {
+func (f *Feed) After(version uint64) <-chan struct{} {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
+	if f.version != version {
+		done := make(chan struct{})
+		close(done)
+		return done
+	}
 	return f.changed
 }
 
@@ -129,6 +136,7 @@ func (f *Feed) merge(snapshot status.Snapshot) {
 }
 
 func (f *Feed) notify() {
+	f.version++
 	close(f.changed)
 	f.changed = make(chan struct{})
 }

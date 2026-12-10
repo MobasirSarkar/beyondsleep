@@ -179,6 +179,9 @@ func TestArenaHealthShowsOnEveryPage(t *testing.T) {
 	if !strings.Contains(page.body, "Arena stale") || !strings.Contains(page.body, "Connection refused") || !strings.Contains(page.body, "Export any table as CSV") {
 		t.Errorf("a failed poll keeps the last snapshot and shows it is stale:\n%s", page.body)
 	}
+	if count := strings.Count(page.body, `class="stale-bar`); count != 1 {
+		t.Errorf("the stale bar shows %d times", count)
+	}
 }
 
 func TestGalleryAndAssets(t *testing.T) {
