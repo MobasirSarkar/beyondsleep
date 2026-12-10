@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/MobasirSarkar/beyondsleep/internal/proc"
 	"io"
 	"os/exec"
 	"strings"
@@ -45,19 +46,8 @@ const (
 	stderrTailBytes = 8 << 10
 )
 
-var allowedEnv = []string{
-	"HOME", "PATH", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR",
-	"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "SSH_AUTH_SOCK",
-}
-
 func NewRunner(binary string, lookup func(string) (string, bool)) *Runner {
-	env := make([]string, 0, len(allowedEnv))
-	for _, key := range allowedEnv {
-		if value, present := lookup(key); present {
-			env = append(env, key+"="+value)
-		}
-	}
-	return &Runner{binary: binary, env: env}
+	return &Runner{binary: binary, env: proc.AllowedEnv(lookup)}
 }
 
 func (r *Runner) Run(ctx context.Context, invocation Invocation) (Result, error) {

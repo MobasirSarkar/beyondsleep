@@ -64,10 +64,18 @@ func NewWorkspace(git, gh, root string, env []string) (*Workspace, error) {
 	return &Workspace{git: git, gh: gh, root: root, env: env}, nil
 }
 
-func (w *Workspace) Prepare(ctx context.Context, request WorktreeRequest) (Worktree, error) {
-	branch, err := repo.ParseBranch(branchPrefix + request.Mission.String())
+func BranchFor(slug mission.Slug) (repo.Branch, error) {
+	branch, err := repo.ParseBranch(branchPrefix + slug.String())
 	if err != nil {
-		return Worktree{}, &WorkspaceError{Step: "branch name", Err: err}
+		return repo.Branch{}, &WorkspaceError{Step: "branch name", Err: err}
+	}
+	return branch, nil
+}
+
+func (w *Workspace) Prepare(ctx context.Context, request WorktreeRequest) (Worktree, error) {
+	branch, err := BranchFor(request.Mission)
+	if err != nil {
+		return Worktree{}, err
 	}
 	clone := filepath.Join(w.root, reposFolder, request.Repo.String())
 	if err := w.ensureClone(ctx, clone, request.FullName); err != nil {

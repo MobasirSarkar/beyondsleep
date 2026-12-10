@@ -42,6 +42,21 @@ const (
 	stopGrace      = 10 * time.Second
 )
 
+var allowedEnv = []string{
+	"HOME", "PATH", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR",
+	"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "SSH_AUTH_SOCK",
+}
+
+func AllowedEnv(lookup func(string) (string, bool)) []string {
+	env := make([]string, 0, len(allowedEnv))
+	for _, key := range allowedEnv {
+		if value, present := lookup(key); present {
+			env = append(env, key+"="+value)
+		}
+	}
+	return env
+}
+
 func Output(ctx context.Context, request Request) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, request.Binary, request.Args...)
 	cmd.Dir = request.Dir

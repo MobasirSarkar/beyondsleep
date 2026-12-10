@@ -17,11 +17,44 @@ const missionColumnsSQL = `m.id, m.slug, m.repo, m.base, m.title, m.why, m.done_
 
 const missionFromSQL = ` FROM missions m LEFT JOIN open_runs r ON r.mission_id = m.id`
 
-func (r *Reader) ActiveMissions(ctx context.Context) (missions []Mission, err error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT "+missionColumnsSQL+missionFromSQL+
-		" WHERE m.state IN ('queued', 'playing', 'waiting_ci', 'checkpoint') ORDER BY m.id")
+const (
+	activeMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL +
+		" WHERE m.state IN ('queued', 'playing', 'waiting_ci', 'checkpoint') ORDER BY m.id"
+	recentMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL + " ORDER BY m.id DESC LIMIT ?"
+)
+
+func (r *Reader) ActiveMissions(ctx context.Context) ([]Mission, error) {
+	return r.listMissions(ctx, "list active missions", activeMissionsSQL)
+}
+
+func (r *Reader) RecentMissions(ctx context.Context, limit RecentLimit) ([]Mission, error) {
+	return r.listMissions(ctx, "list recent missions", recentMissionsSQL, limit.count)
+}
+
+func (r *Reader) MissionBySlug(ctx context.Context, slug mission.Slug) (Mission, error) {
+	row := r.db.QueryRowContext(ctx, "SELECT "+missionColumnsSQL+missionFromSQL+" WHERE m.slug = ?", slug.String())
+	found, err := scanMission(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Mission{}, &NotFoundError{What: "mission " + slug.String()}
+	}
+	return found, err
+}
+
+type RecentLimit struct{ count int }
+
+const maxRecent = 500
+
+func ParseRecentLimit(count int) (RecentLimit, error) {
+	if count < 1 || count > maxRecent {
+		return RecentLimit{}, &StoreError{Operation: "recent limit", Err: errors.New("must be 1 to 500")}
+	}
+	return RecentLimit{count: count}, nil
+}
+
+func (r *Reader) listMissions(ctx context.Context, operation, query string, args ...any) (missions []Mission, err error) {
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, &StoreError{Operation: "list active missions", Err: err}
+		return nil, &StoreError{Operation: operation, Err: err}
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
@@ -32,18 +65,9 @@ func (r *Reader) ActiveMissions(ctx context.Context) (missions []Mission, err er
 		missions = append(missions, found)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, &StoreError{Operation: "list active missions", Err: err}
+		return nil, &StoreError{Operation: operation, Err: err}
 	}
 	return missions, nil
-}
-
-func (r *Reader) MissionBySlug(ctx context.Context, slug mission.Slug) (Mission, error) {
-	row := r.db.QueryRowContext(ctx, "SELECT "+missionColumnsSQL+missionFromSQL+" WHERE m.slug = ?", slug.String())
-	found, err := scanMission(row)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Mission{}, &NotFoundError{What: "mission " + slug.String()}
-	}
-	return found, err
 }
 
 type scanner interface {
@@ -125,4 +149,46 @@ func decodeOpenRun(row missionRow) (Run, error) {
 		return nil, err
 	}
 	return OpenRun{Run: run, Session: session, Kind: kind, Started: started}, nil
+}
+
+//sumtype:decl
+type BugReportLookup interface{ isBugReportLookup() }
+
+type BugReportFound struct{ ID id.Request }
+
+type NoBugReport struct{}
+
+func (BugReportFound) isBugReportLookup() {}
+func (NoBugReport) isBugReportLookup()    {}
+
+func (r *Reader) BugReportForRun(ctx context.Context, run id.Run) (BugReportLookup, error) {
+	var raw string
+	err := r.db.QueryRowContext(ctx, "SELECT id FROM bug_reports WHERE run_id = ? ORDER BY id LIMIT 1", run.String()).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return NoBugReport{}, nil
+	}
+	if err != nil {
+		return nil, &StoreError{Operation: "read bug report", Err: err}
+	}
+	request, err := id.Parse[id.Request](raw)
+	if err != nil {
+		return nil, &CorruptRowError{Table: "bug_reports", Err: err}
+	}
+	return BugReportFound{ID: request}, nil
+}
+
+func (r *Reader) BugReportBody(ctx context.Context, request id.Request) (mission.Text, error) {
+	var raw string
+	err := r.db.QueryRowContext(ctx, "SELECT body FROM bug_reports WHERE id = ?", request.String()).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return mission.Text{}, &NotFoundError{What: "bug report " + request.String()}
+	}
+	if err != nil {
+		return mission.Text{}, &StoreError{Operation: "read bug report", Err: err}
+	}
+	body, err := mission.ParseText(raw)
+	if err != nil {
+		return mission.Text{}, &CorruptRowError{Table: "bug_reports", Err: err}
+	}
+	return body, nil
 }

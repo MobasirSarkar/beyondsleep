@@ -58,6 +58,20 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	}, nil
 }
 
+func OpenReader(ctx context.Context, path string) (*Reader, func() error, error) {
+	if err := checkPath(path); err != nil {
+		return nil, nil, err
+	}
+	db, err := sql.Open("sqlite", dsn(path, "_pragma=query_only(1)"))
+	if err != nil {
+		return nil, nil, &StoreError{Operation: "open reader", Err: err}
+	}
+	if err := db.PingContext(ctx); err != nil {
+		return nil, nil, errors.Join(&StoreError{Operation: "open reader", Err: err}, db.Close())
+	}
+	return &Reader{db: db}, db.Close, nil
+}
+
 func (s *Store) Close() error {
 	return errors.Join(s.read.Close(), s.write.Close())
 }
