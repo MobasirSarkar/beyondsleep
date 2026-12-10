@@ -25,6 +25,22 @@ func TestMarkdownDropsRawHTMLAndScriptLinks(t *testing.T) {
 	}
 }
 
+func TestMarkdownTablesAlignWithoutInlineStyle(t *testing.T) {
+	rendered, err := ui.RenderMarkdown("| a | b | c |\n|:--|:-:|--:|\n| 1 | 2 | 3 |\n\n~~gone~~ https://example.com\n\n- [x] done\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(rendered.HTML)
+	if strings.Contains(html, "style=") {
+		t.Errorf("markdown wrote inline style, which the board's CSP blocks:\n%s", html)
+	}
+	for _, kept := range []string{`<td align="left">`, `<td align="center">`, `<td align="right">`, "<del>gone</del>", `<a href="https://example.com">`, `type="checkbox"`} {
+		if !strings.Contains(html, kept) {
+			t.Errorf("markdown lost %q:\n%s", kept, html)
+		}
+	}
+}
+
 func TestUserTextIsEscapedEverywhere(t *testing.T) {
 	renderer := mustRenderer(t)
 	hostile := `<script>x</script>"onmouseover="y`
