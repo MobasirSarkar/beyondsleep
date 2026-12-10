@@ -28,7 +28,7 @@ flowchart LR
 
 No implicit state. Every state is a named type.
 
-- No `bool` fields or parameters in `engine` and `types`. Two flags hide four states; name the real ones.
+- No `bool` fields or parameters in the core packages (`engine`, `mission`, `id`, `repo`). Two flags hide four states; name the real ones.
 - No nil pointer that means something. Absence is its own variant.
 - Sum types are sealed interfaces with an unexported method and a `//sumtype:decl` comment. Switches over them are exhaustive and have no `default`.
 - Each state carries only the data that is valid in that state. A state that cannot exist cannot be built.
@@ -65,27 +65,27 @@ Parse, don't validate. Raw input becomes a type once, at the edge.
 
 - No raw `string`, `int` or `float64` for domain values. Each has a type with a constructor (`ParseX(raw) (X, error)`) and unexported fields.
 - Raw values exist only inside adapters: YAML, `gh` output, `claude` stream-json, SQL rows.
-- Money is `USD`, stored as integer cents. Time is `Instant` and `Deadline`, always zoned.
-- Typed collections only: `map[SessionID]PlayerHandle`, `[]DoneWhenLine`. Never `map[string]any`, `interface{}` or `any` in domain code.
+- Money is `USD`, stored as integer cents. Time is `time.Time`; deadlines are `mission.Deadline`, and a missing deadline is its own variant.
+- Typed collections only: `map[id.Session]PlayerHandle`, `[]DoneWhenLine`. Never `map[string]any`, `interface{}` or `any` in domain code.
 
 | Domain value | Type |
 |---|---|
-| mission file name | `MissionSlug` |
-| mission row | `MissionKey` (UUIDv7) |
-| claude session | `SessionID` (UUIDv7) |
-| run, request, event | `RunID`, `RequestID`, `EventID` (UUIDv7) |
-| retries | `Lives` (`Use()` returns `LivesLeft` or `OutOfLives`) |
-| budget | `USD` |
-| deadline | `Deadline` |
-| pull request, commit | `PRNumber`, `CommitSHA` |
-| boss level | `BossID` |
+| mission file name | `mission.Slug` |
+| mission row | `id.Mission` (UUIDv7) |
+| claude session | `id.Session` (UUIDv7) |
+| run, request, event | `id.Run`, `id.Request`, `id.Event` (UUIDv7) |
+| retries | `mission.Lives` (`Use()` returns `LivesLeft` or `OutOfLives`) |
+| budget | `money.USD` |
+| deadline | `mission.Deadline` |
+| pull request, commit | `repo.PRNumber`, `repo.CommitSHA` |
+| boss level | `boss.ID` (stage 2) |
 
 ## Code layout
 
 - One package per responsibility. A package does one job, and its name says which.
 - Inside a package, one file per concept: `states.go`, `observations.go`, `decide.go`. Never one large file for a whole package. A file that grows past about 300 lines splits by concept.
 - Code used by two or more packages moves into its own package, named after what it does: `deadline`, `gitref`, `retry`. Never `util`, `common`, `helpers`, `shared` or `misc`.
-- Dependencies point inward: adapters import `engine` and `types`; `engine` and `types` import no adapter.
+- Dependencies point inward: adapters import the core packages; the core imports no adapter.
 
 ## Naming
 

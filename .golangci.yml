@@ -1,0 +1,40 @@
+version: "2"
+
+linters:
+  enable:
+    - gochecksumtype
+    - exhaustive
+    - contextcheck
+    - depguard
+    - forbidigo
+    - gosec
+    - errorlint
+    - bodyclose
+    - noctx
+  settings:
+    gochecksumtype:
+      default-signifies-exhaustive: false
+    exhaustive:
+      default-signifies-exhaustive: false
+    depguard:
+      rules:
+        json-v2-only:
+          deny:
+            - pkg: encoding/json$
+              desc: use encoding/json/v2
+    forbidigo:
+      forbid:
+        - pattern: ^uuid\.New$
+          msg: use id.New, which is UUIDv7
+        - pattern: ^uuid\.NewV4$
+          msg: UUIDv7 only
+        - pattern: ^os\.Environ$
+          msg: players get an explicit environment allow-list
+      analyze-types: true
+    staticcheck:
+      checks: ["all", "-S1016", "-ST1000"]
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [forbidigo]
+        text: uuid\.NewV4
