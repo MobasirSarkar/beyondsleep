@@ -3,6 +3,7 @@ package web
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -69,7 +70,7 @@ func (s *Server) missions(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, r, "missions", "Missions", err)
 		return
 	}
-	s.page(w, r, frame{key: "missions", title: "Missions", subtitle: fmt.Sprintf("%d missions on %s, newest first.", len(view.Snapshot.Missions), view.Host), body: []ui.Component{
+	s.page(w, r, frame{key: "missions", title: "Missions", tools: []ui.Component{s.exportMenu("missions", r)}, subtitle: fmt.Sprintf("%d missions on %s, newest first.", len(view.Snapshot.Missions), view.Host), body: []ui.Component{
 		built.Filter, ui.Region{ID: "missions", Body: []ui.Component{ui.Card{Flush: ui.Edge{}, Body: []ui.Component{built.Table}}}},
 	}})
 }
@@ -103,6 +104,7 @@ func (s *Server) mission(w http.ResponseWriter, r *http.Request) {
 	if m.BugReport != "" {
 		facts = append(facts, ui.Notes{Icon: ui.IconBug, Text: "The player said: " + m.BugReport})
 	}
+	tools = append(tools, s.reportTools("Mission report", "mission", url.Values{"id": {m.ID}})...)
 	s.page(w, r, frame{key: "missions", title: m.Title, subtitle: m.Slug + " · " + m.ID, tools: tools, body: []ui.Component{
 		ui.Grid{Columns: ui.MainAndSide{}, Items: []ui.Component{
 			ui.Region{ID: "mission-" + m.ID, Body: []ui.Component{
@@ -235,7 +237,7 @@ func causeText(event status.Event) string {
 	cause := event.Cause
 	lives := ""
 	if event.LivesLeft != nil {
-		lives = fmt.Sprintf(" · %d lives left", *event.LivesLeft)
+		lives = " · " + plural(*event.LivesLeft, "life", "lives") + " left"
 	}
 	switch cause.Kind {
 	case "queued":
@@ -268,7 +270,7 @@ func causeText(event status.Event) string {
 	case "checkpoint_passed":
 		return "every goal met" + lives
 	case "checkpoint_failed":
-		return fmt.Sprintf("%d goals unmet", countGoals(cause.Goals, "unmet")) + lives
+		return plural(int64(countGoals(cause.Goals, "unmet")), "goal", "goals") + " unmet" + lives
 	case "checkpoint_lost":
 		return "the checkpoint process was lost" + lives
 	}
@@ -307,6 +309,13 @@ func countGoals(goals []status.Goal, result string) int {
 		}
 	}
 	return count
+}
+
+func plural(count int64, one, many string) string {
+	if count == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", count, many)
 }
 
 func shortHead(head string) string {

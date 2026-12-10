@@ -21,6 +21,15 @@ type Facet struct {
 }
 
 func Run[T any](entity Entity[T], rows []T, q Query) Page[T] {
+	matched := Matching(entity, rows, q)
+	pages := max(1, (len(matched)+q.Size-1)/q.Size)
+	page := min(q.Page, pages)
+	start := min((page-1)*q.Size, len(matched))
+	end := min(start+q.Size, len(matched))
+	return Page[T]{Rows: matched[start:end], Total: len(matched), Page: page, Pages: pages, Size: q.Size, First: start + 1}
+}
+
+func Matching[T any](entity Entity[T], rows []T, q Query) []T {
 	matched := make([]T, 0, len(rows))
 	for _, row := range rows {
 		if matches(entity, row, q) {
@@ -28,11 +37,7 @@ func Run[T any](entity Entity[T], rows []T, q Query) Page[T] {
 		}
 	}
 	slices.SortStableFunc(matched, comparator(entity, q.Sort))
-	pages := max(1, (len(matched)+q.Size-1)/q.Size)
-	page := min(q.Page, pages)
-	start := min((page-1)*q.Size, len(matched))
-	end := min(start+q.Size, len(matched))
-	return Page[T]{Rows: matched[start:end], Total: len(matched), Page: page, Pages: pages, Size: q.Size, First: start + 1}
+	return matched
 }
 
 func Facets[T any](entity Entity[T], rows []T) map[string][]Facet {

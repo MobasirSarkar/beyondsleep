@@ -40,7 +40,8 @@ func (s *Server) bugs(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, r, "bugs", "Bugs", err)
 		return
 	}
-	s.page(w, r, frame{key: "bugs", title: "Bugs", subtitle: fmt.Sprintf("%d bug files, newest first.", len(result.Rows)), body: []ui.Component{
+	tools := append([]ui.Component{s.exportMenu("bugs", r)}, s.reportTools("Bug digest", "bugs", withoutPaging(r.URL.Query()))...)
+	s.page(w, r, frame{key: "bugs", title: "Bugs", tools: tools, subtitle: fmt.Sprintf("%d bug files, newest first.", len(result.Rows)), body: []ui.Component{
 		built.Filter, ui.Region{ID: "bugs", Body: []ui.Component{ui.Card{Flush: ui.Edge{}, Body: []ui.Component{built.Table}}}}, unreadableNote("bugs", len(result.Unreadable)),
 	}})
 }
@@ -96,7 +97,7 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request) {
 	for _, doc := range built.Page.Rows {
 		docs.Docs = append(docs.Docs, ui.DocCard{Title: doc.Title, Path: doc.Path, Href: "/library/view/" + doc.Path, Format: docFormat(doc.Format), Date: dateText(doc.Date), Size: sizeText(doc.Size), Tags: []ui.Component{ui.Pill{Text: doc.Pin}}})
 	}
-	s.page(w, r, frame{key: "library", title: "Library", subtitle: fmt.Sprintf("%d pinned docs, read in place.", len(result.Rows)), body: []ui.Component{
+	s.page(w, r, frame{key: "library", title: "Library", tools: []ui.Component{s.exportMenu("library", r)}, subtitle: fmt.Sprintf("%d pinned docs, read in place.", len(result.Rows)), body: []ui.Component{
 		built.Filter, ui.Region{ID: "library", Body: []ui.Component{ui.Card{Flush: ui.Edge{}, Body: []ui.Component{docs, built.Table.Pager}}}}, unreadableNote("library", len(result.Unreadable)),
 	}})
 }
@@ -170,7 +171,7 @@ func (s *Server) reports(w http.ResponseWriter, r *http.Request) {
 			End: []ui.Component{ui.LinkButton{Link: ui.Link{Label: "Download", Href: "/reports/raw/" + id + "?download=1", Icon: ui.IconDownloadSimple}, Style: ui.Ghost{}}},
 		})
 	}
-	s.page(w, r, frame{key: "reports", title: "Reports", subtitle: "Beyond reports and external exports, newest first. Read in place, never copied.", body: []ui.Component{
+	s.page(w, r, frame{key: "reports", title: "Reports", tools: []ui.Component{s.exportMenu("reports", r)}, subtitle: "Beyond reports and external exports, newest first. Read in place, never copied.", body: []ui.Component{
 		built.Filter, ui.Region{ID: "reports", Body: []ui.Component{ui.Card{Flush: ui.Edge{}, Body: []ui.Component{docs, built.Table.Pager}}}}, unreadableNote("reports", len(result.Unreadable)),
 	}})
 }

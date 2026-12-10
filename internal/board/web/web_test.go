@@ -50,6 +50,21 @@ func fixture(t *testing.T) (http.Handler, *fixtureArena, *board.Feed) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return fixtureAt(t, dir)
+}
+
+func writableFixture(t *testing.T) (http.Handler, *fixtureArena, *board.Feed, string) {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "fixture")
+	if err := os.CopyFS(dir, os.DirFS("testdata/fixture")); err != nil {
+		t.Fatal(err)
+	}
+	handler, arena, feed := fixtureAt(t, dir)
+	return handler, arena, feed, dir
+}
+
+func fixtureAt(t *testing.T, dir string) (http.Handler, *fixtureArena, *board.Feed) {
+	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(dir, "snapshot.json"))
 	if err != nil {
 		t.Fatal(err)

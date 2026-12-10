@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -52,7 +53,7 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 	}
 	going := s.missionTable(active(snapshot.Missions), c, "Nothing is playing", "/missions?state=playing&state=waiting_ci&state=checkpoint&state=queued")
 	won := s.missionTable(byState(snapshot.Missions, "won"), c, "No wins yet", "/missions?state=won")
-	s.page(w, r, frame{key: "overview", title: "Overview", subtitle: "Morning check: what won, what needs you, what is still going.", body: []ui.Component{
+	s.page(w, r, frame{key: "overview", title: "Overview", tools: s.reportTools("Night report", "night", url.Values{}), subtitle: "Morning check: what won, what needs you, what is still going.", body: []ui.Component{
 		ui.Region{ID: "stats", Body: []ui.Component{stats}},
 		ui.Region{ID: "charts", Body: []ui.Component{charts}},
 		ui.Card{Title: "Needs you", Count: strconv.Itoa(len(needs)), Action: ui.WithLink{Link: ui.Link{Label: "See all", Href: "/needs"}}, Body: []ui.Component{ui.Region{ID: "overview-needs", Body: []ui.Component{needsBody}}}},
@@ -97,7 +98,7 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) {
 		clears, stuck, failed = clears+night.Clears, stuck+night.Stuck, failed+night.Failed
 	}
 	pills := ui.Cluster{Items: []ui.Component{rangeButton("7 nights", "/history", span == 7), rangeButton("14 nights", "/history?nights=14", span == 14)}}
-	s.page(w, r, frame{key: "history", title: "History", subtitle: fmt.Sprintf("Won against stuck, night by night, in %s.", c.zone), tools: []ui.Component{pills}, body: []ui.Component{
+	s.page(w, r, frame{key: "history", title: "History", subtitle: fmt.Sprintf("Won against stuck, night by night, in %s.", c.zone), tools: append([]ui.Component{pills}, s.reportTools("Week report", "week", url.Values{})...), body: []ui.Component{
 		ui.Region{ID: "history-stats", Body: []ui.Component{ui.Grid{Columns: ui.Four{}, Items: []ui.Component{
 			ui.StatCard{Label: "Wins", Value: strconv.Itoa(clears), Foot: fmt.Sprintf("last %d nights", span), Tone: ui.Violet{}},
 			ui.StatCard{Label: "Stuck", Value: strconv.Itoa(stuck), Foot: fmt.Sprintf("last %d nights", span), Tone: ui.Pink{}},
@@ -216,18 +217,19 @@ func rangeButton(label, href string, current bool) ui.LinkButton {
 	return ui.LinkButton{Link: ui.Link{Label: label, Href: href}, Style: ui.Secondary{}}
 }
 
-func toughest(events []status.Event, nights []status.Night) ui.Component {
+type stageTally struct {
+	stage    string
+	lives    int64
+	failures int
+}
+
+func toughestStages(events []status.Event, nights []status.Night) []stageTally {
 	since := time.Time{}
 	if len(nights) > 0 {
 		since, _ = time.Parse(time.RFC3339, nights[0].Starts)
 	}
-	type tally struct {
-		stage    string
-		lives    int64
-		failures int
-	}
 	lastLives := map[string]int64{}
-	byStage := map[string]*tally{}
+	byStage := map[string]*stageTally{}
 	ordered := slices.Clone(events)
 	slices.SortFunc(ordered, func(a, b status.Event) int { return strings.Compare(a.ID, b.ID) })
 	for _, event := range ordered {
@@ -245,7 +247,7 @@ func toughest(events []status.Event, nights []status.Night) ui.Component {
 		}
 		entry, found := byStage[event.From]
 		if !found {
-			entry = &tally{stage: event.From}
+			entry = &stageTally{stage: event.From}
 			byStage[event.From] = entry
 		}
 		entry.lives += lost
@@ -253,19 +255,23 @@ func toughest(events []status.Event, nights []status.Night) ui.Component {
 			entry.failures++
 		}
 	}
-	tallies := []*tally{}
+	tallies := []stageTally{}
 	for _, entry := range byStage {
-		tallies = append(tallies, entry)
+		tallies = append(tallies, *entry)
 	}
-	slices.SortFunc(tallies, func(a, b *tally) int {
+	slices.SortFunc(tallies, func(a, b stageTally) int {
 		return cmp.Or(cmp.Compare(b.lives, a.lives), cmp.Compare(b.failures, a.failures), strings.Compare(a.stage, b.stage))
 	})
+	return tallies
+}
+
+func toughest(events []status.Event, nights []status.Night) ui.Component {
 	table := ui.Table{Caption: "Toughest stages", Pager: ui.Pager{Prev: ui.NoLink{}, Next: ui.NoLink{}}, Empty: ui.EmptyState{Icon: ui.IconTrophy, Title: "No lives lost in this range", Action: ui.NoLink{}}, Columns: []ui.Column{
 		{Label: "Stage", Align: ui.Left{}, Sort: ui.NotSortable{}, Mobile: ui.Always{}},
 		{Label: "Lives lost", Align: ui.Right{}, Sort: ui.NotSortable{}, Mobile: ui.Always{}},
 		{Label: "Setbacks", Align: ui.Right{}, Sort: ui.NotSortable{}, Mobile: ui.Always{}},
 	}}
-	for _, entry := range tallies {
+	for _, entry := range toughestStages(events, nights) {
 		table.Rows = append(table.Rows, ui.Row{Cells: []ui.Component{stateTag(status.State{Name: entry.stage}), ui.Mono{Text: strconv.FormatInt(entry.lives, 10)}, ui.Mono{Text: strconv.Itoa(entry.failures)}}})
 	}
 	return table

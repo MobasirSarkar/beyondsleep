@@ -19,7 +19,8 @@ const pageCheck = `JSON.stringify({
 	regions: [...document.querySelectorAll("[data-region]")].map(r => ({id: r.dataset.region, filled: r.innerText.trim().length > 0 || r.querySelector("svg, iframe") !== null})),
 	broken: /<no value>|ZgotmplZ|%!/.test(document.documentElement.outerHTML),
 	overflow: document.documentElement.scrollWidth - window.innerWidth,
-	heading: (document.querySelector("h1") || {}).textContent || ""
+	heading: (document.querySelector("h1") || {}).textContent || "",
+	boostedFiles: [...document.querySelectorAll('a[href^="/export/"], a[href^="/make/"], a[href*="/raw/"]')].filter(a => a.getAttribute("hx-boost") !== "false").map(a => a.getAttribute("href"))
 })`
 
 type pageState struct {
@@ -28,9 +29,10 @@ type pageState struct {
 		ID     string `json:"id"`
 		Filled bool   `json:"filled"`
 	} `json:"regions"`
-	Broken   bool   `json:"broken"`
-	Overflow int    `json:"overflow"`
-	Heading  string `json:"heading"`
+	Broken   bool     `json:"broken"`
+	Overflow int      `json:"overflow"`
+	Heading  string   `json:"heading"`
+	Boosted  []string `json:"boostedFiles"`
 }
 
 func TestPagesInARealBrowser(t *testing.T) {
@@ -41,7 +43,7 @@ func TestPagesInARealBrowser(t *testing.T) {
 		}
 		t.Skip("no Chrome found; set BEYOND_CHROME or install google-chrome to run the browser check")
 	}
-	handler, arena, feed := fixture(t)
+	handler, arena, feed, _ := writableFixture(t)
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	browser := launch(t, chrome)
@@ -56,6 +58,9 @@ func TestPagesInARealBrowser(t *testing.T) {
 			name := fmt.Sprintf("%s at %d px", path, width)
 			if !state.HTMX || state.Broken || state.Heading == "" {
 				t.Errorf("%s: %+v", name, state)
+			}
+			if len(state.Boosted) > 0 {
+				t.Errorf("%s: file links that htmx would swap into the page: %v", name, state.Boosted)
 			}
 			if state.Overflow > 1 {
 				t.Errorf("%s: scrolls sideways by %d px", name, state.Overflow)
@@ -81,6 +86,12 @@ func TestPagesInARealBrowser(t *testing.T) {
 	}
 	for _, problem := range browser.takeProblems() {
 		t.Errorf("after htmx navigation: %s", problem)
+	}
+
+	browser.open(t, server.URL+"/history")
+	browser.eval(t, `window.boardMarker = "saved"; document.querySelector('form[action="/make/save"] button').click(); "ok"`)
+	if got := browser.waitFor(t, `location.pathname.startsWith("/reports/view/") && document.querySelector("h1").textContent.startsWith("Week to")`); got != "saved" {
+		t.Errorf("saving a report opens it without a full load: %s", got)
 	}
 
 	browser.open(t, server.URL+"/missions")

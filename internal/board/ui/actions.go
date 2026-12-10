@@ -25,6 +25,13 @@ type DownloadMenu struct {
 	Links []Link
 }
 
+type SaveButton struct {
+	Label  string
+	Action string
+	Token  string
+	Fields []Hidden
+}
+
 type HandToAgent struct {
 	Label  string
 	Prompt string
@@ -98,6 +105,7 @@ func (CommandChip) componentName() string  { return "command-chip" }
 func (LinkButton) componentName() string   { return "link-button" }
 func (DownloadMenu) componentName() string { return "download-menu" }
 func (HandToAgent) componentName() string  { return "hand-to-agent" }
+func (SaveButton) componentName() string   { return "save-button" }
 func (PinButton) componentName() string    { return "pin-button" }
 func (Steps) componentName() string        { return "steps" }
 func (NeedCard) componentName() string     { return "need-card" }

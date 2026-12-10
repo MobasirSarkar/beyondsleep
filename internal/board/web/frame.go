@@ -10,6 +10,7 @@ import (
 
 	"github.com/MobasirSarkar/beyondsleep/internal/board"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/query"
+	"github.com/MobasirSarkar/beyondsleep/internal/board/secrets"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
 )
 
@@ -53,6 +54,14 @@ func (s *Server) problem(w http.ResponseWriter, r *http.Request, key, title stri
 	if queryErr, isQuery := errors.AsType[*query.Error](err); isQuery {
 		code = http.StatusBadRequest
 		state = ui.ErrorState{Title: "That filter does not work", Text: fmt.Sprintf("Check %q in the address.", queryErr.Key), Detail: queryErr.Error(), Retry: ui.WithLink{Link: ui.Link{Label: "Clear filters", Href: r.URL.Path}}}
+	}
+	if bad, isBad := errors.AsType[*badRequest](err); isBad {
+		code = http.StatusBadRequest
+		state = ui.ErrorState{Title: "That request does not work", Text: bad.Error() + ".", Retry: ui.NoLink{}}
+	}
+	if found, isFound := errors.AsType[*secrets.Found](err); isFound {
+		code = http.StatusUnprocessableEntity
+		state = ui.ErrorState{Title: "Export blocked: it looks like it holds a secret", Text: "Nothing was written or sent. Remove the secret from the source file, then try again.", Detail: found.Error(), Retry: ui.NoLink{}}
 	}
 	if missing, isMissing := errors.AsType[*board.NotConfigured](err); isMissing {
 		code = http.StatusOK
