@@ -1,21 +1,15 @@
 package mission
 
-import (
-	"strings"
-	"unicode"
-)
+import "github.com/MobasirSarkar/beyondsleep/internal/safetext"
 
 type DoneWhenLine struct{ text string }
 
 type DoneWhen []DoneWhenLine
 
 func ParseDoneWhenLine(raw string) (DoneWhenLine, error) {
-	text := strings.TrimSpace(raw)
-	if len(text) == 0 || len(text) > maxDoneWhenLineLength {
-		return DoneWhenLine{}, &ParseError{Input: raw, Reason: "a done-when line has 1 to 500 characters"}
-	}
-	if strings.IndexFunc(text, unicode.IsControl) >= 0 {
-		return DoneWhenLine{}, &ParseError{Input: raw, Reason: "a done-when line has no control characters"}
+	text, err := safetext.Line(raw, maxDoneWhenLineLength)
+	if err != nil {
+		return DoneWhenLine{}, &ParseError{Input: raw, Reason: "a done-when line: " + err.Error()}
 	}
 	return DoneWhenLine{text: text}, nil
 }
