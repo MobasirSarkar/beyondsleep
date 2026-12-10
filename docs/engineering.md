@@ -176,17 +176,7 @@ Everything outside the engine is untrusted: mission files, pack files, config, `
 - Each player runs in its own user and PID namespace. When the player exits, or `serve` dies, the kernel kills every process in it, including ones that called `setsid`.
 - Players share the arena user, so the namespace bounds process lifetime and identity, not file access. The arena itself is the sandbox.
 - `serve` refuses to start if it cannot create the namespace. There is no unisolated fallback.
-- Ubuntu blocks unprivileged user namespaces by default. Allow them for `beyond` only, once, as root:
-
-  ```
-  abi <abi/4.0>,
-  include <tunables/global>
-  profile beyond /usr/local/bin/beyond flags=(unconfined) {
-    userns,
-  }
-  ```
-
-  Save it as `/etc/apparmor.d/beyond`, then run `apparmor_parser -r /etc/apparmor.d/beyond`.
+- This needs no root and no AppArmor rule, including on Ubuntu with `apparmor_restrict_unprivileged_userns=1`. That setting removes privileges inside new namespaces; the engine needs none there, and it writes the ID map from the parent.
 
 ### The socket
 

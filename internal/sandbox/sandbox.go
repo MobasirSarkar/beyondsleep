@@ -16,7 +16,7 @@ type Namespace struct{ inode uint64 }
 type UnavailableError struct{ Err error }
 
 func (e *UnavailableError) Error() string {
-	return fmt.Sprintf("sandbox: cannot create a user and PID namespace (%v); on Ubuntu, allow it for beyond with an AppArmor profile, see docs/engineering.md", e.Err)
+	return fmt.Sprintf("sandbox: cannot create a user and PID namespace (%v); check that user.max_user_namespaces is above 0", e.Err)
 }
 
 func (e *UnavailableError) Unwrap() error {

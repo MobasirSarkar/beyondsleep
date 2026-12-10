@@ -87,7 +87,7 @@ How the engine is built, and the rules every change follows: [docs/engineering.m
 
 - Go 1.27 or later, built with `GOEXPERIMENT=jsonv2`
 - `claude` (Claude Code), `gh` and `git` on the arena
-- Linux with user namespaces on the arena (Ubuntu needs one AppArmor rule, see [engineering](docs/engineering.md#players))
+- Linux on the arena (players run in their own user and PID namespace, see [engineering](docs/engineering.md#players))
 - A GitHub repository with CI on pull requests
 
 ## Roadmap
