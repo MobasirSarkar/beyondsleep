@@ -19,6 +19,7 @@ type Dependencies struct {
 	CI         CI
 	Worktrees  Worktrees
 	SocketPath string
+	Packs      func() (claude.Packs, error)
 	Logger     *slog.Logger
 }
 

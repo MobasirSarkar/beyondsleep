@@ -203,6 +203,26 @@ func runWith(t *testing.T, ctx context.Context, mode string, invocation claude.I
 	return result
 }
 
+func TestPlayRunsLoadPacks(t *testing.T) {
+	invocation, err := claude.PlayInvocation(claude.PlayRequest{
+		Session: id.New[id.Session](), Start: claude.NewSession{}, Budget: budget(t),
+		Packs: claude.Packs{PluginDirs: []string{"/a", "/b"}, Guidance: claude.GuidanceFile{Path: "/state/guidance.md"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := strings.Join(invocation.Args, " ")
+	for _, want := range []string{"--plugin-dir /a --plugin-dir /b", "--append-system-prompt-file /state/guidance.md"} {
+		if !strings.Contains(args, want) {
+			t.Errorf("missing %q in %s", want, args)
+		}
+	}
+	plain := strings.Join(play(t, claude.NewSession{}).Args, " ")
+	if strings.Contains(plain, "--plugin-dir") || strings.Contains(plain, "--append-system-prompt-file") {
+		t.Errorf("no packs must add no pack flags: %s", plain)
+	}
+}
+
 func play(t *testing.T, start claude.SessionStart) claude.Invocation {
 	t.Helper()
 	invocation, err := claude.PlayInvocation(claude.PlayRequest{

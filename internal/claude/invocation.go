@@ -17,6 +17,21 @@ type ResumeSession struct{}
 func (NewSession) isSessionStart()    {}
 func (ResumeSession) isSessionStart() {}
 
+//sumtype:decl
+type Guidance interface{ isGuidance() }
+
+type NoGuidance struct{}
+
+type GuidanceFile struct{ Path string }
+
+func (NoGuidance) isGuidance()   {}
+func (GuidanceFile) isGuidance() {}
+
+type Packs struct {
+	PluginDirs []string
+	Guidance   Guidance
+}
+
 type PlayRequest struct {
 	Session id.Session
 	Start   SessionStart
@@ -24,6 +39,7 @@ type PlayRequest struct {
 	Prompt  string
 	Budget  money.USD
 	Env     []string
+	Packs   Packs
 }
 
 type CheckpointRequest struct {
@@ -48,6 +64,14 @@ func PlayInvocation(request PlayRequest) (Invocation, error) {
 	args := []string{"--print", flag, request.Session.String()}
 	args = append(args, commonFlags(request.Budget)...)
 	args = append(args, "--permission-mode", "auto", "--permission-prompts", "none")
+	for _, dir := range request.Packs.PluginDirs {
+		args = append(args, "--plugin-dir", dir)
+	}
+	switch guidance := request.Packs.Guidance.(type) {
+	case GuidanceFile:
+		args = append(args, "--append-system-prompt-file", guidance.Path)
+	case NoGuidance, nil:
+	}
 	return Invocation{Dir: request.Dir, Args: args, Prompt: request.Prompt, Env: request.Env}, nil
 }
 

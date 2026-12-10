@@ -152,13 +152,21 @@ func (s *Server) invocationFor(ctx context.Context, start pendingStart) (claude.
 		if err != nil {
 			return claude.Invocation{}, err
 		}
-		return claude.PlayInvocation(claude.PlayRequest{Session: start.session, Start: claude.NewSession{}, Dir: worktree.Dir, Prompt: text, Budget: budget, Env: env})
+		packs, err := s.deps.Packs()
+		if err != nil {
+			return claude.Invocation{}, err
+		}
+		return claude.PlayInvocation(claude.PlayRequest{Session: start.session, Start: claude.NewSession{}, Dir: worktree.Dir, Prompt: text, Budget: budget, Env: env, Packs: packs})
 	case resumePlay:
 		text, err := prompt.Resume(w.message)
 		if err != nil {
 			return claude.Invocation{}, err
 		}
-		return claude.PlayInvocation(claude.PlayRequest{Session: start.session, Start: claude.ResumeSession{}, Dir: worktree.Dir, Prompt: text, Budget: budget, Env: env})
+		packs, err := s.deps.Packs()
+		if err != nil {
+			return claude.Invocation{}, err
+		}
+		return claude.PlayInvocation(claude.PlayRequest{Session: start.session, Start: claude.ResumeSession{}, Dir: worktree.Dir, Prompt: text, Budget: budget, Env: env, Packs: packs})
 	case checkpointRun:
 		text := prompt.Checkpoint(prompt.CheckpointRequest{File: start.mission.File, FullName: target.FullName, PR: w.pr, Head: w.head})
 		return claude.CheckpointInvocation(claude.CheckpointRequest{Session: start.session, Dir: worktree.Dir, Prompt: text, Budget: budget}), nil
