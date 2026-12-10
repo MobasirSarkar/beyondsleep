@@ -228,6 +228,6 @@ Everything outside the engine is untrusted: mission files, pack files, config, `
 
 - `go test -race ./...`
 - `go vet ./...`
-- `govulncheck ./...` and `gosec ./...`
+- `govulncheck ./...` (`make vuln`); `gosec` runs inside golangci-lint
 - golangci-lint: `gochecksumtype` (exhaustive sum-type switches), `exhaustive` (enum switches), `contextcheck`, `depguard` (bans `encoding/json`), `forbidigo` (bans `uuid.New`, `uuid.NewV4`).
 - `tools/beyondlint`, a small `go/analysis` pass for what linters cannot see: bare `go` statements, `bool` fields and parameters in `engine` and `types`, and `any`, `interface{}` or `map[string]any` in domain code.
