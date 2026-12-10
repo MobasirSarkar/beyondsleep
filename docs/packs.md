@@ -32,6 +32,8 @@ For each player run:
 
 Players never run with `--bare`: it turns hooks off, including pack hooks.
 
+Players run unattended with `--permission-mode bypassPermissions`: nothing waits for a person at night. Hooks still run in that mode, so a pack's `PreToolUse` hook that answers `deny` is the hard limit. Put every step a player must never take there.
+
 ## Guidance
 
 `guidance.md` replaces what a `CLAUDE.md` does today. Plugins cannot carry a `CLAUDE.md`.
