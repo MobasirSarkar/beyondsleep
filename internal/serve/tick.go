@@ -1,0 +1,134 @@
+package serve
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"time"
+
+	"github.com/MobasirSarkar/beyondsleep/internal/engine"
+	"github.com/MobasirSarkar/beyondsleep/internal/id"
+	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
+)
+
+type step struct {
+	mission  sqlite.Mission
+	decision engine.Decision
+	batch    sqlite.Batch
+	starts   []pendingStart
+}
+
+func (s *Server) tick(ctx context.Context) {
+	completed := s.collectFinished()
+	list, err := s.deps.Store.ActiveMissions(ctx)
+	if err != nil {
+		s.deps.Logger.Error("read missions", "err", err)
+		return
+	}
+	for _, corrupt := range list.Corrupt {
+		s.deps.Logger.Error("skipping a corrupt mission", "err", corrupt)
+	}
+	missions := list.Missions
+	free := s.deps.Config.Players.Count() - len(s.running)
+	for _, current := range missions {
+		next, err := s.plan(ctx, current, completed, &free)
+		if err != nil {
+			s.deps.Logger.Error("plan mission", "mission", current.File.Slug.String(), "err", err)
+			continue
+		}
+		s.apply(ctx, next)
+	}
+}
+
+func (s *Server) collectFinished() map[id.Mission]finishedRun {
+	completed := map[id.Mission]finishedRun{}
+	for {
+		select {
+		case done := <-s.finished:
+			completed[done.mission] = done
+			if active, present := s.running[done.mission]; present && active.run == done.run {
+				s.tokens.remove(active.token)
+				delete(s.running, done.mission)
+			}
+		default:
+			return completed
+		}
+	}
+}
+
+func (s *Server) plan(ctx context.Context, current sqlite.Mission, completed map[id.Mission]finishedRun, free *int) (step, error) {
+	now := time.Now()
+	observed, err := s.observe(ctx, current, completed, free)
+	if err != nil {
+		return step{}, err
+	}
+	decision, err := engine.Decide(engine.Input{
+		State:       current.State,
+		Lives:       current.LivesLeft,
+		Deadline:    current.File.Deadline,
+		Observation: observed,
+		Now:         now,
+	})
+	if err != nil {
+		return step{}, err
+	}
+	next := step{mission: current, decision: decision}
+	next.batch.RunEnds = append(next.batch.RunEnds, s.endedRuns(current, completed, now)...)
+	if changed(current, decision) {
+		next.batch.Changes = append(next.batch.Changes, sqlite.Change{
+			Mission: current.ID, Expected: current.Version, State: decision.State, LivesLeft: decision.Lives, At: now,
+		})
+	}
+	return s.prepareActions(next, now)
+}
+
+func (s *Server) apply(ctx context.Context, next step) {
+	if len(next.batch.Changes) == 0 && len(next.batch.RunEnds) == 0 && len(next.batch.RunStarts) == 0 {
+		s.stopRuns(next)
+		return
+	}
+	err := s.deps.Store.Commit(ctx, next.batch)
+	if conflict, isConflict := errors.AsType[*sqlite.VersionConflictError](err); isConflict {
+		s.deps.Logger.Warn("mission changed during the tick; it will be read again", "mission", conflict.Mission.String())
+		return
+	}
+	if err != nil {
+		s.deps.Logger.Error("commit", "mission", next.mission.File.Slug.String(), "err", err)
+		return
+	}
+	s.stopRuns(next)
+	for _, start := range next.starts {
+		s.launch(ctx, start)
+	}
+}
+
+func (s *Server) endedRuns(current sqlite.Mission, completed map[id.Mission]finishedRun, now time.Time) []sqlite.RunEnd {
+	if done, ended := completed[current.ID]; ended {
+		return []sqlite.RunEnd{runEnd(current.ID, done, now)}
+	}
+	if _, open := current.Run.(sqlite.OpenRun); !open {
+		return nil
+	}
+	if _, active := s.running[current.ID]; active {
+		return nil
+	}
+	return []sqlite.RunEnd{lostRunEnd(current.ID, now)}
+}
+
+func changed(current sqlite.Mission, decision engine.Decision) bool {
+	return !sameState(current.State, decision.State) || current.LivesLeft != decision.Lives
+}
+
+func sameState(a, b engine.State) bool {
+	return reflect.DeepEqual(a, b)
+}
+
+func (s *Server) recordEndedRuns(ctx context.Context, ended []finishedRun) {
+	now := time.Now()
+	for _, done := range ended {
+		batch := sqlite.Batch{RunEnds: []sqlite.RunEnd{runEnd(done.mission, done, now)}}
+		if err := s.deps.Store.Commit(ctx, batch); err != nil {
+			s.deps.Logger.Error("record ended run", "mission", done.mission.String(), "err", err)
+		}
+	}
+}

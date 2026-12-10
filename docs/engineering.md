@@ -28,7 +28,7 @@ flowchart LR
 
 No implicit state. Every state is a named type.
 
-- No `bool` fields or parameters in `engine` and `types`. Two flags hide four states; name the real ones.
+- No `bool` fields or parameters in the core packages (`engine`, `mission`, `id`, `repo`). Two flags hide four states; name the real ones.
 - No nil pointer that means something. Absence is its own variant.
 - Sum types are sealed interfaces with an unexported method and a `//sumtype:decl` comment. Switches over them are exhaustive and have no `default`.
 - Each state carries only the data that is valid in that state. A state that cannot exist cannot be built.
@@ -65,27 +65,27 @@ Parse, don't validate. Raw input becomes a type once, at the edge.
 
 - No raw `string`, `int` or `float64` for domain values. Each has a type with a constructor (`ParseX(raw) (X, error)`) and unexported fields.
 - Raw values exist only inside adapters: YAML, `gh` output, `claude` stream-json, SQL rows.
-- Money is `USD`, stored as integer cents. Time is `Instant` and `Deadline`, always zoned.
-- Typed collections only: `map[SessionID]PlayerHandle`, `[]DoneWhenLine`. Never `map[string]any`, `interface{}` or `any` in domain code.
+- Money is `USD`, stored as integer cents. Time is `time.Time`; deadlines are `mission.Deadline`, and a missing deadline is its own variant.
+- Typed collections only: `map[id.Session]PlayerHandle`, `[]DoneWhenLine`. Never `map[string]any`, `interface{}` or `any` in domain code.
 
 | Domain value | Type |
 |---|---|
-| mission file name | `MissionSlug` |
-| mission row | `MissionKey` (UUIDv7) |
-| claude session | `SessionID` (UUIDv7) |
-| run, request, event | `RunID`, `RequestID`, `EventID` (UUIDv7) |
-| retries | `Lives` (`Use()` returns `LivesLeft` or `OutOfLives`) |
-| budget | `USD` |
-| deadline | `Deadline` |
-| pull request, commit | `PRNumber`, `CommitSHA` |
-| boss level | `BossID` |
+| mission file name | `mission.Slug` |
+| mission row | `id.Mission` (UUIDv7) |
+| claude session | `id.Session` (UUIDv7) |
+| run, request, event | `id.Run`, `id.Request`, `id.Event` (UUIDv7) |
+| retries | `mission.Lives` (`Use()` returns `LivesLeft` or `OutOfLives`) |
+| budget | `money.USD` |
+| deadline | `mission.Deadline` |
+| pull request, commit | `repo.PRNumber`, `repo.CommitSHA` |
+| boss level | `boss.ID` (stage 2) |
 
 ## Code layout
 
 - One package per responsibility. A package does one job, and its name says which.
 - Inside a package, one file per concept: `states.go`, `observations.go`, `decide.go`. Never one large file for a whole package. A file that grows past about 300 lines splits by concept.
 - Code used by two or more packages moves into its own package, named after what it does: `deadline`, `gitref`, `retry`. Never `util`, `common`, `helpers`, `shared` or `misc`.
-- Dependencies point inward: adapters import `engine` and `types`; `engine` and `types` import no adapter.
+- Dependencies point inward: adapters import the core packages; the core imports no adapter.
 
 ## Naming
 
@@ -161,7 +161,7 @@ Everything outside the engine is untrusted: mission files, pack files, config, `
 ### Input
 
 - Every input has a size limit, read through `io.LimitReader`: mission files, config, `gh` output, `claude` stream-json lines, CI log tails and socket messages.
-- Decoding is strict: unknown fields and duplicate names are errors (`yaml` `KnownFields`, `json/v2` `RejectUnknownMembers`).
+- Decoding of our own formats is strict: unknown fields, duplicate keys, anchors, aliases and custom tags are errors. Output of outside tools (`claude`, `gh`) changes between versions, so adapters decode only the fields they use and parse each one into its type.
 - Every value is parsed into its type at the edge. Parse failures are typed errors; nothing is half-accepted.
 - Every parser has a fuzz test.
 
@@ -169,13 +169,33 @@ Everything outside the engine is untrusted: mission files, pack files, config, `
 
 - All file access under the base repo, worktrees and the state folder goes through `os.Root`, so no path escapes its folder.
 - Mission slugs, branch names and pack paths are parsed types. A `..`, an absolute path or a leading `-` is rejected.
-- The state folder is `0700`; the database and socket are `0600`.
+- The state folder is `0700`; the database, its WAL files and the socket are `0600`. Read-only commands never create the database.
+
+### Players
+
+- Each player runs in its own user and PID namespace. When the player exits, or `serve` dies, the kernel kills every process in it, including ones that called `setsid`.
+- Players share the arena user, so the namespace bounds process lifetime and identity, not file access. The arena itself is the sandbox.
+- `serve` refuses to start if it cannot create the namespace. There is no unisolated fallback.
+- Ubuntu blocks unprivileged user namespaces by default. Allow them for `beyond` only, once, as root:
+
+  ```
+  abi <abi/4.0>,
+  include <tunables/global>
+  profile beyond /usr/local/bin/beyond flags=(unconfined) {
+    userns,
+  }
+  ```
+
+  Save it as `/etc/apparmor.d/beyond`, then run `apparmor_parser -r /etc/apparmor.d/beyond`.
 
 ### The socket
 
 - The Unix socket lives in the state folder. `serve` checks the peer's user id (`SO_PEERCRED`) and refuses any other user.
-- Each player gets a random run token in its environment. A socket request must carry it, so one player cannot act for another mission.
-- One request per connection, with a size limit and a read deadline.
+- `serve` tells players from you by the caller's PID namespace, which a player cannot leave. Players cannot `start` missions.
+- Each player gets a random run token in its environment. A `bug` request must carry it and come from that player's namespace, so a stolen token is useless.
+- One bug report per run.
+- At most 16 connections are served at once; the rest wait in the kernel queue. An `accept` error backs off and retries, and never stops `serve`.
+- One JSON value per connection, with a size limit and a read deadline.
 
 ### Secrets
 

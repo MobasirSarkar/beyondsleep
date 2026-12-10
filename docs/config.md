@@ -14,7 +14,7 @@ night:
 
 recap:
   file: recap.md
-  command: ""
+  command: [notify-send, Beyond Sleep]
 
 defaults:
   by: "07:00"
@@ -44,17 +44,24 @@ theme: missions
 | `players` | `2` | Players running at once on this arena |
 | `night.start` | `"23:00"` | From this time, nothing asks you anything |
 | `night.recap` | `"08:30"` | When the daily recap is written. Boss levels wait until then. |
-| `recap.file` | `recap.md` | Path the recap is written to, under the engine state folder |
-| `recap.command` | none | Optional command that receives the recap on stdin, to send it to chat or mail |
+| `recap.file` | `recap.md` | File name of the recap in the engine state folder. A name only, no folders. |
+| `recap.command` | none | Optional argument list that receives the recap on stdin, to send it to chat or mail. Never a shell string. |
 | `repos[].name` | required | Short name used by missions |
 | `repos[].github` | required | `owner/repo` |
 | `repos[].base` | repo default branch | Branch missions start from |
-| `packs` | none | Pack folders, relative to the base repo. See [packs](packs.md). |
+| `packs` | none | Pack folders inside the base repo. See [packs](packs.md). |
 | `theme` | `missions` | Display words. See [theme](#theme). |
 
 ## Defaults
 
-The `defaults` block sets mission fields that a mission file leaves out: `by`, `max_budget_usd`, `pace` and `lives`. See [missions](missions.md#front-matter).
+The `defaults` block sets mission fields that a mission file leaves out. See [missions](missions.md#front-matter).
+
+| Field | Default |
+|---|---|
+| `defaults.by` | `"07:00"` |
+| `defaults.max_budget_usd` | `20` |
+| `defaults.pace` | `use the time` |
+| `defaults.lives` | `2` |
 
 ## Precedence
 

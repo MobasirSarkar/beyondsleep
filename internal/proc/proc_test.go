@@ -1,0 +1,63 @@
+package proc_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
+	"github.com/MobasirSarkar/beyondsleep/internal/proc"
+)
+
+func TestMain(m *testing.M) {
+	os.Exit(leakcheck.Main(m))
+}
+
+func shell(script string) proc.Request {
+	return proc.Request{Binary: "/bin/sh", Args: []string{"-c", script}, Env: []string{"PATH=/usr/bin:/bin"}}
+}
+
+func TestOutput(t *testing.T) {
+	out, err := proc.Output(t.Context(), shell("printf hello"))
+	if err != nil || string(out) != "hello" {
+		t.Fatalf("got %q, %v", out, err)
+	}
+}
+
+func TestFailureCarriesStderr(t *testing.T) {
+	_, err := proc.Output(t.Context(), shell("echo denied >&2; exit 3"))
+	exit, typed := errors.AsType[*proc.ExitError](err)
+	if !typed || !strings.Contains(exit.Stderr, "denied") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestOversizedOutputIsRefused(t *testing.T) {
+	_, err := proc.Output(t.Context(), shell("head -c 9000000 /dev/zero"))
+	if _, typed := errors.AsType[*proc.ExitError](err); !typed || !strings.Contains(err.Error(), "larger than") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestCancelStopsTheProcess(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	began := time.Now()
+	if _, err := proc.Output(ctx, shell("sleep 30 & sleep 30")); err == nil {
+		t.Fatal("want an error")
+	}
+	if waited := time.Since(began); waited > 5*time.Second {
+		t.Fatalf("cancel took %s", waited)
+	}
+}
+
+func TestEnvIsOnlyTheAllowList(t *testing.T) {
+	values := map[string]string{"HOME": "/home/u", "GITHUB_TOKEN": "secret", "AWS_SECRET_ACCESS_KEY": "secret"}
+	env := proc.AllowedEnv(func(key string) (string, bool) { value, present := values[key]; return value, present })
+	if len(env) != 1 || env[0] != "HOME=/home/u" {
+		t.Fatalf("got %v", env)
+	}
+}

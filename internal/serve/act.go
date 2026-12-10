@@ -1,0 +1,200 @@
+package serve
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/MobasirSarkar/beyondsleep/internal/claude"
+	"github.com/MobasirSarkar/beyondsleep/internal/config"
+	"github.com/MobasirSarkar/beyondsleep/internal/engine"
+	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
+	"github.com/MobasirSarkar/beyondsleep/internal/id"
+	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/internal/prompt"
+	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
+	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
+)
+
+type pendingStart struct {
+	mission sqlite.Mission
+	run     id.Run
+	session id.Session
+	kind    sqlite.RunKind
+	token   RunToken
+	work    work
+}
+
+//sumtype:decl
+type work interface{ isWork() }
+
+type newPlay struct{}
+
+type resumePlay struct{ message engine.ResumeMessage }
+
+type checkpointRun struct {
+	pr   repo.PRNumber
+	head repo.CommitSHA
+}
+
+func (newPlay) isWork()       {}
+func (resumePlay) isWork()    {}
+func (checkpointRun) isWork() {}
+
+func (s *Server) prepareActions(next step, now time.Time) (step, error) {
+	for _, action := range next.decision.Actions {
+		start, err := pendingFor(next.mission, action)
+		if err != nil {
+			return step{}, err
+		}
+		if start == nil {
+			continue
+		}
+		next.starts = append(next.starts, *start)
+		next.batch.RunStarts = append(next.batch.RunStarts, sqlite.RunStart{
+			Run: start.run, Mission: next.mission.ID, Session: start.session, Kind: start.kind, At: now,
+		})
+	}
+	return next, nil
+}
+
+func pendingFor(current sqlite.Mission, action engine.Action) (*pendingStart, error) {
+	base := pendingStart{mission: current, run: id.New[id.Run](), token: newRunToken()}
+	switch a := action.(type) {
+	case engine.StartPlayer:
+		base.session, base.kind, base.work = a.Session, sqlite.PlayRun{}, newPlay{}
+		return &base, nil
+	case engine.ResumePlayer:
+		base.session, base.kind, base.work = a.Session, sqlite.PlayRun{}, resumePlay{message: a.Message}
+		return &base, nil
+	case engine.StartCheckpoint:
+		base.session, base.kind, base.work = id.New[id.Session](), sqlite.CheckpointRun{}, checkpointRun{pr: a.PR, head: a.Head}
+		return &base, nil
+	case engine.StopPlayer, engine.StopCheckpoint:
+		return nil, nil
+	}
+	return nil, fmt.Errorf("serve: unknown action %T", action)
+}
+
+func (s *Server) stopRuns(next step) {
+	for _, action := range next.decision.Actions {
+		switch action.(type) {
+		case engine.StopPlayer, engine.StopCheckpoint:
+			if active, present := s.running[next.mission.ID]; present {
+				active.cancel()
+			}
+		case engine.StartPlayer, engine.ResumePlayer, engine.StartCheckpoint:
+		}
+	}
+}
+
+func (s *Server) launch(ctx context.Context, start pendingStart) {
+	runCtx, cancel := context.WithCancel(ctx)
+	s.running[start.mission.ID] = activeRun{run: start.run, kind: start.kind, token: start.token, cancel: cancel}
+	s.players.Go(func() {
+		defer cancel()
+		result := s.play(runCtx, start)
+		s.finished <- finishedRun{mission: start.mission.ID, run: start.run, kind: start.kind, result: result}
+	})
+}
+
+func (s *Server) play(ctx context.Context, start pendingStart) claude.Result {
+	invocation, err := s.invocationFor(ctx, start)
+	if err != nil {
+		return claude.Result{Exit: claude.Crashed{Detail: err.Error()}, Cost: claude.UnknownCost{}, Output: claude.NoOutput{}}
+	}
+	result, err := s.deps.Players.Run(ctx, invocation, func(namespace sandbox.Namespace) {
+		s.tokens.add(start.token, runRef{Mission: start.mission.ID, Run: start.run, Namespace: namespace})
+	})
+	if err != nil {
+		return claude.Result{Exit: claude.Crashed{Detail: err.Error()}, Cost: claude.UnknownCost{}, Output: claude.NoOutput{}}
+	}
+	return result
+}
+
+func (s *Server) invocationFor(ctx context.Context, start pendingStart) (claude.Invocation, error) {
+	target, err := s.repoOf(start.mission)
+	if err != nil {
+		return claude.Invocation{}, err
+	}
+	base, err := s.baseOf(ctx, start.mission.File, target)
+	if err != nil {
+		return claude.Invocation{}, err
+	}
+	worktree, err := s.deps.Worktrees.Prepare(ctx, gitwork.WorktreeRequest{Repo: target.Name, FullName: target.FullName, Base: base, Mission: start.mission.File.Slug})
+	if err != nil {
+		return claude.Invocation{}, err
+	}
+	env := []string{"BEYOND_SOCKET=" + s.deps.SocketPath, "BEYOND_RUN_TOKEN=" + start.token.String()}
+	budget := start.mission.File.Budget
+	switch w := start.work.(type) {
+	case newPlay:
+		text, err := prompt.Play(prompt.PlayRequest{File: start.mission.File, Branch: worktree.Branch, Base: base, Zone: s.deps.Config.Zone})
+		if err != nil {
+			return claude.Invocation{}, err
+		}
+		return claude.PlayInvocation(claude.PlayRequest{Session: start.session, Start: claude.NewSession{}, Dir: worktree.Dir, Prompt: text, Budget: budget, Env: env})
+	case resumePlay:
+		text, err := prompt.Resume(w.message)
+		if err != nil {
+			return claude.Invocation{}, err
+		}
+		return claude.PlayInvocation(claude.PlayRequest{Session: start.session, Start: claude.ResumeSession{}, Dir: worktree.Dir, Prompt: text, Budget: budget, Env: env})
+	case checkpointRun:
+		text := prompt.Checkpoint(prompt.CheckpointRequest{File: start.mission.File, FullName: target.FullName, PR: w.pr, Head: w.head})
+		return claude.CheckpointInvocation(claude.CheckpointRequest{Session: start.session, Dir: worktree.Dir, Prompt: text, Budget: budget}), nil
+	}
+	return claude.Invocation{}, fmt.Errorf("serve: unknown work %T", start.work)
+}
+
+func (s *Server) repoOf(current sqlite.Mission) (config.Repo, error) {
+	return s.deps.Config.Repos.Lookup(current.File.Repo)
+}
+
+func (s *Server) baseOf(ctx context.Context, file mission.File, target config.Repo) (repo.Branch, error) {
+	switch b := file.Base.(type) {
+	case mission.UseBranch:
+		return b.Branch, nil
+	case mission.UseRepoBase:
+		switch r := target.Base.(type) {
+		case repo.NamedBranch:
+			return r.Branch, nil
+		case repo.DefaultBranch:
+			return s.deps.CI.DefaultBranch(ctx, target.FullName)
+		}
+	}
+	return repo.Branch{}, fmt.Errorf("serve: no base branch for %s", file.Slug)
+}
+
+func runEnd(missionID id.Mission, done finishedRun, at time.Time) sqlite.RunEnd {
+	return sqlite.RunEnd{Mission: missionID, Exit: exitOf(done.result.Exit), Cost: costOf(done.result.Cost), At: at}
+}
+
+func lostRunEnd(missionID id.Mission, at time.Time) sqlite.RunEnd {
+	return sqlite.RunEnd{Mission: missionID, Exit: sqlite.ExitStopped{}, Cost: sqlite.UnknownCost{}, At: at}
+}
+
+func exitOf(exit claude.Exit) sqlite.RunExit {
+	switch exit.(type) {
+	case claude.Finished:
+		return sqlite.ExitFinished{}
+	case claude.BudgetSpent:
+		return sqlite.ExitBudgetSpent{}
+	case claude.Stopped:
+		return sqlite.ExitStopped{}
+	case claude.Crashed:
+		return sqlite.ExitCrashed{}
+	}
+	return sqlite.ExitCrashed{}
+}
+
+func costOf(cost claude.Cost) sqlite.Cost {
+	switch c := cost.(type) {
+	case claude.KnownCost:
+		return sqlite.KnownCost{USD: c.Total}
+	case claude.UnknownCost:
+		return sqlite.UnknownCost{}
+	}
+	return sqlite.UnknownCost{}
+}

@@ -1,0 +1,152 @@
+package serve
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/MobasirSarkar/beyondsleep/internal/claude"
+	"github.com/MobasirSarkar/beyondsleep/internal/engine"
+	"github.com/MobasirSarkar/beyondsleep/internal/github"
+	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
+	"github.com/MobasirSarkar/beyondsleep/internal/id"
+	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
+)
+
+func (s *Server) observe(ctx context.Context, current sqlite.Mission, completed map[id.Mission]finishedRun, free *int) (engine.Observation, error) {
+	switch current.State.(type) {
+	case engine.Queued:
+		return s.observeSlot(free), nil
+	case engine.Playing:
+		return s.observePlayer(ctx, current, completed)
+	case engine.WaitingCI:
+		return s.observeCI(ctx, current)
+	case engine.Checkpoint:
+		return s.observeCheckpoint(current, completed), nil
+	case engine.Won, engine.Failed, engine.Stuck:
+		return nil, fmt.Errorf("serve: mission %s is finished and has nothing to observe", current.File.Slug)
+	}
+	return nil, fmt.Errorf("serve: unknown state %T", current.State)
+}
+
+func (s *Server) observeSlot(free *int) engine.Observation {
+	if *free <= 0 {
+		return engine.SlotsFull{}
+	}
+	*free--
+	return engine.SlotOpen{Session: id.New[id.Session]()}
+}
+
+func (s *Server) observePlayer(ctx context.Context, current sqlite.Mission, completed map[id.Mission]finishedRun) (engine.Observation, error) {
+	if _, active := s.running[current.ID]; active {
+		return engine.PlayerActive{}, nil
+	}
+	done, ended := completed[current.ID]
+	if !ended {
+		return engine.PlayerLost{}, nil
+	}
+	outcome, err := s.outcomeOf(ctx, done)
+	if err != nil {
+		return nil, err
+	}
+	pullRequest, err := s.pullRequestOf(ctx, current)
+	if err != nil {
+		return nil, err
+	}
+	return engine.PlayerExited{Outcome: outcome, PullRequest: pullRequest}, nil
+}
+
+func (s *Server) outcomeOf(ctx context.Context, done finishedRun) (engine.Outcome, error) {
+	report, err := s.deps.Store.BugReportForRun(ctx, done.run)
+	if err != nil {
+		return nil, err
+	}
+	if found, reported := report.(sqlite.BugReportFound); reported {
+		return engine.BugReported{Request: found.ID}, nil
+	}
+	switch done.result.Exit.(type) {
+	case claude.Finished:
+		return engine.Finished{}, nil
+	case claude.BudgetSpent:
+		return engine.BudgetSpent{}, nil
+	case claude.Crashed, claude.Stopped:
+		return engine.Crashed{}, nil
+	}
+	return nil, fmt.Errorf("serve: unknown exit %T", done.result.Exit)
+}
+
+func (s *Server) pullRequestOf(ctx context.Context, current sqlite.Mission) (engine.PullRequest, error) {
+	target, err := s.repoOf(current)
+	if err != nil {
+		return nil, err
+	}
+	branch, err := gitwork.BranchFor(current.File.Slug)
+	if err != nil {
+		return nil, err
+	}
+	return s.deps.CI.PullRequest(ctx, target.FullName, branch)
+}
+
+func (s *Server) observeCI(ctx context.Context, current sqlite.Mission) (engine.Observation, error) {
+	waiting := current.State.(engine.WaitingCI)
+	target, err := s.repoOf(current)
+	if err != nil {
+		return nil, err
+	}
+	status, err := s.deps.CI.Checks(ctx, target.FullName, waiting.PR)
+	if err != nil {
+		return nil, err
+	}
+	switch ci := status.(type) {
+	case github.CIPending:
+		return engine.CIPending{}, nil
+	case github.CIPassed:
+		return engine.CIGreen{Head: ci.Head}, nil
+	case github.CIFailed:
+		return engine.CIRed{Head: ci.Head, Log: engine.NewCILog(s.failedLog(ctx, current, ci))}, nil
+	}
+	return nil, fmt.Errorf("serve: unknown CI status %T", status)
+}
+
+func (s *Server) failedLog(ctx context.Context, current sqlite.Mission, failed github.CIFailed) string {
+	var names []string
+	for _, check := range failed.Checks {
+		names = append(names, check.Name)
+		run, isRun := check.RunID.(github.ActionsRun)
+		if !isRun {
+			continue
+		}
+		target, err := s.repoOf(current)
+		if err != nil {
+			continue
+		}
+		log, err := s.deps.CI.FailedLog(ctx, target.FullName, run)
+		if err == nil {
+			return log
+		}
+		s.deps.Logger.Warn("read failed CI log", "mission", current.File.Slug.String(), "err", err)
+	}
+	return "Failed checks: " + strings.Join(names, ", ")
+}
+
+func (s *Server) observeCheckpoint(current sqlite.Mission, completed map[id.Mission]finishedRun) engine.Observation {
+	if _, active := s.running[current.ID]; active {
+		return engine.CheckpointActive{}
+	}
+	done, ended := completed[current.ID]
+	if !ended {
+		return engine.CheckpointLost{}
+	}
+	verdict, err := claude.ParseVerdict(done.result.Output, current.File.DoneWhen)
+	if err != nil {
+		s.deps.Logger.Warn("checkpoint gave no usable verdict; running it again", "mission", current.File.Slug.String(), "err", err)
+		return engine.CheckpointLost{}
+	}
+	switch v := verdict.(type) {
+	case claude.VerdictPassed:
+		return engine.CheckpointPassed{}
+	case claude.VerdictFailed:
+		return engine.CheckpointFailed{Unmet: v.Unmet}
+	}
+	return engine.CheckpointLost{}
+}
