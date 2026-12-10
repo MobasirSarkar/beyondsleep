@@ -4,7 +4,7 @@ These rules are not optional. CI checks every rule that a tool can check.
 
 ## Toolchain
 
-- Go 1.27 or later. Use the standard library first.
+- Go 1.27 or later. Use the standard library first. The one extension is `golang.org/x/sync/errgroup`.
 - Build, test and install with `GOEXPERIMENT=jsonv2`. JSON uses `encoding/json/v2` and `encoding/json/jsontext` only, never `encoding/json`.
 - IDs come from the standard `uuid` package, version 7 only: `uuid.NewV7()`. Never `uuid.New()` or `uuid.NewV4()`.
 
@@ -93,7 +93,10 @@ SQLite in WAL mode. One writer, many readers.
 
 ## Concurrency
 
-- Every goroutine starts with `sync.WaitGroup.Go`. No bare `go` statements.
+- Every goroutine starts through a group. No bare `go` statements.
+  - `errgroup.WithContext` for goroutines that live and die together: the first error cancels the others, and `Wait` returns it. `beyond serve` runs its tick loop, writer and socket listener in one errgroup.
+  - `errgroup.SetLimit` for bounded fan-out inside a tick, such as checking CI for every waiting mission.
+  - `sync.WaitGroup.Go` for tasks whose failure must not stop their siblings. One player's crash is recorded as its outcome; it never cancels other players.
 - Every goroutine takes a `context.Context` and has one owner that waits for it.
 - The root context comes from `signal.NotifyContext` for SIGINT and SIGTERM.
 - Every blocking channel send or receive also selects on `ctx.Done()`.
