@@ -1,0 +1,78 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
+)
+
+func TestMain(m *testing.M) {
+	os.Exit(leakcheck.Main(m))
+}
+
+func TestRunRefusesBadUsage(t *testing.T) {
+	for name, args := range map[string][]string{
+		"no command":      nil,
+		"unknown command": {"deploy"},
+		"start no file":   {"start"},
+		"start two files": {"start", "a.md", "b.md"},
+		"bug no problem":  {"bug"},
+		"unknown flag":    {"status", "--force"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := run(t.Context(), args, &bytes.Buffer{})
+			if _, usage := errors.AsType[*UsageError](err); !usage {
+				t.Fatalf("got %v, want *UsageError", err)
+			}
+		})
+	}
+}
+
+func TestBugNeedsARunningPlayer(t *testing.T) {
+	t.Setenv(socketEnv, "")
+	t.Setenv(runTokenEnv, "")
+	if err := run(t.Context(), []string{"bug", "gh", "is", "logged", "out"}, &bytes.Buffer{}); err == nil {
+		t.Fatal("want an error outside a player")
+	}
+}
+
+func TestStartReadsOnlyInsideTheCurrentFolder(t *testing.T) {
+	outside := filepath.Join(t.TempDir(), "secret.md")
+	if err := os.WriteFile(outside, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(t.TempDir())
+	t.Setenv(stateHomeEnv, t.TempDir())
+	for _, path := range []string{outside, "../" + filepath.Base(outside)} {
+		if err := run(t.Context(), []string{"start", path}, &bytes.Buffer{}); err == nil {
+			t.Errorf("%s: want an error", path)
+		}
+	}
+	if err := os.Symlink(outside, "linked.md"); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(t.Context(), []string{"start", "linked.md"}, &bytes.Buffer{}); err == nil {
+		t.Error("symlink out of the folder: want an error")
+	}
+}
+
+func TestStateFolderMustBePrivate(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv(stateHomeEnv, base)
+	if err := os.Mkdir(filepath.Join(base, stateFolderName), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stateFolder(); err == nil {
+		t.Fatal("want an error for a 0750 state folder")
+	}
+	if err := os.Chmod(filepath.Join(base, stateFolderName), stateFolderMode); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stateFolder(); err != nil {
+		t.Fatal(err)
+	}
+}

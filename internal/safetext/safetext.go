@@ -56,3 +56,16 @@ func shorten(raw string) string {
 	}
 	return raw[:shown] + "…"
 }
+
+func Printable(raw string) string {
+	return strings.Map(func(char rune) rune {
+		if char == utf8.RuneError || isForbiddenInBlock(char) || isBidiControl(char) {
+			return '?'
+		}
+		return char
+	}, strings.ToValidUTF8(raw, "?"))
+}
+
+func isBidiControl(char rune) bool {
+	return unicode.Is(unicode.Bidi_Control, char)
+}
