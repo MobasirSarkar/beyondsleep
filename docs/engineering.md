@@ -80,6 +80,48 @@ Parse, don't validate. Raw input becomes a type once, at the edge.
 | pull request, commit | `PRNumber`, `CommitSHA` |
 | boss level | `BossID` |
 
+## Code layout
+
+- One package per responsibility. A package does one job, and its name says which.
+- Inside a package, one file per concept: `states.go`, `observations.go`, `decide.go`. Never one large file for a whole package. A file that grows past about 300 lines splits by concept.
+- Code used by two or more packages moves into its own package, named after what it does: `deadline`, `gitref`, `retry`. Never `util`, `common`, `helpers`, `shared` or `misc`.
+- Dependencies point inward: adapters import `engine` and `types`; `engine` and `types` import no adapter.
+
+## Naming
+
+- Names say what a thing is or does, in plain words. A reader who has not seen the code understands them.
+- Package names: short, lowercase, one word, a noun: `mission`, `sqlite`, `recap`.
+- No stutter: `mission.Parse`, not `mission.ParseMission`; `recap.Writer`, not `recap.RecapWriter`.
+- Types are nouns, functions are verbs: `Lives`, `UseLife`, `StartPlayer`.
+- No abbreviations except the common ones: `ID`, `URL`, `PR`, `CI`, `SHA`, `USD`.
+- Error values are `ErrX`; error types are `XError`.
+- No two names that differ by one letter or mean nearly the same thing in one package.
+
+## Comments
+
+None, unless the code cannot say it: a non-obvious reason, a workaround for an external bug, or a limit set outside this repo. Then one line that says why, never what. Code is made readable by names and small functions, not by comments.
+
+## File order
+
+1. Types, then their constructor.
+2. Exported functions and methods: the main entry points.
+3. Unexported helpers, below the code that calls them, in the order they are called.
+
+A reader starts at the top and reads down from what to how.
+
+## Errors
+
+- Every error that a caller can act on is typed: a sentinel `ErrX` or a struct type `XError` with typed fields.
+- Wrap with `fmt.Errorf("…: %w", err)`. Check with `errors.Is` and `errors.AsType`. Never compare error strings.
+- Each package returns its own error types. An adapter turns a raw error (`exec`, SQLite, YAML) into a package error at its edge.
+- No `panic`, except for a programmer error found at startup.
+
+## Requests and responses
+
+- An operation that takes more than two inputs takes one request struct. An operation that returns more than one value returns one response struct and an error.
+- Requests and responses are one level deep: typed fields only, no nested structs, no maps of structs. A nested shape is a sign that the operation does two jobs.
+- The socket protocol and every `--json` output use the same flat request and response types.
+
 ## Storage
 
 SQLite in WAL mode. One writer, many readers.
