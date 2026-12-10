@@ -1,0 +1,91 @@
+# Mission files
+
+A mission is one Markdown file in the `missions/` folder of your base repo. It says what to reach and why. It never says how: the player decides the steps, the files and the number of pull requests.
+
+## Example
+
+```markdown
+---
+repo: api
+by: "07:00"
+max_budget_usd: 20
+boss: [prod-tag]
+---
+# Daily usage digest for the team
+
+## Why
+The team asked for one morning email that shows how the app is used.
+No digest job exists yet.
+
+## Done when
+- a digest reaches the team address at 00:00 local time for the previous day
+- it shows a 7-day column and the change from the week before
+- a broken section shows as unavailable; the rest still sends
+- CI is green on the pull request
+
+## Context
+The mailer lives in lib/app/messaging. Jobs run on Oban.
+```
+
+## Front matter
+
+YAML between `---` lines. Every field is optional except `repo`. A missing field takes the value from [config](config.md#defaults).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `repo` | string | Name of a repo in the config `repos` list |
+| `base` | string | Branch to start from. Default: the repo's `base`. |
+| `by` | time `"HH:MM"` or RFC 3339 | Deadline. The player is told it. After it passes, the engine stops the player and reports. |
+| `max_budget_usd` | number | Passed to `claude -p --max-budget-usd`. A backstop: Claude Code estimates spend and can pass it. |
+| `pace` | `use the time` or `finish fast` | Told to the player with the deadline |
+| `lives` | integer | Retries after a failed checkpoint. Default 2. |
+| `boss` | list of boss-level ids | Steps to queue after the win, in order. Each id must exist in a [pack](packs.md#boss-levels). Empty: the mission ends at the win and the pull request waits for you. |
+
+The mission id is the file name without `.md`.
+
+## Sections
+
+| Section | Required | Use |
+|---|---|---|
+| `# <title>` | yes | One line. Shown on the board and in the recap. |
+| `## Why` | yes | The reason. Players make better choices when they know it. |
+| `## Done when` | yes | A bullet list. The checkpoint tests each line. Write lines a reviewer can check from the pull request, CI and the repo. |
+| `## Context` | no | Facts the player cannot find in the repo: where things live, decisions already made, links. |
+
+Other sections pass to the player unchanged.
+
+## Lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued
+  queued --> playing: a player slot is free
+  playing --> waiting_ci: push
+  waiting_ci --> playing: CI red, resume with the log
+  waiting_ci --> checkpoint: CI green
+  checkpoint --> playing: a line not met, one life used
+  checkpoint --> failed: no lives left
+  checkpoint --> won: every line met
+  won --> boss: boss list not empty
+  won --> [*]: boss list empty
+  boss --> shipped: you approve each step
+  boss --> playing: you reject, with your reason
+  playing --> stuck: bug report or deadline passed
+  shipped --> [*]
+```
+
+| State | Meaning |
+|---|---|
+| `queued` | Waiting for a free player slot |
+| `playing` | A Claude session is working |
+| `waiting_ci` | The session ended its turn; the engine waits for CI. No tokens are used. |
+| `checkpoint` | A separate read-only session tests each done-when line against the pull request |
+| `won` | Every line met and CI green |
+| `boss` | A boss-level step waits for you |
+| `shipped` | Every boss-level step approved and run |
+| `failed` | The checkpoint failed with no lives left. The recap lists the unmet lines. |
+| `stuck` | A bug report, or the deadline passed. The recap says why. |
+
+## What the player receives
+
+The engine builds the prompt from the file: the title, the why, the done-when list, the context, the deadline and the pace. It adds no process rules. Rules come from [packs](packs.md).
