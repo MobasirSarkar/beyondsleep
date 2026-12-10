@@ -39,3 +39,13 @@ function openPalette() {
   dialog.showModal();
   dialog.querySelector("input").focus();
 }
+document.addEventListener("htmx:sseMessage", (event) => {
+  const region = event.detail.elt;
+  if (!region || !region.classList.contains("region") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  region.classList.remove("changed");
+  void region.offsetWidth;
+  region.classList.add("changed");
+});
+document.addEventListener("animationend", (event) => {
+  if (event.animationName === "changed") event.target.classList.remove("changed");
+});
