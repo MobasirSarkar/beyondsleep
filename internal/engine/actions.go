@@ -38,5 +38,8 @@ type CIFailed struct{ Log CILog }
 
 type CheckpointUnmet struct{ Unmet mission.DoneWhen }
 
+type EngineRestarted struct{}
+
 func (CIFailed) isResumeMessage()        {}
 func (CheckpointUnmet) isResumeMessage() {}
+func (EngineRestarted) isResumeMessage() {}

@@ -46,6 +46,8 @@ func TestEveryStateAndObservationPair(t *testing.T) {
 		engine.CheckpointActive{},
 		engine.CheckpointPassed{},
 		engine.CheckpointFailed{Unmet: unmet},
+		engine.PlayerLost{},
+		engine.CheckpointLost{},
 	}
 	valid := map[string]string{
 		"Queued+SlotOpen":             "Playing [StartPlayer]",
@@ -58,6 +60,8 @@ func TestEveryStateAndObservationPair(t *testing.T) {
 		"Checkpoint+CheckpointActive": "Checkpoint []",
 		"Checkpoint+CheckpointPassed": "Won []",
 		"Checkpoint+CheckpointFailed": "Playing [ResumePlayer]",
+		"Playing+PlayerLost":          "Playing [ResumePlayer]",
+		"Checkpoint+CheckpointLost":   "Checkpoint [StartCheckpoint]",
 	}
 
 	for _, state := range states {

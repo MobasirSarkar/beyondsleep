@@ -70,7 +70,7 @@ func decideQueued(in Input) (Decision, error) {
 		return move(in, playing, StartPlayer{Session: observed.Session}), nil
 	case SlotsFull:
 		return stay(in), nil
-	case PlayerActive, PlayerExited, CIPending, CIRed, CIGreen, CheckpointActive, CheckpointPassed, CheckpointFailed:
+	case PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -82,7 +82,10 @@ func decidePlaying(state Playing, in Input) (Decision, error) {
 		return stay(in), nil
 	case PlayerExited:
 		return afterPlayerExited(state, observed, in)
-	case SlotOpen, SlotsFull, CIPending, CIRed, CIGreen, CheckpointActive, CheckpointPassed, CheckpointFailed:
+	case PlayerLost:
+		resume := ResumePlayer{Session: state.Session, Message: EngineRestarted{}}
+		return move(in, Playing{Session: state.Session, Since: in.Now}, resume), nil
+	case SlotOpen, SlotsFull, CIPending, CIRed, CIGreen, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -122,7 +125,7 @@ func decideWaitingCI(state WaitingCI, in Input) (Decision, error) {
 	case CIGreen:
 		checkpoint := Checkpoint{Session: state.Session, PR: state.PR, Head: observed.Head}
 		return move(in, checkpoint, StartCheckpoint{PR: state.PR, Head: observed.Head}), nil
-	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, CheckpointActive, CheckpointPassed, CheckpointFailed:
+	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -136,7 +139,9 @@ func decideCheckpoint(state Checkpoint, in Input) (Decision, error) {
 		return move(in, Won{PR: state.PR, Head: state.Head}), nil
 	case CheckpointFailed:
 		return afterCheckpointFailed(state, observed, in)
-	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, CIPending, CIRed, CIGreen:
+	case CheckpointLost:
+		return move(in, state, StartCheckpoint{PR: state.PR, Head: state.Head}), nil
+	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)

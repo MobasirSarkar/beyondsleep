@@ -35,6 +35,10 @@ type CheckpointPassed struct{}
 
 type CheckpointFailed struct{ Unmet mission.DoneWhen }
 
+type PlayerLost struct{}
+
+type CheckpointLost struct{}
+
 func (SlotOpen) isObservation()         {}
 func (SlotsFull) isObservation()        {}
 func (PlayerActive) isObservation()     {}
@@ -45,6 +49,8 @@ func (CIGreen) isObservation()          {}
 func (CheckpointActive) isObservation() {}
 func (CheckpointPassed) isObservation() {}
 func (CheckpointFailed) isObservation() {}
+func (PlayerLost) isObservation()       {}
+func (CheckpointLost) isObservation()   {}
 
 //sumtype:decl
 type Outcome interface{ isOutcome() }
