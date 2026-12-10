@@ -124,3 +124,16 @@ func leadingDate(name string) Date {
 	}
 	return KnownDate{Day: day}
 }
+
+func ReadText(dir, name string) (string, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = root.Close() }()
+	found, err := readOne(root, name, docFileLimit)
+	if err != nil {
+		return "", err
+	}
+	return found.text, nil
+}

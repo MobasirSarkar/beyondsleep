@@ -1,0 +1,727 @@
+{
+	"version": 1,
+	"generated_at": "2026-12-10T23:00:00Z",
+	"zone": "UTC",
+	"night_starts": "22:00",
+	"missions": [
+		{
+			"id": "01a25fd3-1a00-7001-8001-000000000001",
+			"slug": "daily-digest",
+			"title": "Send the daily digest email",
+			"repo": "api",
+			"repo_full_name": "example/api",
+			"state": {
+				"name": "won",
+				"pr": 42,
+				"pr_url": "https://github.com/example/api/pull/42",
+				"head": "0123456789abcdef0123456789abcdef01234567"
+			},
+			"lives_left": 1,
+			"lives_start": 2,
+			"deadline": "2026-12-11T07:00:00Z",
+			"done_when": [
+				"the change is merged behind a flag",
+				"CI is green"
+			],
+			"bosses": []
+		},
+		{
+			"id": "01a261dc-f3c0-7008-8008-000000000008",
+			"slug": "badge-rules",
+			"title": "Fix the badge rule toggle",
+			"repo": "api",
+			"repo_full_name": "example/api",
+			"state": {
+				"name": "playing",
+				"session": "s2",
+				"since": "2026-12-10T22:00:00Z"
+			},
+			"lives_left": 3,
+			"lives_start": 3,
+			"deadline": "2026-12-11T07:00:00Z",
+			"done_when": [
+				"the change is merged behind a flag",
+				"CI is green"
+			],
+			"bosses": [],
+			"run": {
+				"id": "01a261dc-f3c0-7009-8009-000000000009",
+				"session": "01a261dc-f3c0-700a-800a-00000000000a",
+				"kind": "play",
+				"slot": 1,
+				"started_at": "2026-12-10T21:30:00Z"
+			}
+		},
+		{
+			"id": "01a261e6-1b80-700b-800b-00000000000b",
+			"slug": "sidebar-layout",
+			"title": "Stop the sidebar overlapping tables",
+			"repo": "web",
+			"repo_full_name": "example/web",
+			"state": {
+				"name": "waiting_ci",
+				"session": "s3",
+				"head": "abc1234",
+				"pr": 7,
+				"pr_url": "https://github.com/example/web/pull/7"
+			},
+			"lives_left": 2,
+			"lives_start": 3,
+			"deadline": "2026-12-11T07:00:00Z",
+			"done_when": [
+				"the change is merged behind a flag",
+				"CI is green"
+			],
+			"bosses": []
+		},
+		{
+			"id": "01a261ea-af60-700c-800c-00000000000c",
+			"slug": "search-index",
+			"title": "Rebuild the search index nightly",
+			"repo": "api",
+			"repo_full_name": "example/api",
+			"state": {
+				"name": "checkpoint",
+				"session": "s4",
+				"head": "def5678",
+				"pr": 51,
+				"pr_url": "https://github.com/example/api/pull/51"
+			},
+			"lives_left": 2,
+			"lives_start": 2,
+			"deadline": "2026-12-11T07:00:00Z",
+			"done_when": [
+				"the change is merged behind a flag",
+				"CI is green"
+			],
+			"bosses": [],
+			"run": {
+				"id": "01a261ea-af60-700d-800d-00000000000d",
+				"session": "01a261ea-af60-700e-800e-00000000000e",
+				"kind": "checkpoint",
+				"slot": 2,
+				"started_at": "2026-12-10T21:45:00Z"
+			}
+		},
+		{
+			"id": "01a261f3-d720-700f-800f-00000000000f",
+			"slug": "export-csv",
+			"title": "Export any table as CSV",
+			"repo": "web",
+			"repo_full_name": "example/web",
+			"state": {
+				"name": "queued",
+				"since": "2026-12-10T22:00:00Z"
+			},
+			"lives_left": 3,
+			"lives_start": 3,
+			"deadline": "2026-12-11T07:00:00Z",
+			"done_when": [
+				"the change is merged behind a flag",
+				"CI is green"
+			],
+			"bosses": []
+		},
+		{
+			"id": "01a260e5-c280-7010-8010-000000000010",
+			"slug": "mail-outbox",
+			"title": "Read the mail outbox in tests",
+			"repo": "api",
+			"repo_full_name": "example/api",
+			"state": {
+				"name": "stuck",
+				"reason": "bug_reported",
+				"request": "r1"
+			},
+			"lives_left": 2,
+			"lives_start": 3,
+			"deadline": "2026-12-11T07:00:00Z",
+			"done_when": [
+				"the change is merged behind a flag",
+				"CI is green"
+			],
+			"bosses": [],
+			"bug_report": "Port 5432 refuses connections inside the sandbox."
+		},
+		{
+			"id": "01a2608a-3500-7013-8013-000000000013",
+			"slug": "nightly-sync",
+			"title": "Sync contacts every night",
+			"repo": "api",
+			"repo_full_name": "example/api",
+			"state": {
+				"name": "failed",
+				"unmet": [
+					"a digest reaches the team"
+				]
+			},
+			"lives_left": 0,
+			"lives_start": 3,
+			"deadline": "2026-12-11T07:00:00Z",
+			"done_when": [
+				"the change is merged behind a flag",
+				"CI is green"
+			],
+			"bosses": []
+		},
+		{
+			"id": "01a25ec0-7180-7015-8015-000000000015",
+			"slug": "old-cleanup",
+			"title": "Remove the old feature flags",
+			"repo": "web",
+			"repo_full_name": "example/web",
+			"state": {
+				"name": "stuck",
+				"reason": "deadline",
+				"at": "2026-12-10T21:00:00Z"
+			},
+			"lives_left": 1,
+			"lives_start": 3,
+			"deadline": "2026-12-11T07:00:00Z",
+			"done_when": [
+				"the change is merged behind a flag",
+				"CI is green"
+			],
+			"bosses": []
+		},
+		{
+			"id": "01a25f77-8c80-7016-8016-000000000016",
+			"slug": "deps-bump",
+			"title": "Bump the build dependencies",
+			"repo": "web",
+			"repo_full_name": "example/web",
+			"state": {
+				"name": "stuck",
+				"reason": "budget_spent"
+			},
+			"lives_left": 2,
+			"lives_start": 3,
+			"deadline": "2026-12-11T07:00:00Z",
+			"done_when": [
+				"the change is merged behind a flag",
+				"CI is green"
+			],
+			"bosses": []
+		}
+	],
+	"events": [
+		{
+			"id": "01a25fd3-1a00-7002-8002-000000000002",
+			"mission": "01a25fd3-1a00-7001-8001-000000000001",
+			"at": "2026-12-10T12:00:00Z",
+			"from": "new",
+			"to": {
+				"name": "queued",
+				"since": "2026-12-10T12:00:00Z"
+			},
+			"lives_left": 2,
+			"cause": {
+				"kind": "queued"
+			}
+		},
+		{
+			"id": "01a25fd7-ade0-7003-8003-000000000003",
+			"mission": "01a25fd3-1a00-7001-8001-000000000001",
+			"at": "2026-12-10T12:05:00Z",
+			"from": "queued",
+			"to": {
+				"name": "playing",
+				"session": "s",
+				"since": "2026-12-10T12:00:00Z"
+			},
+			"lives_left": 2,
+			"cause": {
+				"kind": "slot_open",
+				"session": "s"
+			}
+		},
+		{
+			"id": "01a26000-e0c0-7004-8004-000000000004",
+			"mission": "01a25fd3-1a00-7001-8001-000000000001",
+			"at": "2026-12-10T12:50:00Z",
+			"from": "playing",
+			"to": {
+				"name": "waiting_ci",
+				"session": "s",
+				"head": "0123456"
+			},
+			"lives_left": 2,
+			"cause": {
+				"kind": "player_exited",
+				"outcome": "finished",
+				"pr": 42,
+				"head": "0123456"
+			}
+		},
+		{
+			"id": "01a2600a-0880-7005-8005-000000000005",
+			"mission": "01a25fd3-1a00-7001-8001-000000000001",
+			"at": "2026-12-10T13:00:00Z",
+			"from": "waiting_ci",
+			"to": {
+				"name": "playing",
+				"session": "s"
+			},
+			"lives_left": 1,
+			"cause": {
+				"kind": "ci_red",
+				"head": "0123456",
+				"checks": [
+					"test (ubuntu)"
+				],
+				"log_tail": "1 failure"
+			}
+		},
+		{
+			"id": "01a26025-7fc0-7006-8006-000000000006",
+			"mission": "01a25fd3-1a00-7001-8001-000000000001",
+			"at": "2026-12-10T13:30:00Z",
+			"from": "playing",
+			"to": {
+				"name": "checkpoint",
+				"session": "s",
+				"head": "89abcde"
+			},
+			"lives_left": 1,
+			"cause": {
+				"kind": "ci_green",
+				"head": "89abcde"
+			}
+		},
+		{
+			"id": "01a2602e-a780-7007-8007-000000000007",
+			"mission": "01a25fd3-1a00-7001-8001-000000000001",
+			"at": "2026-12-10T13:40:00Z",
+			"from": "checkpoint",
+			"to": {
+				"name": "won",
+				"head": "89abcde"
+			},
+			"lives_left": 1,
+			"cause": {
+				"kind": "checkpoint_passed",
+				"goals": [
+					{
+						"goal": "the change is merged behind a flag",
+						"result": "met",
+						"evidence": "flag digest_v2 in config"
+					},
+					{
+						"goal": "CI is green",
+						"result": "met",
+						"evidence": "all checks passed"
+					}
+				]
+			}
+		},
+		{
+			"id": "01a260d3-7300-7014-8014-000000000014",
+			"mission": "01a2608a-3500-7013-8013-000000000013",
+			"at": "2026-12-10T16:40:00Z",
+			"from": "checkpoint",
+			"to": {
+				"name": "failed",
+				"unmet": [
+					"a digest reaches the team"
+				]
+			},
+			"lives_left": 0,
+			"cause": {
+				"kind": "checkpoint_failed",
+				"goals": [
+					{
+						"goal": "a digest reaches the team",
+						"result": "unmet",
+						"evidence": "no mail in the outbox"
+					}
+				]
+			}
+		},
+		{
+			"id": "01a260e5-c280-7011-8011-000000000011",
+			"mission": "01a260e5-c280-7010-8010-000000000010",
+			"at": "2026-12-10T17:00:00Z",
+			"from": "new",
+			"to": {
+				"name": "queued",
+				"since": "2026-12-10T17:00:00Z"
+			},
+			"lives_left": 3,
+			"cause": {
+				"kind": "queued"
+			}
+		},
+		{
+			"id": "01a260f8-1200-7012-8012-000000000012",
+			"mission": "01a260e5-c280-7010-8010-000000000010",
+			"at": "2026-12-10T17:20:00Z",
+			"from": "playing",
+			"to": {
+				"name": "stuck",
+				"reason": "bug_reported",
+				"request": "r1"
+			},
+			"lives_left": 2,
+			"cause": {
+				"kind": "player_exited",
+				"outcome": "bug_reported",
+				"request": "r1"
+			}
+		}
+	],
+	"page": {
+		"next": "01a260f8-1200-7012-8012-000000000012",
+		"state": "complete"
+	},
+	"series": {
+		"nights": [
+			{
+				"starts": "2026-11-27T22:00:00Z",
+				"clears": 1,
+				"stuck": 0,
+				"failed": 1,
+				"lives_lost": 0
+			},
+			{
+				"starts": "2026-11-28T22:00:00Z",
+				"clears": 3,
+				"stuck": 1,
+				"failed": 0,
+				"lives_lost": 1
+			},
+			{
+				"starts": "2026-11-29T22:00:00Z",
+				"clears": 5,
+				"stuck": 2,
+				"failed": 0,
+				"lives_lost": 2
+			},
+			{
+				"starts": "2026-11-30T22:00:00Z",
+				"clears": 2,
+				"stuck": 0,
+				"failed": 0,
+				"lives_lost": 3
+			},
+			{
+				"starts": "2026-12-01T22:00:00Z",
+				"clears": 4,
+				"stuck": 1,
+				"failed": 0,
+				"lives_lost": 0
+			},
+			{
+				"starts": "2026-12-02T22:00:00Z",
+				"clears": 1,
+				"stuck": 2,
+				"failed": 1,
+				"lives_lost": 1
+			},
+			{
+				"starts": "2026-12-03T22:00:00Z",
+				"clears": 3,
+				"stuck": 0,
+				"failed": 0,
+				"lives_lost": 2
+			},
+			{
+				"starts": "2026-12-04T22:00:00Z",
+				"clears": 5,
+				"stuck": 1,
+				"failed": 0,
+				"lives_lost": 3
+			},
+			{
+				"starts": "2026-12-05T22:00:00Z",
+				"clears": 2,
+				"stuck": 2,
+				"failed": 0,
+				"lives_lost": 0
+			},
+			{
+				"starts": "2026-12-06T22:00:00Z",
+				"clears": 4,
+				"stuck": 0,
+				"failed": 0,
+				"lives_lost": 1
+			},
+			{
+				"starts": "2026-12-07T22:00:00Z",
+				"clears": 1,
+				"stuck": 1,
+				"failed": 1,
+				"lives_lost": 2
+			},
+			{
+				"starts": "2026-12-08T22:00:00Z",
+				"clears": 3,
+				"stuck": 2,
+				"failed": 0,
+				"lives_lost": 3
+			},
+			{
+				"starts": "2026-12-09T22:00:00Z",
+				"clears": 5,
+				"stuck": 0,
+				"failed": 0,
+				"lives_lost": 0
+			},
+			{
+				"starts": "2026-12-10T22:00:00Z",
+				"clears": 2,
+				"stuck": 1,
+				"failed": 0,
+				"lives_lost": 1
+			}
+		],
+		"hours": [
+			{
+				"starts": "2026-12-09T06:00:00Z",
+				"player_minutes": 0.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-09T07:00:00Z",
+				"player_minutes": 10.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-09T08:00:00Z",
+				"player_minutes": 35.0,
+				"checkpoint_minutes": 5.0
+			},
+			{
+				"starts": "2026-12-09T09:00:00Z",
+				"player_minutes": 60.0,
+				"checkpoint_minutes": 10.0
+			},
+			{
+				"starts": "2026-12-09T10:00:00Z",
+				"player_minutes": 60.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-09T11:00:00Z",
+				"player_minutes": 45.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-09T12:00:00Z",
+				"player_minutes": 20.0,
+				"checkpoint_minutes": 5.0
+			},
+			{
+				"starts": "2026-12-09T13:00:00Z",
+				"player_minutes": 0.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-09T14:00:00Z",
+				"player_minutes": 0.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-09T15:00:00Z",
+				"player_minutes": 10.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-09T16:00:00Z",
+				"player_minutes": 35.0,
+				"checkpoint_minutes": 5.0
+			},
+			{
+				"starts": "2026-12-09T17:00:00Z",
+				"player_minutes": 60.0,
+				"checkpoint_minutes": 10.0
+			},
+			{
+				"starts": "2026-12-09T18:00:00Z",
+				"player_minutes": 60.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-09T19:00:00Z",
+				"player_minutes": 45.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-09T20:00:00Z",
+				"player_minutes": 20.0,
+				"checkpoint_minutes": 5.0
+			},
+			{
+				"starts": "2026-12-09T21:00:00Z",
+				"player_minutes": 0.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-09T22:00:00Z",
+				"player_minutes": 0.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-09T23:00:00Z",
+				"player_minutes": 10.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T00:00:00Z",
+				"player_minutes": 35.0,
+				"checkpoint_minutes": 5.0
+			},
+			{
+				"starts": "2026-12-10T01:00:00Z",
+				"player_minutes": 60.0,
+				"checkpoint_minutes": 10.0
+			},
+			{
+				"starts": "2026-12-10T02:00:00Z",
+				"player_minutes": 60.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T03:00:00Z",
+				"player_minutes": 45.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T04:00:00Z",
+				"player_minutes": 20.0,
+				"checkpoint_minutes": 5.0
+			},
+			{
+				"starts": "2026-12-10T05:00:00Z",
+				"player_minutes": 0.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T06:00:00Z",
+				"player_minutes": 0.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T07:00:00Z",
+				"player_minutes": 10.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T08:00:00Z",
+				"player_minutes": 35.0,
+				"checkpoint_minutes": 5.0
+			},
+			{
+				"starts": "2026-12-10T09:00:00Z",
+				"player_minutes": 60.0,
+				"checkpoint_minutes": 10.0
+			},
+			{
+				"starts": "2026-12-10T10:00:00Z",
+				"player_minutes": 60.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T11:00:00Z",
+				"player_minutes": 45.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T12:00:00Z",
+				"player_minutes": 20.0,
+				"checkpoint_minutes": 5.0
+			},
+			{
+				"starts": "2026-12-10T13:00:00Z",
+				"player_minutes": 0.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T14:00:00Z",
+				"player_minutes": 0.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T15:00:00Z",
+				"player_minutes": 10.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T16:00:00Z",
+				"player_minutes": 35.0,
+				"checkpoint_minutes": 5.0
+			},
+			{
+				"starts": "2026-12-10T17:00:00Z",
+				"player_minutes": 60.0,
+				"checkpoint_minutes": 10.0
+			},
+			{
+				"starts": "2026-12-10T18:00:00Z",
+				"player_minutes": 60.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T19:00:00Z",
+				"player_minutes": 45.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T20:00:00Z",
+				"player_minutes": 20.0,
+				"checkpoint_minutes": 5.0
+			},
+			{
+				"starts": "2026-12-10T21:00:00Z",
+				"player_minutes": 0.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T22:00:00Z",
+				"player_minutes": 0.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-10T23:00:00Z",
+				"player_minutes": 10.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-11T00:00:00Z",
+				"player_minutes": 35.0,
+				"checkpoint_minutes": 5.0
+			},
+			{
+				"starts": "2026-12-11T01:00:00Z",
+				"player_minutes": 60.0,
+				"checkpoint_minutes": 10.0
+			},
+			{
+				"starts": "2026-12-11T02:00:00Z",
+				"player_minutes": 60.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-11T03:00:00Z",
+				"player_minutes": 45.0,
+				"checkpoint_minutes": 0.0
+			},
+			{
+				"starts": "2026-12-11T04:00:00Z",
+				"player_minutes": 20.0,
+				"checkpoint_minutes": 5.0
+			},
+			{
+				"starts": "2026-12-11T05:00:00Z",
+				"player_minutes": 0.0,
+				"checkpoint_minutes": 0.0
+			}
+		]
+	},
+	"corrupt": [
+		{
+			"table": "events",
+			"row": "42",
+			"error": "unknown state \"paused\""
+		}
+	]
+}
