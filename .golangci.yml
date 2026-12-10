@@ -44,7 +44,7 @@ linters:
       - path: internal/claude/|pkg/proc/|internal/board/source/arena\.go|internal/board/repos\.go
         linters: [gosec]
         text: G204
-      - path: internal/board/ui/(render|docs)\.go
+      - path: internal/board/ui/(ui|docs)\.go
         linters: [gosec]
         text: G203
       - path: tools/icongen/
