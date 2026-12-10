@@ -41,6 +41,10 @@ func (c Config) ReadReports() (source.Result[source.Report], error) {
 	return source.ReadReports(folder, c.External)
 }
 
+func (c Config) ReportsFolder() (string, error) {
+	return c.place("reports", c.Reports)
+}
+
 func (c Config) BugText(bug source.Bug) (string, error) {
 	dir, err := c.place("bugs", c.Bugs)
 	if err != nil {

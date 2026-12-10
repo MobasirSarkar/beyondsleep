@@ -419,3 +419,4 @@ th{padding-right:12px}
 .region{display:grid;gap:16px;min-width:0}
 .region:empty{display:none}
 .slot{display:contents}
+form.inline{display:inline-flex;margin:0}

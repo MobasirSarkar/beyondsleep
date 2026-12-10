@@ -1,0 +1,4 @@
+id,title,origin,kind,source_host,format,confidential,version,date,file
+<report-id>,Posts tasks,External,export,team.example.com,md,Internal. Do not redistribute.,latest,2026-12-10T12:43:00Z,tasks-posts-CK-NEW.md
+<report-id>,Night of 9 Dec,Beyond,night,beyond,md,,latest,2026-12-10T06:00:00Z,2026-12-10-night-report.md
+<report-id>,Posts tasks,External,export,team.example.com,md,Internal. Do not redistribute.,older export,2026-12-09T10:00:00Z,tasks-posts-CK-OLD.md

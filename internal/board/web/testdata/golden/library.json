@@ -1,0 +1,24 @@
+{
+  "entity": "library",
+  "generated": "2026-12-11T02:30:00Z",
+  "filters": "",
+  "count": 2,
+  "rows": [
+    {
+      "path": "research/realtime/README.md",
+      "title": "Realtime quality",
+      "pinned_folder": "research/realtime",
+      "format": "md",
+      "date": "2026-12-10",
+      "size_bytes": "200"
+    },
+    {
+      "path": "research/realtime/2026-12-02-join-trace.html",
+      "title": "Join trace",
+      "pinned_folder": "research/realtime",
+      "format": "html",
+      "date": "2026-12-02",
+      "size_bytes": "242"
+    }
+  ]
+}

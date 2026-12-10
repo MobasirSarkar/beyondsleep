@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"crypto/rand"
 	"net"
 	"net/http"
 	"strings"
@@ -17,6 +18,7 @@ type Server struct {
 	config   board.Config
 	feed     *board.Feed
 	mux      *http.ServeMux
+	token    string
 }
 
 type Options struct {
@@ -29,7 +31,7 @@ type Options struct {
 const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'"
 
 func New(options Options) *Server {
-	server := &Server{renderer: options.Renderer, clock: options.Clock, config: options.Config, feed: options.Feed, mux: http.NewServeMux()}
+	server := &Server{renderer: options.Renderer, clock: options.Clock, config: options.Config, feed: options.Feed, mux: http.NewServeMux(), token: rand.Text()}
 	server.mux.Handle("GET /assets/", http.StripPrefix("/assets/", assets()))
 	server.mux.HandleFunc("GET /ui", server.gallery)
 	server.mux.HandleFunc("GET /ui/frame/{section}", server.frame)
@@ -49,6 +51,9 @@ func New(options Options) *Server {
 	server.mux.HandleFunc("GET /base", server.base)
 	server.mux.HandleFunc("GET /quality", server.quality)
 	server.mux.HandleFunc("GET /events", server.events)
+	server.mux.HandleFunc("GET /export/{file}", server.export)
+	server.mux.HandleFunc("GET /make/{file}", server.makeReport)
+	server.mux.HandleFunc("POST /make/save", server.saveReport)
 	server.mux.HandleFunc("/", server.notFound)
 	return server
 }

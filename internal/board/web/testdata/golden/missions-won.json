@@ -1,0 +1,20 @@
+{
+  "entity": "missions",
+  "generated": "2026-12-11T02:30:00Z",
+  "filters": "state=won",
+  "count": 1,
+  "rows": [
+    {
+      "id": "01a25fd3-1a00-7001-8001-000000000001",
+      "slug": "daily-digest",
+      "title": "Send the daily digest email",
+      "repo": "api",
+      "state": "won",
+      "lives_left": "1",
+      "lives_start": "2",
+      "deadline": "2026-12-11T07:00:00Z",
+      "pr_url": "https://github.com/example/api/pull/42",
+      "player": "none"
+    }
+  ]
+}

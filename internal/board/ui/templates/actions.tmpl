@@ -1,8 +1,10 @@
 {{define "command-chip"}}<span class="cmd"><code>{{.Command}}</code><button class="copy" type="button" data-copy="{{.Command}}" aria-label="Copy command">{{template "icon" (icon iconCopy 16)}}</button></span>{{end}}
 
-{{define "link-button"}}<a class="{{button .Style}}" href="{{.Link.Href}}">{{if .Link.Icon.Name}}{{template "icon" (icon .Link.Icon 16)}}{{end}}{{.Link.Label}}</a>{{end}}
+{{define "link-button"}}<a class="{{button .Style}}" href="{{.Link.Href}}"{{if fileLink .Link.Href}} hx-boost="false" download{{end}}>{{if .Link.Icon.Name}}{{template "icon" (icon .Link.Icon 16)}}{{end}}{{.Link.Label}}</a>{{end}}
 
-{{define "download-menu"}}<details class="menu dl"><summary class="btn">{{template "icon" (icon iconDownload 16)}}{{.Label}}{{template "icon" (icon iconDown 14)}}</summary><div class="pop">{{range .Links}}<a href="{{.Href}}" download>{{template "icon" (icon .Icon 18)}}<b>{{.Label}}</b></a>{{end}}</div></details>{{end}}
+{{define "download-menu"}}<details class="menu dl"><summary class="btn">{{template "icon" (icon iconDownload 16)}}{{.Label}}{{template "icon" (icon iconDown 14)}}</summary><div class="pop">{{range .Links}}<a href="{{.Href}}" hx-boost="false" download>{{template "icon" (icon .Icon 18)}}<b>{{.Label}}</b></a>{{end}}</div></details>{{end}}
+
+{{define "save-button"}}<form class="inline" method="post" action="{{.Action}}"><input type="hidden" name="token" value="{{.Token}}">{{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="btn" type="submit">{{template "icon" (icon iconSave 16)}}{{.Label}}</button></form>{{end}}
 
 {{define "hand-to-agent"}}<button class="btn" type="button" data-copy="{{.Prompt}}">{{template "icon" (icon iconSend 16)}}{{.Label}}</button>{{end}}
 

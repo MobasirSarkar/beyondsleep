@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"math"
+	"strings"
 	"time"
 )
 
@@ -87,6 +88,7 @@ func (r *Renderer) funcs() template.FuncMap {
 		"hearts":       heartsOf,
 		"progressBar":  progressOf,
 		"staleness":    func(s ArenaState) Staleness { return Staleness{State: s} },
+		"fileLink":     fileLink,
 		"commandChip":  func(command string) CommandChip { return CommandChip{Command: command} },
 		"iconMoonLogo": func() Icon { return IconMoon },
 		"iconSearch":   func() Icon { return IconMagnifyingGlass },
@@ -101,6 +103,7 @@ func (r *Renderer) funcs() template.FuncMap {
 		"iconDownload": func() Icon { return IconDownloadSimple },
 		"iconPin":      func() Icon { return IconPushPin },
 		"iconUnpin":    func() Icon { return IconPushPinSlash },
+		"iconSave":     func() Icon { return IconFileText },
 		"iconSend":     func() Icon { return IconPaperPlaneTilt },
 		"iconHeart":    func() Icon { return IconHeart },
 		"iconFunnel":   func() Icon { return IconFunnel },
@@ -271,4 +274,8 @@ type fieldView struct {
 
 func fieldOf(name, label, hint, value string, problems map[string]string) fieldView {
 	return fieldView{Name: name, Label: label, Hint: hint, Value: value, Problem: problems[name]}
+}
+
+func fileLink(href string) bool {
+	return strings.Contains(href, "/raw/")
 }
