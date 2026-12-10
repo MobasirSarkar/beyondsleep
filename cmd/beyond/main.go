@@ -57,6 +57,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return recapCommand(ctx, rest, out)
 	case commandBug:
 		return bugCommand(ctx, rest, out)
+	case commandBoard:
+		return boardCommand(ctx, rest, out)
 	}
 	return &UsageError{Message: fmt.Sprintf("unknown command %q", command)}
 }
@@ -79,4 +81,6 @@ usage:
          [--json] [--since <event id>] [--limit 500]
   beyond recap [--config beyond.yaml]     print the recap
   beyond bug <problem>                    report a broken setup (players only)
+  beyond board [--config board.yaml]      open the Mission Board (laptop)
+         [--listen 127.0.0.1:7777]
 `

@@ -7,22 +7,48 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/board"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
 )
 
 type Server struct {
 	renderer *ui.Renderer
 	clock    func() time.Time
+	config   board.Config
+	feed     *board.Feed
 	mux      *http.ServeMux
+}
+
+type Options struct {
+	Renderer *ui.Renderer
+	Clock    func() time.Time
+	Config   board.Config
+	Feed     *board.Feed
 }
 
 const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'"
 
-func New(renderer *ui.Renderer, clock func() time.Time) *Server {
-	server := &Server{renderer: renderer, clock: clock, mux: http.NewServeMux()}
+func New(options Options) *Server {
+	server := &Server{renderer: options.Renderer, clock: options.Clock, config: options.Config, feed: options.Feed, mux: http.NewServeMux()}
 	server.mux.Handle("GET /assets/", http.StripPrefix("/assets/", assets()))
 	server.mux.HandleFunc("GET /ui", server.gallery)
 	server.mux.HandleFunc("GET /ui/frame/{section}", server.frame)
+	server.mux.HandleFunc("GET /{$}", server.overview)
+	server.mux.HandleFunc("GET /missions", server.missions)
+	server.mux.HandleFunc("GET /missions/{id}", server.mission)
+	server.mux.HandleFunc("GET /needs", server.needs)
+	server.mux.HandleFunc("GET /bugs", server.bugs)
+	server.mux.HandleFunc("GET /bugs/view/{path...}", server.bug)
+	server.mux.HandleFunc("GET /library", server.library)
+	server.mux.HandleFunc("GET /library/view/{path...}", server.doc)
+	server.mux.HandleFunc("GET /library/raw/{path...}", server.docRaw)
+	server.mux.HandleFunc("GET /reports", server.reports)
+	server.mux.HandleFunc("GET /reports/view/{id}", server.report)
+	server.mux.HandleFunc("GET /reports/raw/{id}", server.reportRaw)
+	server.mux.HandleFunc("GET /history", server.history)
+	server.mux.HandleFunc("GET /base", server.base)
+	server.mux.HandleFunc("GET /quality", server.quality)
+	server.mux.HandleFunc("/", server.notFound)
 	return server
 }
 
@@ -43,20 +69,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) gallery(w http.ResponseWriter, r *http.Request) {
 	now := s.clock()
-	sections := ui.GallerySections(now)
-	page := ui.Page{
-		Title: "Components",
-		Nav:   Nav("ui"),
-		Arena: ui.ArenaLive{Host: "arena", Updated: now.Add(-12 * time.Second), Now: now},
-		Alerts: ui.Popover{Label: "Needs you", Title: "Needs you", Count: 2, All: ui.WithLink{Link: ui.Link{Label: "See all", Href: "/ui#needs"}}, Items: []ui.PopItem{
-			{Badge: ui.Badge{Icon: ui.IconBug, Tone: ui.Red{}}, Title: "Bug report on daily-digest", Sub: "3 h ago", Href: "/ui#needs"},
-			{Badge: ui.Badge{Icon: ui.IconHeartBreak, Tone: ui.Amber{}}, Title: "Out of lives: nightly-sync", Sub: "1 d ago", Href: "/ui#needs"},
-		}},
-		Head:    ui.PageHead{Title: "Components", Subtitle: "Every board component in every state."},
-		Body:    []ui.Component{ui.Gallery{Sections: sections, Frame: "/ui/frame"}},
-		Palette: ui.SearchPalette{Action: "/ui"},
-	}
-	s.write(w, page)
+	s.page(w, r, frame{key: "ui", title: "Components", subtitle: "Every board component in every state.", body: []ui.Component{ui.Gallery{Sections: ui.GallerySections(now), Frame: "/ui/frame"}}})
 }
 
 func (s *Server) frame(w http.ResponseWriter, r *http.Request) {
@@ -70,6 +83,10 @@ func (s *Server) frame(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) write(w http.ResponseWriter, component ui.Component) {
+	s.writeStatus(w, http.StatusOK, component)
+}
+
+func (s *Server) writeStatus(w http.ResponseWriter, code int, component ui.Component) {
 	var page bytes.Buffer
 	if err := s.renderer.Render(&page, component); err != nil {
 		http.Error(w, "render failed: "+err.Error(), http.StatusInternalServerError)
@@ -77,6 +94,7 @@ func (s *Server) write(w http.ResponseWriter, component ui.Component) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
 	_, _ = w.Write(page.Bytes())
 }
 
@@ -94,17 +112,4 @@ func localHost(host string) bool {
 		name = host
 	}
 	return name == "127.0.0.1" || strings.EqualFold(name, "localhost") || name == "[::1]" || name == "::1"
-}
-
-func Nav(current string) ui.Nav {
-	return ui.Nav{Current: current, Items: []ui.NavItem{
-		{Key: "overview", Label: "Overview", Href: "/", Icon: ui.IconHouse},
-		{Key: "missions", Label: "Missions", Href: "/missions", Icon: ui.IconCrosshair},
-		{Key: "needs", Label: "Needs you", Href: "/needs", Icon: ui.IconHandWaving, Count: 2},
-		{Key: "bugs", Label: "Bugs", Href: "/bugs", Icon: ui.IconBug},
-		{Key: "library", Label: "Library", Href: "/library", Icon: ui.IconBooks},
-		{Key: "reports", Label: "Reports", Href: "/reports", Icon: ui.IconFileText},
-		{Key: "history", Label: "History", Href: "/history", Icon: ui.IconClockCounterClockwise},
-		{Key: "base", Label: "Base", Href: "/base", Icon: ui.IconLaptop},
-	}}
 }

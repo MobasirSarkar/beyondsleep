@@ -8,9 +8,11 @@
 <title>{{.Title}} · Mission Board</title>
 <link rel="stylesheet" href="/assets/board.css">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"selfRequestsOnly":true}'>
+<script src="/assets/htmx.min.js" defer></script>
 <script src="/assets/board.js" defer></script>
 </head>
-<body>
+<body hx-boost="true">
 <a class="skip" href="#main">Skip to content</a>
 <div class="wrap">
 <header class="nav">
@@ -40,6 +42,8 @@
 </div>{{end}}
 
 {{define "cluster"}}<div class="cluster">{{range .Items}}{{render .}}{{end}}</div>{{end}}
+
+{{define "region"}}<div id="r-{{.ID}}" class="region" data-region="{{.ID}}">{{range .Body}}{{render .}}{{end}}</div>{{end}}
 
 {{define "grid"}}<section class="row {{columns .Columns}}">{{range .Items}}{{render .}}{{end}}</section>{{end}}
 

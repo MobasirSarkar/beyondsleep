@@ -416,3 +416,5 @@ th{padding-right:12px}
 .cmd{max-width:100%;min-width:0}
 .cmd code{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .need .steps li>span{min-width:0}
+.region{display:grid;gap:16px;min-width:0}
+.region:empty{display:none}

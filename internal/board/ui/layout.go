@@ -85,6 +85,11 @@ func (WideAndSide) columnsClass() string { return "wide" }
 
 type Cluster struct{ Items []Component }
 
+type Region struct {
+	ID   string
+	Body []Component
+}
+
 type Card struct {
 	Title  string
 	Icon   Icon
@@ -108,4 +113,5 @@ func (Page) componentName() string     { return "page" }
 func (PageHead) componentName() string { return "page-head" }
 func (Grid) componentName() string     { return "grid" }
 func (Cluster) componentName() string  { return "cluster" }
+func (Region) componentName() string   { return "region" }
 func (Card) componentName() string     { return "card" }
