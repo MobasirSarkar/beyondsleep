@@ -103,6 +103,10 @@ func readRecapCommand(field yamlnode.Field) (RecapSend, error) {
 	return nil, unreadable("recap.command")
 }
 
+func MissionDefaults() (mission.Defaults, error) {
+	return readDefaults(yamlnode.Missing{})
+}
+
 func readDefaults(field yamlnode.Field) (mission.Defaults, error) {
 	fields, err := subMap(field, "defaults", defaultsKeys)
 	if err != nil {

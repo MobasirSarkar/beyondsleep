@@ -98,7 +98,8 @@ func GallerySections(now time.Time) []GallerySection {
 					Said:  Said{Label: "The player said", Text: "Port 5432 refuses connections inside the sandbox.", Quote: Quoted{}},
 					Steps: Steps{Items: []StepItem{{Text: "Check the database is up", Action: RunCommand{Command: "pg_isready -h 127.0.0.1"}}, {Text: "Read the bug report", Action: OpenLink{Link: Link{Label: "Open report", Href: "/ui"}}}, {Text: "Queue the mission again", Action: JustDo{}}}}},
 				NeedCard{Kind: "Out of lives", Icon: IconHeartBreak, Tone: Violet{}, Age: "1 d", Title: long, Said: Said{Label: "Unmet goals", Text: "A digest email reaches the team", Quote: Plain{}},
-					Steps: Steps{Items: []StepItem{{Text: "Read the walkthrough", Action: OpenLink{Link: Link{Label: "Open mission", Href: "/ui"}}}}}},
+					Steps:   Steps{Items: []StepItem{{Text: "Read the walkthrough", Action: OpenLink{Link: Link{Label: "Open mission", Href: "/ui"}}}}},
+					Actions: []Component{HandToAgent{Label: "Hand to agent", Prompt: "Mission daily-digest ran out of lives."}}},
 			}}},
 		}},
 		{ID: "actions", Title: "Actions", States: []GalleryState{
@@ -123,6 +124,14 @@ func GallerySections(now time.Time) []GallerySection {
 			{ID: "empty", Name: "empty", Component: Card{Title: "Library", Body: []Component{DocList{Empty: EmptyState{Icon: IconBooks, Title: "Nothing pinned yet", Text: "Pin a research folder to see it here."}}}}},
 			{ID: "viewer", Name: "markdown viewer", Component: sampleViewer()},
 			{ID: "unviewable", Name: "unviewable", Component: DocViewer{Title: "huge.md", Path: "research/huge.md", Body: Unviewable{Reason: "The file is larger than 4 MB."}}},
+		}},
+		{ID: "search", Title: "Search", States: []GalleryState{
+			{ID: "results", Name: "results", Component: Card{Title: "Search", Body: []Component{SearchResults{Query: "digest", Groups: []SearchGroup{
+				{Title: "Missions", Icon: IconCrosshair, Total: 12, More: Link{Label: "All 12", Href: "/ui"}, Hits: []SearchHit{{Title: "Send the daily digest email", Sub: "daily-digest", Href: "/ui", Tag: Tag{Text: "won", Tone: Green{}}}, {Title: long, Sub: strings.Repeat("long-slug-", 6), Href: "/ui"}}},
+				{Title: "Bugs", Icon: IconBug, Total: 1, Hits: []SearchHit{{Title: "API-001: Digest email never sends", Sub: "api/2026-12-01-api-001-digest.md", Href: "/ui", Tag: Tag{Text: "open", Tone: Red{}}}}},
+			}}}}},
+			{ID: "empty", Name: "no hits", Component: Card{Title: "Search", Body: []Component{SearchResults{Query: "zzz", Empty: EmptyState{Icon: IconMagnifyingGlass, Title: "Nothing matches zzz", Action: NoLink{}}}}}},
+			{ID: "pin", Name: "pin form", Component: Card{Title: "Pin", Body: []Component{PinForm{Action: "/ui", Token: "t"}, PinForm{Action: "/ui", Token: "t", Value: "../etc", Problem: "\"../etc\" must be a path inside the workspace"}}}},
 		}},
 		{ID: "feedback", Title: "Feedback", States: []GalleryState{
 			{ID: "empty", Name: "empty", Component: Card{Title: "Missions", Body: []Component{empty}}},

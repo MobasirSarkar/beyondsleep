@@ -75,14 +75,15 @@ func (OpenLink) isStepAction()   {}
 func (JustDo) isStepAction()     {}
 
 type NeedCard struct {
-	Kind  string
-	Icon  Icon
-	Tone  Tone
-	Age   string
-	Title string
-	Meta  []Component
-	Said  Said
-	Steps Steps
+	Kind    string
+	Icon    Icon
+	Tone    Tone
+	Age     string
+	Title   string
+	Meta    []Component
+	Said    Said
+	Steps   Steps
+	Actions []Component
 }
 
 type Said struct {

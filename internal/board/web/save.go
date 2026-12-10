@@ -2,35 +2,25 @@ package web
 
 import (
 	"crypto/subtle"
-	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/board"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/report"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
 )
 
 const (
-	formLimit     = 16 << 10
-	nameAttempts  = 50
-	reportMode    = 0o600
-	reportDirMode = 0o700
+	formLimit    = 64 << 10
+	nameAttempts = 50
 )
 
 func (s *Server) saveReport(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "the form could not be read", http.StatusBadRequest)
-		return
-	}
-	if !s.trusted(r) {
-		http.Error(w, "this form did not come from the board; reload the page and try again", http.StatusForbidden)
+	if !s.form(w, r) {
 		return
 	}
 	params, err := url.ParseQuery(r.PostForm.Get("params"))
@@ -48,12 +38,27 @@ func (s *Server) saveReport(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, r, "reports", "Save report", err)
 		return
 	}
+	s.writes.Lock()
 	saved, err := saveDocument(folder, doc)
+	s.writes.Unlock()
 	if err != nil {
 		s.problem(w, r, "reports", "Save report", err)
 		return
 	}
 	http.Redirect(w, r, "/reports/view/"+reportID(source.Report{Folder: folder, Path: saved}), http.StatusSeeOther)
+}
+
+func (s *Server) form(w http.ResponseWriter, r *http.Request) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, formLimit)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "the form could not be read", http.StatusBadRequest)
+		return false
+	}
+	if !s.trusted(r) {
+		http.Error(w, "this form did not come from the board; reload the page and try again", http.StatusForbidden)
+		return false
+	}
+	return true
 }
 
 func (s *Server) trusted(r *http.Request) bool {
@@ -76,49 +81,24 @@ func saveDocument(folder string, doc report.Document) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(folder, reportDirMode); err != nil {
-		return "", err
-	}
-	root, err := os.OpenRoot(folder)
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = root.Close() }()
 	stem := strings.TrimSuffix(markdown.Name, filepath.Ext(markdown.Name))
 	for attempt := 1; attempt <= nameAttempts; attempt++ {
 		name := stem
 		if attempt > 1 {
 			name = fmt.Sprintf("%s-%d", stem, attempt)
 		}
-		if taken(root, name+".md") || taken(root, name+".html") {
+		if board.Taken(folder, name+".md") || board.Taken(folder, name+".html") {
 			continue
 		}
-		if err := writeNew(root, name+".md", markdown.Body); err != nil {
+		if err := board.CreateFile(folder, name+".md", markdown.Body); err != nil {
 			return "", err
 		}
-		if err := writeNew(root, name+".html", page.Body); err != nil {
+		if err := board.CreateFile(folder, name+".html", page.Body); err != nil {
 			return "", err
 		}
 		return name + ".md", nil
 	}
 	return "", fmt.Errorf("%s already has %d reports named %s", folder, nameAttempts, stem)
-}
-
-func taken(root *os.Root, name string) bool {
-	_, err := root.Lstat(name)
-	return !errors.Is(err, fs.ErrNotExist)
-}
-
-func writeNew(root *os.Root, name string, body []byte) error {
-	file, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, reportMode)
-	if err != nil {
-		return err
-	}
-	if _, err := file.Write(body); err != nil {
-		_ = file.Close()
-		return err
-	}
-	return file.Close()
 }
 
 func (s *Server) exportMenu(entity string, r *http.Request) ui.DownloadMenu {

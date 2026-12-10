@@ -121,7 +121,7 @@ func (s *Server) needs(w http.ResponseWriter, r *http.Request) {
 	needs := board.Needs(view.Snapshot.Missions, view.Snapshot.Events)
 	cards := []ui.Component{}
 	for _, need := range needs {
-		cards = append(cards, needCard(need, s.clock()))
+		cards = append(cards, needCard(need, s.clock(), s.feed.View().Host))
 	}
 	body := ui.Component(ui.Grid{Columns: ui.Three{}, Items: cards})
 	if len(cards) == 0 {
@@ -130,10 +130,11 @@ func (s *Server) needs(w http.ResponseWriter, r *http.Request) {
 	s.page(w, r, frame{key: "needs", title: "Needs you", subtitle: fmt.Sprintf("%d missions wait for you, newest first.", len(needs)), body: []ui.Component{ui.Region{ID: "needs", Body: []ui.Component{body}}}})
 }
 
-func needCard(need board.Need, now time.Time) ui.NeedCard {
+func needCard(need board.Need, now time.Time, host string) ui.NeedCard {
 	m := need.Mission
 	badge := needBadge(need.Kind)
-	card := ui.NeedCard{Kind: board.NeedName(need.Kind), Icon: badge.Icon, Tone: badge.Tone, Age: ago(now, need.Since), Title: m.Title, Meta: []ui.Component{ui.Pill{Text: m.Repo}, ui.Text{Sub: m.Slug}}}
+	card := ui.NeedCard{Kind: board.NeedName(need.Kind), Icon: badge.Icon, Tone: badge.Tone, Age: ago(now, need.Since), Title: m.Title, Meta: []ui.Component{ui.Pill{Text: m.Repo}, ui.Text{Sub: m.Slug}},
+		Actions: []ui.Component{ui.HandToAgent{Label: "Hand to agent", Prompt: needPrompt(need, host)}}}
 	open := ui.StepItem{Text: "Read the walkthrough", Action: ui.OpenLink{Link: ui.Link{Label: "Open mission", Href: "/missions/" + m.ID}}}
 	switch kind := need.Kind.(type) {
 	case board.BugReport:

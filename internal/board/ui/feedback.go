@@ -65,8 +65,37 @@ type DraftFromBug struct {
 }
 
 type SearchPalette struct {
-	Action string
-	Hint   string
+	Action  string
+	Results string
+	Hint    string
+}
+
+type SearchResults struct {
+	Query  string
+	Groups []SearchGroup
+	Empty  EmptyState
+}
+
+type SearchGroup struct {
+	Title string
+	Icon  Icon
+	Total int
+	More  Link
+	Hits  []SearchHit
+}
+
+type SearchHit struct {
+	Title string
+	Sub   string
+	Href  string
+	Tag   Component
+}
+
+type PinForm struct {
+	Action  string
+	Token   string
+	Value   string
+	Problem string
 }
 
 type Notes struct {
@@ -83,3 +112,5 @@ func (BugForm) componentName() string       { return "bug-form" }
 func (DraftFromBug) componentName() string  { return "draft-from-bug" }
 func (SearchPalette) componentName() string { return "search-palette" }
 func (Notes) componentName() string         { return "notes" }
+func (SearchResults) componentName() string { return "search-results" }
+func (PinForm) componentName() string       { return "pin-form" }

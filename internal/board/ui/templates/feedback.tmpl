@@ -34,14 +34,25 @@
 
 {{define "area"}}<label>{{.Label}}{{if .Hint}} <span class="hint">{{.Hint}}</span>{{end}}<textarea class="field-in" name="{{.Name}}"{{if .Problem}} aria-invalid="true" aria-describedby="err-{{.Name}}"{{end}}>{{.Value}}</textarea>{{if .Problem}}<span class="err" id="err-{{.Name}}">{{.Problem}}</span>{{end}}</label>{{end}}
 
-{{define "draft-from-bug"}}<form class="form card" method="post" action="{{.Action}}">
+{{define "draft-from-bug"}}<form class="form" method="post" action="{{.Action}}">
   <input type="hidden" name="token" value="{{.Token}}"><input type="hidden" name="bug" value="{{.Bug}}">
   <label>Mission title<input class="field-in" name="title" value="{{.Title}}"></label>
   <label>Repo<select class="field-in" name="repo">{{$repo := .Repo}}{{range .Repos}}<option{{if eq . $repo}} selected{{end}}>{{.}}</option>{{end}}</select></label>
   <div class="acts"><button class="btn primary" type="submit">Write mission draft</button></div>
 </form>{{end}}
 
+{{define "search-results"}}{{if .Groups}}<div class="hits">{{range .Groups}}<section class="hit-group">
+  <h3>{{template "icon" (icon .Icon 16)}}{{.Title}}<span class="count">{{.Total}}</span>{{if .More.Href}}<a class="link-btn" href="{{.More.Href}}">{{.More.Label}}{{template "icon" (icon iconArrow 14)}}</a>{{end}}</h3>
+  <ul>{{range .Hits}}<li><a href="{{.Href}}"><b>{{.Title}}</b>{{if .Sub}}<code>{{.Sub}}</code>{{end}}</a>{{with .Tag}}{{render .}}{{end}}</li>{{end}}</ul>
+</section>{{end}}</div>{{else}}{{render .Empty}}{{end}}{{end}}
+
+{{define "pin-form"}}<form class="pin-form" method="post" action="{{.Action}}"><input type="hidden" name="token" value="{{.Token}}"><input type="hidden" name="pin" value="on">
+  <label class="search">{{template "icon" (icon iconPin 16)}}<span class="sr">Workspace path to pin</span><input name="path" value="{{.Value}}" placeholder="research/topic/ or notes/plan.md" autocomplete="off"{{if .Problem}} aria-invalid="true" aria-describedby="err-pin"{{end}}></label>
+  <button class="btn" type="submit">Pin</button>{{if .Problem}}<span class="err" id="err-pin">{{.Problem}}</span>{{end}}
+</form>{{end}}
+
 {{define "search-palette"}}<dialog class="palette" aria-label="Search">
-  <form method="get" action="{{.Action}}"><label class="search">{{template "icon" (icon iconSearch 18)}}<span class="sr">Search everything</span><input type="search" name="q" placeholder="Search missions, bugs, library, reports" autocomplete="off"></label></form>
+  <form method="get" action="{{.Action}}"><label class="search">{{template "icon" (icon iconSearch 18)}}<span class="sr">Search everything</span><input type="search" name="q" placeholder="Search missions, bugs, library, reports" autocomplete="off"{{if .Results}} hx-get="{{.Results}}" hx-trigger="input changed delay:150ms, search" hx-target="next .palette-results" hx-swap="innerHTML"{{end}}></label></form>
+  <div class="palette-results" aria-live="polite"></div>
   <div class="hint"><span><kbd>Enter</kbd> search</span><span><kbd>Esc</kbd> close</span>{{if .Hint}}<span>{{.Hint}}</span>{{end}}</div>
 </dialog>{{end}}
