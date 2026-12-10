@@ -5,7 +5,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
 )
@@ -75,4 +79,24 @@ func TestStateFolderMustBePrivate(t *testing.T) {
 	if _, err := stateFolder(); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestStartRefusesAPipeWithoutBlocking(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv(stateHomeEnv, t.TempDir())
+	if err := syscall.Mkfifo("pipe.md", 0o600); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	var running sync.WaitGroup
+	running.Go(func() { done <- run(t.Context(), []string{"start", "pipe.md"}, &bytes.Buffer{}) })
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "not a regular file") {
+			t.Fatalf("got %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("start blocked on a named pipe")
+	}
+	running.Wait()
 }

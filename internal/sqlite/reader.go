@@ -23,11 +23,16 @@ const (
 	recentMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL + " ORDER BY m.id DESC LIMIT ?"
 )
 
-func (r *Reader) ActiveMissions(ctx context.Context) ([]Mission, error) {
+type MissionList struct {
+	Missions []Mission
+	Corrupt  []*CorruptRowError
+}
+
+func (r *Reader) ActiveMissions(ctx context.Context) (MissionList, error) {
 	return r.listMissions(ctx, "list active missions", activeMissionsSQL)
 }
 
-func (r *Reader) RecentMissions(ctx context.Context, limit RecentLimit) ([]Mission, error) {
+func (r *Reader) RecentMissions(ctx context.Context, limit RecentLimit) (MissionList, error) {
 	return r.listMissions(ctx, "list recent missions", recentMissionsSQL, limit.count)
 }
 
@@ -51,23 +56,27 @@ func ParseRecentLimit(count int) (RecentLimit, error) {
 	return RecentLimit{count: count}, nil
 }
 
-func (r *Reader) listMissions(ctx context.Context, operation, query string, args ...any) (missions []Mission, err error) {
+func (r *Reader) listMissions(ctx context.Context, operation, query string, args ...any) (list MissionList, err error) {
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, &StoreError{Operation: operation, Err: err}
+		return MissionList{}, &StoreError{Operation: operation, Err: err}
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		found, err := scanMission(rows)
-		if err != nil {
-			return nil, err
+		if corrupt, isCorrupt := errors.AsType[*CorruptRowError](err); isCorrupt {
+			list.Corrupt = append(list.Corrupt, corrupt)
+			continue
 		}
-		missions = append(missions, found)
+		if err != nil {
+			return MissionList{}, err
+		}
+		list.Missions = append(list.Missions, found)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, &StoreError{Operation: operation, Err: err}
+		return MissionList{}, &StoreError{Operation: operation, Err: err}
 	}
-	return missions, nil
+	return list, nil
 }
 
 type scanner interface {
@@ -95,7 +104,7 @@ func scanMission(source scanner) (Mission, error) {
 	}
 	found, err := decodeMissionRow(row)
 	if err != nil {
-		return Mission{}, &CorruptRowError{Table: "missions", Err: err}
+		return Mission{}, &CorruptRowError{Table: "missions", Row: row.id, Err: err}
 	}
 	return found, nil
 }
@@ -172,7 +181,7 @@ func (r *Reader) BugReportForRun(ctx context.Context, run id.Run) (BugReportLook
 	}
 	request, err := id.Parse[id.Request](raw)
 	if err != nil {
-		return nil, &CorruptRowError{Table: "bug_reports", Err: err}
+		return nil, &CorruptRowError{Table: "bug_reports", Row: raw, Err: err}
 	}
 	return BugReportFound{ID: request}, nil
 }
@@ -188,7 +197,7 @@ func (r *Reader) BugReportBody(ctx context.Context, request id.Request) (mission
 	}
 	body, err := mission.ParseText(raw)
 	if err != nil {
-		return mission.Text{}, &CorruptRowError{Table: "bug_reports", Err: err}
+		return mission.Text{}, &CorruptRowError{Table: "bug_reports", Row: raw, Err: err}
 	}
 	return body, nil
 }

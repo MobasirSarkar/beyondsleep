@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"syscall"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/clock"
 	"github.com/MobasirSarkar/beyondsleep/internal/config"
@@ -76,7 +77,12 @@ func loadConfig(path string) (config.Config, error) {
 }
 
 func readLimited(path string, limit int64) ([]byte, error) {
-	file, err := os.OpenInRoot(".", path)
+	root, err := os.OpenRoot(".")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	file, err := root.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err
 	}

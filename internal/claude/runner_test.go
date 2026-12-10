@@ -17,6 +17,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/money"
+	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
 )
 
 var fakeClaude string
@@ -97,7 +98,7 @@ func TestPromptGoesOnStdinAndEnvIsAllowListed(t *testing.T) {
 	}
 }
 
-func TestCancelKillsTheWholeProcessGroup(t *testing.T) {
+func TestCancelKillsEvenASetsidDaemon(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
 	invocation := play(t, claude.NewSession{})
 	invocation.Env = append(invocation.Env, "FAKECLAUDE_CHILD_PID="+pidFile)
@@ -188,7 +189,7 @@ func run(t *testing.T, mode string, invocation claude.Invocation) claude.Result 
 func runWith(t *testing.T, ctx context.Context, mode string, invocation claude.Invocation) claude.Result {
 	invocation.Env = append(invocation.Env, "FAKECLAUDE_MODE="+mode)
 	runner := claude.NewRunner(fakeClaude, os.LookupEnv)
-	result, err := runner.Run(ctx, invocation)
+	result, err := runner.Run(ctx, invocation, func(sandbox.Namespace) {})
 	if err != nil {
 		t.Errorf("run: %v", err)
 	}
@@ -253,7 +254,7 @@ func waitForPID(t *testing.T, path string) int {
 	for range 100 {
 		raw, err := os.ReadFile(path)
 		if err == nil && len(raw) > 0 {
-			pid, err := strconv.Atoi(string(raw))
+			pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
 			if err == nil {
 				return pid
 			}

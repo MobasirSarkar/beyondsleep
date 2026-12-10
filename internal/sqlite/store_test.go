@@ -3,6 +3,7 @@ package sqlite_test
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -209,12 +210,90 @@ func TestActiveMissionsSkipsFinishedOnes(t *testing.T) {
 	won := engine.Won{PR: mustPR(t, 3), Head: mustSHA(t)}
 	store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: doneID, Expected: version, State: won, LivesLeft: done.Lives, At: now}}})
 
-	missions, err := store.Reader.ActiveMissions(t.Context())
+	list, err := store.Reader.ActiveMissions(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(missions) != 1 || missions[0].File.Slug != active.Slug {
-		t.Fatalf("got %d active missions, want only %s", len(missions), active.Slug)
+	if len(list.Missions) != 1 || list.Missions[0].File.Slug != active.Slug {
+		t.Fatalf("got %d active missions, want only %s", len(list.Missions), active.Slug)
+	}
+}
+
+func TestOneCorruptMissionDoesNotHideTheOthers(t *testing.T) {
+	store := openStore(t)
+	broken, healthy := sampleFile(t, "broken"), sampleFile(t, "healthy")
+	store.commit(t, sqlite.Batch{NewMissions: []sqlite.NewMission{
+		{ID: id.New[id.Mission](), File: broken, At: now},
+		{ID: id.New[id.Mission](), File: healthy, At: now},
+	}})
+	store.raw(t, "UPDATE missions SET state_data = '{\"since\":\"yesterday\"}' WHERE slug = 'broken'")
+
+	list, err := store.Reader.ActiveMissions(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Missions) != 1 || list.Missions[0].File.Slug != healthy.Slug || len(list.Corrupt) != 1 {
+		t.Fatalf("got %d missions and %d corrupt, want the healthy one and one corrupt", len(list.Missions), len(list.Corrupt))
+	}
+}
+
+func TestOneBugReportPerRun(t *testing.T) {
+	store := openStore(t)
+	file := sampleFile(t, "spam")
+	missionID, run := id.New[id.Mission](), id.New[id.Run]()
+	store.commit(t, sqlite.Batch{NewMissions: []sqlite.NewMission{{ID: missionID, File: file, At: now}}})
+	body, _ := mission.ParseText("gh is logged out")
+	var reports []sqlite.BugReport
+	for range 50 {
+		reports = append(reports, sqlite.BugReport{ID: id.New[id.Request](), Mission: missionID, Run: run, Body: body, At: now})
+	}
+	store.commit(t, sqlite.Batch{BugReports: reports})
+	store.commit(t, sqlite.Batch{BugReports: reports[:1]})
+
+	found, err := store.Reader.BugReportForRun(t.Context(), run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, isFound := found.(sqlite.BugReportFound)
+	if !isFound || first.ID != reports[0].ID {
+		t.Fatalf("got %#v, want the first report only", found)
+	}
+}
+
+func TestReaderNeverCreatesTheDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "beyond.db")
+	if _, _, err := sqlite.OpenReader(t.Context(), path); err == nil {
+		t.Fatal("want an error for a missing database")
+	}
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the reader created %s", path)
+	}
+}
+
+func TestOpenRestrictsALooseDatabase(t *testing.T) {
+	store := openStore(t)
+	store.stop()
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		if err := os.WriteFile(store.path+suffix, nil, 0o600); err != nil && suffix != "" {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(store.path+suffix, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reopened, err := sqlite.Open(t.Context(), store.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = reopened.Close() }()
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		info, err := os.Stat(store.path + suffix)
+		if err == nil && info.Mode().Perm() != 0o600 {
+			t.Errorf("%s is %o, want 600", suffix, info.Mode().Perm())
+		}
 	}
 }
 

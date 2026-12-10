@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/proc"
@@ -14,10 +15,12 @@ import (
 )
 
 type Workspace struct {
-	git  string
-	gh   string
-	root string
-	env  []string
+	git   string
+	gh    string
+	root  string
+	env   []string
+	guard sync.Mutex
+	locks map[repo.Name]*sync.Mutex
 }
 
 type WorktreeRequest struct {
@@ -61,7 +64,7 @@ func NewWorkspace(git, gh, root string, env []string) (*Workspace, error) {
 			return nil, &WorkspaceError{Step: "create " + folder, Err: err}
 		}
 	}
-	return &Workspace{git: git, gh: gh, root: root, env: env}, nil
+	return &Workspace{git: git, gh: gh, root: root, env: env, locks: map[repo.Name]*sync.Mutex{}}, nil
 }
 
 func BranchFor(slug mission.Slug) (repo.Branch, error) {
@@ -77,6 +80,9 @@ func (w *Workspace) Prepare(ctx context.Context, request WorktreeRequest) (Workt
 	if err != nil {
 		return Worktree{}, err
 	}
+	lock := w.lockFor(request.Repo)
+	lock.Lock()
+	defer lock.Unlock()
 	clone := filepath.Join(w.root, reposFolder, request.Repo.String())
 	if err := w.ensureClone(ctx, clone, request.FullName); err != nil {
 		return Worktree{}, err
@@ -92,6 +98,17 @@ func (w *Workspace) Prepare(ctx context.Context, request WorktreeRequest) (Workt
 		return Worktree{}, err
 	}
 	return Worktree{Dir: dir, Branch: branch}, nil
+}
+
+func (w *Workspace) lockFor(name repo.Name) *sync.Mutex {
+	w.guard.Lock()
+	defer w.guard.Unlock()
+	lock, present := w.locks[name]
+	if !present {
+		lock = &sync.Mutex{}
+		w.locks[name] = lock
+	}
+	return lock
 }
 
 func (w *Workspace) ensureClone(ctx context.Context, clone string, fullName repo.FullName) error {

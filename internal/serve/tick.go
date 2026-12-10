@@ -20,11 +20,15 @@ type step struct {
 
 func (s *Server) tick(ctx context.Context) {
 	completed := s.collectFinished()
-	missions, err := s.deps.Store.ActiveMissions(ctx)
+	list, err := s.deps.Store.ActiveMissions(ctx)
 	if err != nil {
 		s.deps.Logger.Error("read missions", "err", err)
 		return
 	}
+	for _, corrupt := range list.Corrupt {
+		s.deps.Logger.Error("skipping a corrupt mission", "err", corrupt)
+	}
+	missions := list.Missions
 	free := s.deps.Config.Players.Count() - len(s.running)
 	for _, current := range missions {
 		next, err := s.plan(ctx, current, completed, &free)

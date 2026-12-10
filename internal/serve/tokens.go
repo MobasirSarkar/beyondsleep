@@ -6,13 +6,15 @@ import (
 	"sync/atomic"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/id"
+	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
 )
 
 type RunToken struct{ text string }
 
 type runRef struct {
-	Mission id.Mission
-	Run     id.Run
+	Mission   id.Mission
+	Run       id.Run
+	Namespace sandbox.Namespace
 }
 
 type tokenBook struct {
@@ -48,15 +50,22 @@ func newTokenBook() *tokenBook {
 }
 
 func (b *tokenBook) add(token RunToken, ref runRef) {
-	next := maps.Clone(*b.current.Load())
-	next[token] = ref
-	b.current.Store(&next)
+	b.update(func(next map[RunToken]runRef) { next[token] = ref })
 }
 
 func (b *tokenBook) remove(token RunToken) {
-	next := maps.Clone(*b.current.Load())
-	delete(next, token)
-	b.current.Store(&next)
+	b.update(func(next map[RunToken]runRef) { delete(next, token) })
+}
+
+func (b *tokenBook) update(change func(map[RunToken]runRef)) {
+	for {
+		current := b.current.Load()
+		next := maps.Clone(*current)
+		change(next)
+		if b.current.CompareAndSwap(current, &next) {
+			return
+		}
+	}
 }
 
 func (b *tokenBook) lookup(token RunToken) tokenLookup {

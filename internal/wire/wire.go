@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -52,6 +53,11 @@ func Send(ctx context.Context, socketPath string, request Request) (Response, er
 	if err := json.MarshalWrite(conn, request); err != nil {
 		return Response{}, err
 	}
+	if unix, isUnix := conn.(*net.UnixConn); isUnix {
+		if err := unix.CloseWrite(); err != nil {
+			return Response{}, err
+		}
+	}
 	var response Response
 	if err := Read(conn, &response); err != nil {
 		return Response{}, err
@@ -64,5 +70,11 @@ func Send(ctx context.Context, socketPath string, request Request) (Response, er
 
 func Read(source io.Reader, into any) error {
 	decoder := jsontext.NewDecoder(io.LimitReader(source, MaxMessageBytes))
-	return json.UnmarshalDecode(decoder, into, json.RejectUnknownMembers(true))
+	if err := json.UnmarshalDecode(decoder, into, json.RejectUnknownMembers(true)); err != nil {
+		return err
+	}
+	if _, err := decoder.ReadValue(); !errors.Is(err, io.EOF) {
+		return errors.New("wire: send exactly one JSON value")
+	}
+	return nil
 }

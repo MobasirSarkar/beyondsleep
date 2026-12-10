@@ -29,11 +29,8 @@ func main() {
 	case strings.HasPrefix(mode, "structured:"):
 		fmt.Printf(`{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.1,"structured_output":%s}`+"\n", strings.TrimPrefix(mode, "structured:"))
 	case mode == "hang":
-		child := exec.Command("sleep", "300")
+		child := exec.Command("setsid", "sh", "-c", `cut -d" " -f4 /proc/self/stat > "$0"; exec sleep 300`, os.Getenv("FAKECLAUDE_CHILD_PID"))
 		_ = child.Start()
-		if pidFile := os.Getenv("FAKECLAUDE_CHILD_PID"); pidFile != "" {
-			_ = os.WriteFile(pidFile, []byte(fmt.Sprint(child.Process.Pid)), 0o600)
-		}
 		time.Sleep(300 * time.Second)
 	}
 }

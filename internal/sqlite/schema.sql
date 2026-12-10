@@ -48,6 +48,8 @@ CREATE TABLE bug_reports (
   at          TEXT NOT NULL
 ) STRICT;
 
+CREATE UNIQUE INDEX bug_reports_one_per_run ON bug_reports (run_id);
+
 CREATE TABLE events (
   id          TEXT PRIMARY KEY,
   mission_id  TEXT NOT NULL REFERENCES missions (id),

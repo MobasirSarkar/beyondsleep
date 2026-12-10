@@ -14,6 +14,7 @@ import (
 
 	"github.com/MobasirSarkar/beyondsleep/internal/id"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 	"github.com/MobasirSarkar/beyondsleep/internal/wire"
 )
@@ -34,9 +35,19 @@ type bugRequest struct {
 func (startRequest) isSocketRequest() {}
 func (bugRequest) isSocketRequest()   {}
 
-const socketMode = 0o600
+const (
+	socketMode     = 0o600
+	maxConnections = 16
+	maxPerCaller   = 4
+	requestWait    = 2 * time.Second
+	acceptBackoff  = time.Second
+)
 
 func (s *Server) ServeSocket(ctx context.Context) error {
+	home, err := sandbox.Self()
+	if err != nil {
+		return err
+	}
 	listener, err := listen(s.deps.SocketPath)
 	if err != nil {
 		return err
@@ -45,15 +56,41 @@ func (s *Server) ServeSocket(ctx context.Context) error {
 	defer stop()
 	var connections sync.WaitGroup
 	defer connections.Wait()
+	slots := make(chan struct{}, maxConnections)
+	callers := newCallerCounts()
 	for {
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			return nil
+		}
 		conn, err := listener.AcceptUnix()
 		if ctx.Err() != nil {
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("serve: accept: %w", err)
+			<-slots
+			s.deps.Logger.Warn("accept failed; retrying", "err", err)
+			if err := pause(ctx, acceptBackoff); err != nil {
+				return nil
+			}
+			continue
 		}
-		connections.Go(func() { s.handle(ctx, conn) })
+		connections.Go(func() {
+			defer func() { <-slots }()
+			s.handle(ctx, conn, home, callers)
+		})
+	}
+}
+
+func pause(ctx context.Context, length time.Duration) error {
+	timer := time.NewTimer(length)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 
@@ -76,22 +113,55 @@ func listen(path string) (*net.UnixListener, error) {
 	return listener, nil
 }
 
-func (s *Server) handle(ctx context.Context, conn *net.UnixConn) {
+func (s *Server) handle(ctx context.Context, conn *net.UnixConn, home sandbox.Namespace, callers *callerCounts) {
 	defer func() { _ = conn.Close() }()
-	if err := conn.SetDeadline(time.Now().Add(wire.Deadline)); err != nil {
-		return
-	}
-	if err := checkPeer(conn); err != nil {
+	who, namespace, err := identify(conn, home)
+	if err != nil {
 		s.deps.Logger.Warn("refused socket caller", "err", err)
 		return
 	}
-	response := s.answer(ctx, conn)
-	if err := json.MarshalWrite(conn, response); err != nil {
-		s.deps.Logger.Warn("write socket response", "err", err)
+	if err := callers.enter(namespace); err != nil {
+		return
+	}
+	defer callers.leave(namespace)
+	now := time.Now()
+	if errors.Join(conn.SetReadDeadline(now.Add(requestWait)), conn.SetWriteDeadline(now.Add(wire.Deadline))) != nil {
+		return
+	}
+	_ = json.MarshalWrite(conn, s.answer(ctx, conn, who))
+}
+
+type callerCounts struct {
+	lock   sync.Mutex
+	counts map[sandbox.Namespace]int
+}
+
+func newCallerCounts() *callerCounts {
+	return &callerCounts{counts: map[sandbox.Namespace]int{}}
+}
+
+var errTooManyConnections = errors.New("serve: too many connections from one caller")
+
+func (c *callerCounts) enter(namespace sandbox.Namespace) error {
+	c.lock.Lock()
+	defer c.lock.Unlock()
+	if c.counts[namespace] >= maxPerCaller {
+		return errTooManyConnections
+	}
+	c.counts[namespace]++
+	return nil
+}
+
+func (c *callerCounts) leave(namespace sandbox.Namespace) {
+	c.lock.Lock()
+	defer c.lock.Unlock()
+	c.counts[namespace]--
+	if c.counts[namespace] == 0 {
+		delete(c.counts, namespace)
 	}
 }
 
-func (s *Server) answer(ctx context.Context, conn *net.UnixConn) wire.Response {
+func (s *Server) answer(ctx context.Context, conn *net.UnixConn, who caller) wire.Response {
 	var raw wire.Request
 	if err := wire.Read(conn, &raw); err != nil {
 		return failure("unreadable request")
@@ -102,9 +172,16 @@ func (s *Server) answer(ctx context.Context, conn *net.UnixConn) wire.Response {
 	}
 	switch r := request.(type) {
 	case startRequest:
+		if _, owner := who.(ownerCaller); !owner {
+			return failure("players cannot start missions")
+		}
 		return s.start(ctx, r)
 	case bugRequest:
-		return s.reportBug(ctx, r)
+		player, isPlayer := who.(playerCaller)
+		if !isPlayer {
+			return failure("this command only works inside a running player")
+		}
+		return s.reportBug(ctx, r, player)
 	}
 	return failure("unknown request")
 }
@@ -144,9 +221,12 @@ func (s *Server) start(ctx context.Context, request startRequest) wire.Response 
 	return wire.Response{Status: wire.StatusOK, Message: "queued " + request.slug.String()}
 }
 
-func (s *Server) reportBug(ctx context.Context, request bugRequest) wire.Response {
+func (s *Server) reportBug(ctx context.Context, request bugRequest, player playerCaller) wire.Response {
 	switch found := s.tokens.lookup(request.token).(type) {
 	case tokenKnown:
+		if found.ref.Namespace != player.namespace {
+			return failure("this command only works inside a running player")
+		}
 		report := sqlite.BugReport{ID: id.New[id.Request](), Mission: found.ref.Mission, Run: found.ref.Run, Body: request.problem, At: time.Now()}
 		if err := s.deps.Store.Commit(ctx, sqlite.Batch{BugReports: []sqlite.BugReport{report}}); err != nil {
 			return failure("could not record the bug report")

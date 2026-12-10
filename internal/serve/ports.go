@@ -9,17 +9,18 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
 	"github.com/MobasirSarkar/beyondsleep/internal/id"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 )
 
 type Store interface {
-	ActiveMissions(ctx context.Context) ([]sqlite.Mission, error)
+	ActiveMissions(ctx context.Context) (sqlite.MissionList, error)
 	BugReportForRun(ctx context.Context, run id.Run) (sqlite.BugReportLookup, error)
 	Commit(ctx context.Context, batch sqlite.Batch) error
 }
 
 type Players interface {
-	Run(ctx context.Context, invocation claude.Invocation) (claude.Result, error)
+	Run(ctx context.Context, invocation claude.Invocation, started func(sandbox.Namespace)) (claude.Result, error)
 }
 
 type CI interface {

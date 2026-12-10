@@ -6,7 +6,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/id"
 )
 
-func (s *Store) ActiveMissions(ctx context.Context) ([]Mission, error) {
+func (s *Store) ActiveMissions(ctx context.Context) (MissionList, error) {
 	return s.Reader.ActiveMissions(ctx)
 }
 

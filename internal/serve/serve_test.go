@@ -22,10 +22,19 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 )
 
 func TestMain(m *testing.M) {
+	switch {
+	case os.Getenv(helperClientEnv) != "":
+		os.Exit(runClientHelper())
+	case os.Getenv(helperServerEnv) != "":
+		os.Exit(runServerHelper())
+	case os.Getenv(helperFloodEnv) != "":
+		os.Exit(runFloodHelper())
+	}
 	os.Exit(leakcheck.Main(m))
 }
 
@@ -160,7 +169,8 @@ func (h *harness) step(t *testing.T, want string) {
 	t.Helper()
 	h.server.tick(t.Context())
 	h.server.players.Wait()
-	missions, err := h.store.Reader.ActiveMissions(t.Context())
+	list, err := h.store.Reader.ActiveMissions(t.Context())
+	missions := list.Missions
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +246,8 @@ type fakePlayers struct {
 	invoked []claude.Invocation
 }
 
-func (f *fakePlayers) Run(ctx context.Context, invocation claude.Invocation) (claude.Result, error) {
+func (f *fakePlayers) Run(ctx context.Context, invocation claude.Invocation, started func(sandbox.Namespace)) (claude.Result, error) {
+	started(sandbox.Namespace{})
 	f.lock.Lock()
 	f.invoked = append(f.invoked, invocation)
 	behave := finished

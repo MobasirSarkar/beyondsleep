@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -62,7 +63,10 @@ func OpenReader(ctx context.Context, path string) (*Reader, func() error, error)
 	if err := checkPath(path); err != nil {
 		return nil, nil, err
 	}
-	db, err := sql.Open("sqlite", dsn(path, "_pragma=query_only(1)"))
+	if _, err := os.Stat(path); err != nil {
+		return nil, nil, &StoreError{Operation: "open reader", Err: fmt.Errorf("no database at %s yet; start beyond serve first", path)}
+	}
+	db, err := sql.Open("sqlite", fmt.Sprintf("file:%s?mode=ro&_pragma=busy_timeout(%d)&_pragma=query_only(1)", path, busyTimeoutMS))
 	if err != nil {
 		return nil, nil, &StoreError{Operation: "open reader", Err: err}
 	}
@@ -94,6 +98,12 @@ func createPrivateFile(path string) error {
 	}
 	if err := file.Chmod(databaseMode); err != nil {
 		return errors.Join(&StoreError{Operation: "restrict database file", Err: err}, file.Close(), root.Close())
+	}
+	for _, suffix := range []string{"-wal", "-shm"} {
+		err := root.Chmod(filepath.Base(path)+suffix, databaseMode)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return errors.Join(&StoreError{Operation: "restrict database file", Err: err}, file.Close(), root.Close())
+		}
 	}
 	return errors.Join(file.Close(), root.Close())
 }

@@ -68,23 +68,27 @@ func (n Node) Path() string {
 }
 
 func (n Node) Text() (string, error) {
+	text, err := n.plainText()
+	if err != nil {
+		return "", &Error{Path: n.path, Err: err}
+	}
+	return text, nil
+}
+
+func (n Node) plainText() (string, error) {
 	if n.node.Kind != yaml.ScalarNode || n.node.Tag == "!!null" {
-		return "", &Error{Path: n.path, Err: errors.New("use a single plain value")}
+		return "", errors.New("use a single plain value")
 	}
 	return n.node.Value, nil
 }
 
 func ParseText[T any](node Node, parse func(string) (T, error)) (T, error) {
 	var zero T
-	text, err := node.Text()
+	text, err := node.plainText()
 	if err != nil {
 		return zero, err
 	}
-	value, err := parse(text)
-	if err != nil {
-		return zero, &Error{Path: node.path, Err: err}
-	}
-	return value, nil
+	return parse(text)
 }
 
 func (n Node) Map(allowed []string) (Map, error) {

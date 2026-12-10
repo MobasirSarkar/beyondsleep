@@ -23,11 +23,12 @@ func (e *NotFoundError) Error() string {
 
 type CorruptRowError struct {
 	Table string
+	Row   string
 	Err   error
 }
 
 func (e *CorruptRowError) Error() string {
-	return fmt.Sprintf("sqlite: corrupt row in %s: %v", e.Table, e.Err)
+	return fmt.Sprintf("sqlite: corrupt row %s in %s: %v", e.Row, e.Table, e.Err)
 }
 
 func (e *CorruptRowError) Unwrap() error {

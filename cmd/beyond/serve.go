@@ -15,6 +15,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/github"
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
 	"github.com/MobasirSarkar/beyondsleep/internal/proc"
+	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
 	"github.com/MobasirSarkar/beyondsleep/internal/serve"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 )
@@ -34,6 +35,9 @@ func serveCommand(ctx context.Context, args []string) error {
 	}
 	settings, err := loadConfig(configPath)
 	if err != nil {
+		return err
+	}
+	if err := sandbox.Check(ctx); err != nil {
 		return err
 	}
 	folder, err := stateFolder()

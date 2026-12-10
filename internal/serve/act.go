@@ -13,6 +13,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/prompt"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 )
 
@@ -91,7 +92,6 @@ func (s *Server) stopRuns(next step) {
 func (s *Server) launch(ctx context.Context, start pendingStart) {
 	runCtx, cancel := context.WithCancel(ctx)
 	s.running[start.mission.ID] = activeRun{run: start.run, kind: start.kind, token: start.token, cancel: cancel}
-	s.tokens.add(start.token, runRef{Mission: start.mission.ID, Run: start.run})
 	s.players.Go(func() {
 		defer cancel()
 		result := s.play(runCtx, start)
@@ -104,7 +104,9 @@ func (s *Server) play(ctx context.Context, start pendingStart) claude.Result {
 	if err != nil {
 		return claude.Result{Exit: claude.Crashed{Detail: err.Error()}, Cost: claude.UnknownCost{}, Output: claude.NoOutput{}}
 	}
-	result, err := s.deps.Players.Run(ctx, invocation)
+	result, err := s.deps.Players.Run(ctx, invocation, func(namespace sandbox.Namespace) {
+		s.tokens.add(start.token, runRef{Mission: start.mission.ID, Run: start.run, Namespace: namespace})
+	})
 	if err != nil {
 		return claude.Result{Exit: claude.Crashed{Detail: err.Error()}, Cost: claude.UnknownCost{}, Output: claude.NoOutput{}}
 	}

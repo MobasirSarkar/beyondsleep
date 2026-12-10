@@ -133,7 +133,7 @@ func endRun(ctx context.Context, tx *sql.Tx, item RunEnd) error {
 }
 
 func insertBugReport(ctx context.Context, tx *sql.Tx, item BugReport) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO bug_reports (id, mission_id, run_id, body, at) VALUES (?, ?, ?, ?, ?)`,
+	_, err := tx.ExecContext(ctx, `INSERT INTO bug_reports (id, mission_id, run_id, body, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (run_id) DO NOTHING`,
 		item.ID.String(), item.Mission.String(), item.Run.String(), item.Body.String(), formatTime(item.At))
 	if err != nil {
 		return &StoreError{Operation: "insert bug report", Err: err}

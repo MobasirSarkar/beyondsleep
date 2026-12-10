@@ -169,13 +169,33 @@ Everything outside the engine is untrusted: mission files, pack files, config, `
 
 - All file access under the base repo, worktrees and the state folder goes through `os.Root`, so no path escapes its folder.
 - Mission slugs, branch names and pack paths are parsed types. A `..`, an absolute path or a leading `-` is rejected.
-- The state folder is `0700`; the database and socket are `0600`.
+- The state folder is `0700`; the database, its WAL files and the socket are `0600`. Read-only commands never create the database.
+
+### Players
+
+- Each player runs in its own user and PID namespace. When the player exits, or `serve` dies, the kernel kills every process in it, including ones that called `setsid`.
+- Players share the arena user, so the namespace bounds process lifetime and identity, not file access. The arena itself is the sandbox.
+- `serve` refuses to start if it cannot create the namespace. There is no unisolated fallback.
+- Ubuntu blocks unprivileged user namespaces by default. Allow them for `beyond` only, once, as root:
+
+  ```
+  abi <abi/4.0>,
+  include <tunables/global>
+  profile beyond /usr/local/bin/beyond flags=(unconfined) {
+    userns,
+  }
+  ```
+
+  Save it as `/etc/apparmor.d/beyond`, then run `apparmor_parser -r /etc/apparmor.d/beyond`.
 
 ### The socket
 
 - The Unix socket lives in the state folder. `serve` checks the peer's user id (`SO_PEERCRED`) and refuses any other user.
-- Each player gets a random run token in its environment. A socket request must carry it, so one player cannot act for another mission.
-- One request per connection, with a size limit and a read deadline.
+- `serve` tells players from you by the caller's PID namespace, which a player cannot leave. Players cannot `start` missions.
+- Each player gets a random run token in its environment. A `bug` request must carry it and come from that player's namespace, so a stolen token is useless.
+- One bug report per run.
+- At most 16 connections are served at once; the rest wait in the kernel queue. An `accept` error backs off and retries, and never stops `serve`.
+- One JSON value per connection, with a size limit and a read deadline.
 
 ### Secrets
 

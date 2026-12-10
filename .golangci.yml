@@ -40,7 +40,7 @@ linters:
         text: uuid\.NewV4
       - path: _test\.go
         linters: [gosec]
-        text: "G204|G304"
+        text: "G204|G304|G702|G302|G306"
       - path: internal/(claude|proc)/
         linters: [gosec]
         text: G204

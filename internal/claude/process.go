@@ -1,4 +1,4 @@
-//go:build unix
+//go:build linux
 
 package claude
 
@@ -7,12 +7,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/MobasirSarkar/beyondsleep/internal/proc"
 	"io"
 	"os/exec"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/MobasirSarkar/beyondsleep/internal/proc"
+	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
 )
 
 type Runner struct {
@@ -50,7 +53,9 @@ func NewRunner(binary string, lookup func(string) (string, bool)) *Runner {
 	return &Runner{binary: binary, env: proc.AllowedEnv(lookup)}
 }
 
-func (r *Runner) Run(ctx context.Context, invocation Invocation) (Result, error) {
+func (r *Runner) Run(ctx context.Context, invocation Invocation, started func(sandbox.Namespace)) (Result, error) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	cmd := r.command(ctx, invocation)
 	stderr := &tail{limit: stderrTailBytes}
 	cmd.Stderr = stderr
@@ -61,9 +66,15 @@ func (r *Runner) Run(ctx context.Context, invocation Invocation) (Result, error)
 	if err := cmd.Start(); err != nil {
 		return Result{}, &RunError{Stage: "start", Err: err}
 	}
+	namespace, err := sandbox.Of(cmd.Process.Pid)
+	if err != nil {
+		_ = cmd.Process.Kill()
+		_, _ = io.Copy(io.Discard, stdout)
+		return Result{}, errors.Join(&RunError{Stage: "sandbox", Err: err}, cmd.Wait())
+	}
+	started(namespace)
 	result, readErr := readResult(stdout)
 	waitErr := cmd.Wait()
-	killGroup(cmd)
 	return classify(ctx, result, errors.Join(readErr, waitErr), stderr.String())
 }
 
@@ -72,7 +83,7 @@ func (r *Runner) command(ctx context.Context, invocation Invocation) *exec.Cmd {
 	cmd.Dir = invocation.Dir
 	cmd.Env = append(append([]string(nil), r.env...), invocation.Env...)
 	cmd.Stdin = strings.NewReader(invocation.Prompt)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.SysProcAttr = sandbox.Attr()
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
 	cmd.WaitDelay = stopGrace
 	return cmd
@@ -111,12 +122,6 @@ func classify(ctx context.Context, result Result, err error, stderr string) (Res
 		result.Exit = Crashed{Detail: crashed.Detail + ": " + stderr}
 	}
 	return result, nil
-}
-
-func killGroup(cmd *exec.Cmd) {
-	if cmd.Process != nil {
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-	}
 }
 
 type tail struct {

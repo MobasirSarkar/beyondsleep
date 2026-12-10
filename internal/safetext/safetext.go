@@ -21,8 +21,8 @@ func Line(raw string, limit int) (string, error) {
 	if len(text) == 0 || len(text) > limit {
 		return "", &ParseError{Input: raw, Reason: fmt.Sprintf("use 1 to %d characters", limit)}
 	}
-	if strings.IndexFunc(text, unicode.IsControl) >= 0 {
-		return "", &ParseError{Input: raw, Reason: "no control characters"}
+	if strings.IndexFunc(text, isForbiddenInLine) >= 0 {
+		return "", &ParseError{Input: raw, Reason: "no control or text-direction characters"}
 	}
 	return text, checkUTF8(raw, text)
 }
@@ -33,7 +33,7 @@ func Block(raw string, limit int) (string, error) {
 		return "", &ParseError{Input: raw, Reason: fmt.Sprintf("use at most %d characters", limit)}
 	}
 	if strings.IndexFunc(text, isForbiddenInBlock) >= 0 {
-		return "", &ParseError{Input: raw, Reason: "no control characters except new lines and tabs"}
+		return "", &ParseError{Input: raw, Reason: "no control or text-direction characters except new lines and tabs"}
 	}
 	return text, checkUTF8(raw, text)
 }
@@ -45,8 +45,12 @@ func checkUTF8(raw, text string) error {
 	return nil
 }
 
+func isForbiddenInLine(char rune) bool {
+	return unicode.IsControl(char) || isBidiControl(char)
+}
+
 func isForbiddenInBlock(char rune) bool {
-	return unicode.IsControl(char) && char != '\n' && char != '\t'
+	return (unicode.IsControl(char) && char != '\n' && char != '\t') || isBidiControl(char)
 }
 
 func shorten(raw string) string {
@@ -59,7 +63,7 @@ func shorten(raw string) string {
 
 func Printable(raw string) string {
 	return strings.Map(func(char rune) rune {
-		if char == utf8.RuneError || isForbiddenInBlock(char) || isBidiControl(char) {
+		if char == utf8.RuneError || isForbiddenInBlock(char) {
 			return '?'
 		}
 		return char

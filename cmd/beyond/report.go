@@ -27,6 +27,7 @@ const (
 type snapshot struct {
 	settings config.Config
 	missions []sqlite.Mission
+	corrupt  []*sqlite.CorruptRowError
 	bugs     map[id.Request]mission.Text
 }
 
@@ -40,6 +41,11 @@ func statusCommand(ctx context.Context, args []string, out io.Writer) error {
 		line := fmt.Sprintf("%-28s %-11s lives %s  by %s  %s\n",
 			current.File.Slug, stateName(current.State), current.LivesLeft, current.File.Deadline.Time().In(zone).Format("Mon 15:04"), current.File.Title)
 		if _, err := io.WriteString(out, safetext.Printable(line)); err != nil {
+			return err
+		}
+	}
+	for _, corrupt := range view.corrupt {
+		if _, err := io.WriteString(out, safetext.Printable(fmt.Sprintf("%-28s corrupt     %v\n", corrupt.Row, corrupt.Err))); err != nil {
 			return err
 		}
 	}
@@ -92,12 +98,12 @@ func readFrom(ctx context.Context, reader *sqlite.Reader) (snapshot, error) {
 	if err != nil {
 		return snapshot{}, err
 	}
-	missions, err := reader.RecentMissions(ctx, limit)
+	list, err := reader.RecentMissions(ctx, limit)
 	if err != nil {
 		return snapshot{}, err
 	}
 	bugs := map[id.Request]mission.Text{}
-	for _, current := range missions {
+	for _, current := range list.Missions {
 		stuck, isStuck := current.State.(engine.Stuck)
 		if !isStuck {
 			continue
@@ -112,7 +118,7 @@ func readFrom(ctx context.Context, reader *sqlite.Reader) (snapshot, error) {
 		}
 		bugs[reported.Request] = body
 	}
-	return snapshot{missions: missions, bugs: bugs}, nil
+	return snapshot{missions: list.Missions, corrupt: list.Corrupt, bugs: bugs}, nil
 }
 
 func fullNames(settings config.Config) map[repo.Name]repo.FullName {

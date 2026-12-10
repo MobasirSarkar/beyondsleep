@@ -93,6 +93,8 @@ func readDeadline(field yamlnode.Field, request ParseRequest) (Deadline, error) 
 	return Deadline{}, fieldError("by", fmt.Errorf("unreadable"))
 }
 
+const MaxHorizon = 30 * 24 * time.Hour
+
 func resolveBy(text string, request ParseRequest) (Deadline, error) {
 	if timeOfDay, err := clock.ParseTimeOfDay(text); err == nil {
 		return NewDeadline(timeOfDay.Next(request.Now, request.Zone)), nil
@@ -103,6 +105,9 @@ func resolveBy(text string, request ParseRequest) (Deadline, error) {
 	}
 	if !at.After(request.Now) {
 		return Deadline{}, fmt.Errorf("%q is in the past", text)
+	}
+	if at.After(request.Now.Add(MaxHorizon)) {
+		return Deadline{}, fmt.Errorf("%q is more than %d days away", text, int(MaxHorizon.Hours()/24))
 	}
 	return NewDeadline(at), nil
 }
