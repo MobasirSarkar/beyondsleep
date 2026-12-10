@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -33,7 +34,10 @@ type fixtureArena struct {
 }
 
 func (a *fixtureArena) Sync(context.Context, source.Cursor) (status.Snapshot, error) {
-	return a.snapshot, a.err
+	snapshot := a.snapshot
+	snapshot.Missions = slices.Clone(snapshot.Missions)
+	snapshot.Events = slices.Clone(snapshot.Events)
+	return snapshot, a.err
 }
 
 func (a *fixtureArena) Host() string { return "arena" }
