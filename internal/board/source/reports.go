@@ -9,51 +9,20 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/frontmatter"
-	"github.com/MobasirSarkar/beyondsleep/internal/yamlnode"
+	"github.com/MobasirSarkar/beyondsleep/pkg/safetext"
+	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
-
-type Report struct {
-	Folder   string
-	Path     string
-	Title    string
-	Format   Format
-	Origin   Origin
-	Version  Version
-	Date     time.Time
-	Size     int64
-	Headings []string
-}
-
-//sumtype:decl
-type Origin interface{ isOrigin() }
-
-type Beyond struct{ Kind string }
-
-type External struct {
-	Source       string
-	Host         string
-	ExportID     string
-	Confidential string
-}
-
-func (Beyond) isOrigin()   {}
-func (External) isOrigin() {}
-
-//sumtype:decl
-type Version interface{ isVersion() }
-
-type Latest struct{}
-
-type OlderExport struct{ Newer string }
-
-func (Latest) isVersion()      {}
-func (OlderExport) isVersion() {}
 
 var (
 	beyondKeys   = []string{"source", "kind", "generated", "title", "filters", "rows"}
 	externalKeys = []string{"confidential", "exported_at", "export_id", "source", "title"}
 )
+
+func (Beyond) isOrigin()   {}
+func (External) isOrigin() {}
+
+func (Latest) isVersion()      {}
+func (OlderExport) isVersion() {}
 
 func ReadReports(beyondFolder string, watched []string) (Result[Report], error) {
 	var result Result[Report]
@@ -149,11 +118,11 @@ func readExternal(folder string) ([]Report, []Unreadable, error) {
 }
 
 func externalReport(folder string, found file) (Report, bool, error) {
-	document, err := frontmatter.Split(found.text)
+	document, err := safetext.SplitFrontMatter(found.text)
 	if err != nil {
 		return Report{}, false, nil
 	}
-	with, hasHead := document.(frontmatter.WithFrontMatter)
+	with, hasHead := document.(safetext.WithFrontMatter)
 	if !hasHead || !strings.Contains(with.Head, "export_id:") {
 		return Report{}, false, nil
 	}
@@ -218,11 +187,11 @@ func exportIDOf(report Report) string {
 }
 
 func frontMatterFields(text string, allowed []string) (map[string]string, error) {
-	document, err := frontmatter.Split(text)
+	document, err := safetext.SplitFrontMatter(text)
 	if err != nil {
 		return nil, err
 	}
-	with, hasHead := document.(frontmatter.WithFrontMatter)
+	with, hasHead := document.(safetext.WithFrontMatter)
 	if !hasHead {
 		return map[string]string{}, nil
 	}

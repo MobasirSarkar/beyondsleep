@@ -8,25 +8,15 @@ import (
 	"time"
 )
 
-//sumtype:decl
-type Format interface{ isFormat() }
-
-type Markdown struct{}
-
-type HTML struct{}
+var (
+	htmlTitle   = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+	htmlHeading = regexp.MustCompile(`(?is)<h([1-3])[^>]*>(.*?)</h[1-3]>`)
+	htmlTag     = regexp.MustCompile(`(?s)<[^>]*>`)
+	spaces      = regexp.MustCompile(`\s+`)
+)
 
 func (Markdown) isFormat() {}
 func (HTML) isFormat()     {}
-
-type outline struct {
-	title    string
-	headings []string
-}
-
-const (
-	docFileLimit = 4 << 20
-	maxHeadings  = 40
-)
 
 func isDoc(name string) bool {
 	return hasExtension(name, ".md", ".html", ".htm")
@@ -72,13 +62,6 @@ func markdownOutline(text string) outline {
 	}
 	return found
 }
-
-var (
-	htmlTitle   = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
-	htmlHeading = regexp.MustCompile(`(?is)<h([1-3])[^>]*>(.*?)</h[1-3]>`)
-	htmlTag     = regexp.MustCompile(`(?s)<[^>]*>`)
-	spaces      = regexp.MustCompile(`\s+`)
-)
 
 func htmlOutline(text string) outline {
 	var found outline

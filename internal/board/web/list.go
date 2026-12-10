@@ -12,30 +12,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
 )
 
-type list[T any] struct {
-	entity  query.Entity[T]
-	path    string
-	search  string
-	columns []column[T]
-	href    func(T) string
-	empty   ui.EmptyState
-}
-
-type column[T any] struct {
-	label  string
-	sort   string
-	align  ui.Align
-	mobile ui.Visibility
-	cell   func(T) ui.Component
-}
-
-type listView[T any] struct {
-	Query  query.Query
-	Page   query.Page[T]
-	Filter ui.Component
-	Table  ui.Table
-}
-
 func (l list[T]) build(rows []T, values url.Values) (listView[T], error) {
 	q, err := query.Parse(l.entity, values)
 	if err != nil {

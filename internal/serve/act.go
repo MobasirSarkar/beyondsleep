@@ -9,35 +9,13 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/config"
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/prompt"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
-	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
-
-type pendingStart struct {
-	mission sqlite.Mission
-	run     id.Run
-	session id.Session
-	kind    sqlite.RunKind
-	slot    sqlite.PlayerSlot
-	token   RunToken
-	work    work
-}
-
-//sumtype:decl
-type work interface{ isWork() }
-
-type newPlay struct{}
-
-type resumePlay struct{ message engine.ResumeMessage }
-
-type checkpointRun struct {
-	pr   repo.PRNumber
-	head repo.CommitSHA
-}
 
 func (newPlay) isWork()       {}
 func (resumePlay) isWork()    {}

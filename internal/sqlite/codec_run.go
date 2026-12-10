@@ -2,8 +2,6 @@ package sqlite
 
 import "fmt"
 
-const unknownCost = "unknown"
-
 func encodeRunKind(kind RunKind) (string, error) {
 	switch kind.(type) {
 	case PlayRun:

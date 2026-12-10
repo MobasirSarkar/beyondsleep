@@ -11,25 +11,13 @@ import (
 
 	"github.com/MobasirSarkar/beyondsleep/internal/config"
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/recap"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
-	"github.com/MobasirSarkar/beyondsleep/internal/safetext"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 )
-
-const (
-	recapWindow  = 24 * time.Hour
-	statusRecent = 50
-)
-
-type snapshot struct {
-	settings config.Config
-	missions []sqlite.Mission
-	corrupt  []*sqlite.CorruptRowError
-	bugs     map[id.Request]mission.Text
-}
 
 func statusCommand(ctx context.Context, args []string, out io.Writer) error {
 	var options statusOptions

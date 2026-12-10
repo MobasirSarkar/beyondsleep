@@ -14,15 +14,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
 )
 
-type frame struct {
-	key      string
-	title    string
-	subtitle string
-	tools    []ui.Component
-	body     []ui.Component
-	code     int
-}
-
 func (s *Server) page(w http.ResponseWriter, r *http.Request, f frame) {
 	view := s.feed.View()
 	needs := board.Needs(view.Snapshot.Missions, view.Snapshot.Events)

@@ -9,8 +9,8 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/github"
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
 
 func (s *Server) observe(ctx context.Context, current sqlite.Mission, completed map[id.Mission]finishedRun, free *int) (engine.Observation, error) {

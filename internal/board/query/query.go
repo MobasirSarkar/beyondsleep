@@ -9,52 +9,12 @@ import (
 	"time"
 )
 
-type Query struct {
-	Search  string
-	Filters []Filter
-	Sort    Sort
-	Page    int
-	Size    int
-}
-
-type Filter struct {
-	Key   string
-	Match Match
-}
-
-//sumtype:decl
-type Match interface{ isMatch() }
-
-type AnyOf struct{ Values []string }
-
-type Contains struct{ Text string }
-
-type DayRange struct {
-	From Bound[time.Time]
-	To   Bound[time.Time]
-}
-
-type NumberRange struct {
-	Min Bound[int64]
-	Max Bound[int64]
-}
+var Sizes = []int{10, 25, 50, 100}
 
 func (AnyOf) isMatch()       {}
 func (Contains) isMatch()    {}
 func (DayRange) isMatch()    {}
 func (NumberRange) isMatch() {}
-
-type Bound[V any] struct {
-	value V
-	set   Presence
-}
-
-//sumtype:decl
-type Presence interface{ isPresence() }
-
-type Set struct{}
-
-type Unset struct{}
 
 func (Set) isPresence()   {}
 func (Unset) isPresence() {}
@@ -68,45 +28,14 @@ func (b Bound[V]) Value() (V, bool) {
 	return b.value, isSet
 }
 
-//sumtype:decl
-type Sort interface{ isSort() }
-
-type NewestFirst struct{}
-
-type ByField struct {
-	Key       string
-	Direction Direction
-}
-
-//sumtype:decl
-type Direction interface{ isDirection() }
-
-type Ascending struct{}
-
-type Descending struct{}
-
 func (NewestFirst) isSort()     {}
 func (ByField) isSort()         {}
 func (Ascending) isDirection()  {}
 func (Descending) isDirection() {}
 
-type Error struct {
-	Key    string
-	Reason string
-}
-
 func (e *Error) Error() string {
 	return fmt.Sprintf("%s: %s", e.Key, e.Reason)
 }
-
-var Sizes = []int{10, 25, 50, 100}
-
-const (
-	DefaultSize = 25
-	maxValues   = 50
-	maxText     = 200
-	dayLayout   = time.DateOnly
-)
 
 func Parse[T any](entity Entity[T], values url.Values) (Query, error) {
 	parsed := Query{Sort: NewestFirst{}, Page: 1, Size: DefaultSize}

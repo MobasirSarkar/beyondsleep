@@ -1,10 +1,6 @@
 package mission
 
-import "github.com/MobasirSarkar/beyondsleep/internal/safetext"
-
-type DoneWhenLine struct{ text string }
-
-type DoneWhen []DoneWhenLine
+import "github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 
 func ParseDoneWhenLine(raw string) (DoneWhenLine, error) {
 	text, err := safetext.Line(raw, maxDoneWhenLineLength)
@@ -17,5 +13,3 @@ func ParseDoneWhenLine(raw string) (DoneWhenLine, error) {
 func (l DoneWhenLine) String() string {
 	return l.text
 }
-
-const maxDoneWhenLineLength = 500

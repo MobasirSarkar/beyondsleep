@@ -7,16 +7,9 @@ import (
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
-
-type step struct {
-	mission  sqlite.Mission
-	decision engine.Decision
-	batch    sqlite.Batch
-	starts   []pendingStart
-}
 
 func (s *Server) tick(ctx context.Context) {
 	completed := s.collectFinished()

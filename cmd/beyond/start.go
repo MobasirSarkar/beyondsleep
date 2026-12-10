@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
-	"github.com/MobasirSarkar/beyondsleep/internal/wire"
+	"github.com/MobasirSarkar/beyondsleep/internal/serve"
 )
 
 func startCommand(ctx context.Context, args []string, out io.Writer) error {
@@ -28,7 +28,7 @@ func startCommand(ctx context.Context, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	response, err := wire.Send(ctx, socket, wire.Request{Kind: wire.KindStart, Slug: filepath.Base(path), File: string(raw)})
+	response, err := serve.Send(ctx, socket, serve.Request{Kind: serve.KindStart, Slug: filepath.Base(path), File: string(raw)})
 	if err != nil {
 		return err
 	}

@@ -1,0 +1,187 @@
+package serve
+
+import (
+	"context"
+	"log/slog"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/MobasirSarkar/beyondsleep/internal/claude"
+	"github.com/MobasirSarkar/beyondsleep/internal/config"
+	"github.com/MobasirSarkar/beyondsleep/internal/engine"
+	"github.com/MobasirSarkar/beyondsleep/internal/github"
+	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
+	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
+)
+
+const (
+	tickEvery        = 30 * time.Second
+	finishedBuffer   = 64
+	shutdownDeadline = 2 * time.Minute
+)
+
+const (
+	socketMode     = 0o600
+	maxConnections = 16
+	maxPerCaller   = 4
+	requestWait    = 2 * time.Second
+	acceptBackoff  = time.Second
+)
+
+const (
+	KindStart = "start"
+	KindBug   = "bug"
+	StatusOK  = "ok"
+	StatusErr = "error"
+
+	MaxMessageBytes = 256 << 10
+	Deadline        = 10 * time.Second
+)
+
+type pendingStart struct {
+	mission sqlite.Mission
+	run     id.Run
+	session id.Session
+	kind    sqlite.RunKind
+	slot    sqlite.PlayerSlot
+	token   RunToken
+	work    work
+}
+
+//sumtype:decl
+type work interface{ isWork() }
+
+type newPlay struct{}
+
+type resumePlay struct{ message engine.ResumeMessage }
+
+type checkpointRun struct {
+	pr   repo.PRNumber
+	head repo.CommitSHA
+}
+
+//sumtype:decl
+type caller interface{ isCaller() }
+
+type ownerCaller struct{}
+
+type playerCaller struct{ namespace sandbox.Namespace }
+
+type Store interface {
+	ActiveMissions(ctx context.Context) (sqlite.MissionList, error)
+	BugReportForRun(ctx context.Context, run id.Run) (sqlite.BugReportLookup, error)
+	Commit(ctx context.Context, batch sqlite.Batch) error
+}
+
+type Players interface {
+	Run(ctx context.Context, invocation claude.Invocation, started func(sandbox.Namespace)) (claude.Result, error)
+}
+
+type CI interface {
+	PullRequest(ctx context.Context, fullName repo.FullName, branch repo.Branch) (engine.PullRequest, error)
+	Checks(ctx context.Context, fullName repo.FullName, pr repo.PRNumber) (github.CIStatus, error)
+	FailedLog(ctx context.Context, fullName repo.FullName, run github.ActionsRun) (string, error)
+	DefaultBranch(ctx context.Context, fullName repo.FullName) (repo.Branch, error)
+}
+
+type Worktrees interface {
+	Prepare(ctx context.Context, request gitwork.WorktreeRequest) (gitwork.Worktree, error)
+}
+
+type Dependencies struct {
+	Config     config.Config
+	Store      Store
+	Players    Players
+	CI         CI
+	Worktrees  Worktrees
+	SocketPath string
+	Packs      func() (claude.Packs, error)
+	Logger     *slog.Logger
+}
+
+type Server struct {
+	deps     Dependencies
+	tokens   *tokenBook
+	running  map[id.Mission]activeRun
+	finished chan finishedRun
+	players  sync.WaitGroup
+}
+
+type activeRun struct {
+	run    id.Run
+	kind   sqlite.RunKind
+	slot   sqlite.PlayerSlot
+	token  RunToken
+	cancel context.CancelFunc
+}
+
+type finishedRun struct {
+	mission id.Mission
+	run     id.Run
+	kind    sqlite.RunKind
+	result  claude.Result
+}
+
+//sumtype:decl
+type socketRequest interface{ isSocketRequest() }
+
+type startRequest struct {
+	slug mission.Slug
+	raw  []byte
+}
+
+type bugRequest struct {
+	token   RunToken
+	problem mission.Text
+}
+
+type callerCounts struct {
+	lock   sync.Mutex
+	counts map[sandbox.Namespace]int
+}
+
+type step struct {
+	mission  sqlite.Mission
+	decision engine.Decision
+	batch    sqlite.Batch
+	starts   []pendingStart
+}
+
+type RunToken struct{ text string }
+
+type runRef struct {
+	Mission   id.Mission
+	Run       id.Run
+	Namespace sandbox.Namespace
+}
+
+type tokenBook struct {
+	current atomic.Pointer[map[RunToken]runRef]
+}
+
+//sumtype:decl
+type tokenLookup interface{ isTokenLookup() }
+
+type tokenKnown struct{ ref runRef }
+
+type tokenUnknown struct{}
+
+type Request struct {
+	Kind    string `json:"kind"`
+	Slug    string `json:"slug,omitzero"`
+	File    string `json:"file,omitzero"`
+	Token   string `json:"token,omitzero"`
+	Problem string `json:"problem,omitzero"`
+}
+
+type Response struct {
+	Status  string `json:"status"`
+	Message string `json:"message"`
+}
+
+type RemoteError struct{ Message string }

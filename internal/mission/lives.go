@@ -2,15 +2,6 @@ package mission
 
 import "strconv"
 
-type Lives struct{ left uint8 }
-
-//sumtype:decl
-type LifeUse interface{ isLifeUse() }
-
-type LivesLeft struct{ Lives Lives }
-
-type OutOfLives struct{}
-
 func (LivesLeft) isLifeUse()  {}
 func (OutOfLives) isLifeUse() {}
 
@@ -43,5 +34,3 @@ func (l Lives) Int64() int64 {
 func (l Lives) String() string {
 	return strconv.Itoa(int(l.left))
 }
-
-const maxLives = 9

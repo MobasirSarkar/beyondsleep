@@ -9,16 +9,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 )
 
-type Repo struct {
-	Name     repo.Name
-	FullName repo.FullName
-	Base     repo.BaseBranch
-}
-
-type Repos map[repo.Name]Repo
-
-type UnknownRepoError struct{ Name repo.Name }
-
 func (e *UnknownRepoError) Error() string {
 	return fmt.Sprintf("repo %q is not in beyond.yaml", e.Name)
 }

@@ -7,25 +7,9 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/yamlnode"
+	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
-
-type Doc struct {
-	Path     string
-	Pin      string
-	Title    string
-	Headings []string
-	Format   Format
-	Date     Date
-	Size     int64
-	Modified time.Time
-}
-
-type Pins struct{ paths []string }
-
-const pinsFileLimit = 64 << 10
 
 func ReadPins(file string) (Pins, error) {
 	raw, err := readSmallFile(file)

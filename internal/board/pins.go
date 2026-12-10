@@ -13,12 +13,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
 )
 
-type PinChange interface{ isPinChange() }
-
-type Pin struct{ Path string }
-
-type Unpin struct{ Path string }
-
 func (Pin) isPinChange()   {}
 func (Unpin) isPinChange() {}
 

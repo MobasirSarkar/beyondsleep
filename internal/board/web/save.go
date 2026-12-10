@@ -14,10 +14,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
 )
 
-const (
-	formLimit    = 64 << 10
-	nameAttempts = 50
-)
+var crossOrigin = http.NewCrossOriginProtection()
 
 func (s *Server) saveReport(w http.ResponseWriter, r *http.Request) {
 	if !s.form(w, r) {
@@ -60,8 +57,6 @@ func (s *Server) form(w http.ResponseWriter, r *http.Request) bool {
 	}
 	return true
 }
-
-var crossOrigin = http.NewCrossOriginProtection()
 
 func (s *Server) trusted(r *http.Request) bool {
 	if subtle.ConstantTimeCompare([]byte(r.PostForm.Get("token")), []byte(s.token)) != 1 {

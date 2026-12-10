@@ -3,58 +3,19 @@ package claude
 import (
 	"errors"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
-	"github.com/MobasirSarkar/beyondsleep/internal/money"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
-
-//sumtype:decl
-type SessionStart interface{ isSessionStart() }
-
-type NewSession struct{}
-
-type ResumeSession struct{}
-
-func (NewSession) isSessionStart()    {}
-func (ResumeSession) isSessionStart() {}
-
-//sumtype:decl
-type Guidance interface{ isGuidance() }
-
-type NoGuidance struct{}
-
-type GuidanceFile struct{ Path string }
-
-func (NoGuidance) isGuidance()   {}
-func (GuidanceFile) isGuidance() {}
-
-type Packs struct {
-	PluginDirs []string
-	Guidance   Guidance
-}
-
-type PlayRequest struct {
-	Session id.Session
-	Start   SessionStart
-	Dir     string
-	Prompt  string
-	Budget  money.USD
-	Env     []string
-	Packs   Packs
-}
-
-type CheckpointRequest struct {
-	Session id.Session
-	Dir     string
-	Prompt  string
-	Budget  money.USD
-}
-
-const checkpointSchema = `{"type":"object","properties":{"lines":{"type":"array","items":{"type":"object","properties":{"index":{"type":"integer"},"verdict":{"type":"string","enum":["met","unmet"]},"evidence":{"type":"string"}},"required":["index","verdict","evidence"]}}},"required":["lines"]}`
 
 var checkpointBash = []string{
 	"Bash(gh pr view *)", "Bash(gh pr diff *)", "Bash(gh pr checks *)",
 	"Bash(git log *)", "Bash(git diff *)", "Bash(git show *)",
 }
+
+func (NewSession) isSessionStart()    {}
+func (ResumeSession) isSessionStart() {}
+
+func (NoGuidance) isGuidance()   {}
+func (GuidanceFile) isGuidance() {}
 
 func PlayInvocation(request PlayRequest) (Invocation, error) {
 	flag, err := sessionFlag(request.Start)

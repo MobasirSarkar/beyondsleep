@@ -9,34 +9,16 @@ import (
 	"unicode/utf8"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
-	"github.com/MobasirSarkar/beyondsleep/internal/yamlnode"
+	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
 
-type Config struct {
-	Arena     source.Arena
-	Refresh   time.Duration
-	Workspace string
-	Bugs      Place
-	Reports   Place
-	Pins      Place
-	Missions  Place
-	External  []string
-}
-
-//sumtype:decl
-type Place interface{ isPlace() }
-
-type At struct{ Path string }
-
-type NotSet struct{}
+var (
+	configKeys = []string{"arena", "refresh", "workspace", "bugs", "reports", "pins", "missions", "external"}
+	arenaKeys  = []string{"host", "dir"}
+)
 
 func (At) isPlace()     {}
 func (NotSet) isPlace() {}
-
-type ConfigError struct {
-	Key string
-	Err error
-}
 
 func (e *ConfigError) Error() string {
 	return fmt.Sprintf("board.yaml: %s: %v", e.Key, e.Err)
@@ -45,18 +27,6 @@ func (e *ConfigError) Error() string {
 func (e *ConfigError) Unwrap() error {
 	return e.Err
 }
-
-const (
-	configLimit    = 16 << 10
-	defaultRefresh = 15 * time.Second
-	minRefresh     = 5 * time.Second
-	defaultArenaIn = "beyond"
-)
-
-var (
-	configKeys = []string{"arena", "refresh", "workspace", "bugs", "reports", "pins", "missions", "external"}
-	arenaKeys  = []string{"host", "dir"}
-)
 
 func ParseConfig(raw []byte, home string) (Config, error) {
 	if len(raw) > configLimit || !utf8.Valid(raw) {

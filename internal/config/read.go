@@ -3,33 +3,12 @@ package config
 import (
 	"fmt"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
-	"github.com/MobasirSarkar/beyondsleep/internal/money"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/internal/theme"
-	"github.com/MobasirSarkar/beyondsleep/internal/yamlnode"
-)
-
-type night struct {
-	start clock.TimeOfDay
-	recap clock.TimeOfDay
-}
-
-type recapSettings struct {
-	file FileName
-	send RecapSend
-}
-
-const (
-	defaultPlayers    = "2"
-	defaultNightStart = "23:00"
-	defaultRecapAt    = "08:30"
-	defaultRecapFile  = "recap.md"
-	defaultBy         = "07:00"
-	defaultBudget     = "20"
-	defaultPace       = "use the time"
-	defaultLives      = "2"
+	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
+	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
 
 var (

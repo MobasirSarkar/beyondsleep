@@ -14,12 +14,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
 )
 
-const (
-	searchLimit = 200
-	pageHits    = 10
-	paletteHits = 4
-)
-
 func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	text := searchText(r)
 	results := s.searchResultsFor(text, pageHits)

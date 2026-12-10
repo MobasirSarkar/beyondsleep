@@ -14,9 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
-	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
-	"github.com/MobasirSarkar/beyondsleep/internal/wire"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
 func TestSocket(t *testing.T) {
@@ -35,25 +34,25 @@ func TestSocket(t *testing.T) {
 	}
 
 	mission := "---\nrepo: api\nby: \"" + time.Now().Add(3*time.Hour).UTC().Format(time.RFC3339) + "\"\n---\n# Digest\n## Why\nAsked.\n## Done when\n- a digest is sent\n"
-	if _, err := wire.Send(t.Context(), socketPath, wire.Request{Kind: wire.KindStart, Slug: "digest.md", File: mission}); err != nil {
+	if _, err := Send(t.Context(), socketPath, Request{Kind: KindStart, Slug: "digest.md", File: mission}); err != nil {
 		t.Fatalf("start: %v", err)
 	}
 	h.mission(t, "digest")
 
-	cases := map[string]wire.Request{
-		"duplicate start":      {Kind: wire.KindStart, Slug: "digest", File: mission},
-		"path in slug":         {Kind: wire.KindStart, Slug: "../etc/passwd", File: mission},
-		"unknown repo":         {Kind: wire.KindStart, Slug: "other", File: strings.Replace(mission, "repo: api", "repo: nope", 1)},
-		"bug without a run":    {Kind: wire.KindBug, Token: "guessed", Problem: "gh is broken"},
-		"bug with no problem":  {Kind: wire.KindBug, Token: "x"},
-		"control characters":   {Kind: wire.KindBug, Token: "x", Problem: "ok\x1b[31m"},
+	cases := map[string]Request{
+		"duplicate start":      {Kind: KindStart, Slug: "digest", File: mission},
+		"path in slug":         {Kind: KindStart, Slug: "../etc/passwd", File: mission},
+		"unknown repo":         {Kind: KindStart, Slug: "other", File: strings.Replace(mission, "repo: api", "repo: nope", 1)},
+		"bug without a run":    {Kind: KindBug, Token: "guessed", Problem: "gh is broken"},
+		"bug with no problem":  {Kind: KindBug, Token: "x"},
+		"control characters":   {Kind: KindBug, Token: "x", Problem: "ok\x1b[31m"},
 		"unknown request kind": {Kind: "approve"},
 	}
 	for name, request := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := wire.Send(t.Context(), socketPath, request)
-			if _, remote := errors.AsType[*wire.RemoteError](err); !remote {
-				t.Fatalf("got %v, want *wire.RemoteError", err)
+			_, err := Send(t.Context(), socketPath, request)
+			if _, remote := errors.AsType[*RemoteError](err); !remote {
+				t.Fatalf("got %v, want *RemoteError", err)
 			}
 		})
 	}
@@ -65,7 +64,7 @@ func TestSocket(t *testing.T) {
 		}
 	})
 	t.Run("oversized request is refused", func(t *testing.T) {
-		response := rawExchange(t, socketPath, `{"kind":"bug","problem":"`+strings.Repeat("a", wire.MaxMessageBytes)+`"}`)
+		response := rawExchange(t, socketPath, `{"kind":"bug","problem":"`+strings.Repeat("a", MaxMessageBytes)+`"}`)
 		if !strings.Contains(response, `"status":"error"`) {
 			t.Fatalf("got %s", response)
 		}
@@ -106,7 +105,7 @@ func rawExchange(t *testing.T, path, body string) string {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close() }()
-	_ = conn.SetDeadline(time.Now().Add(wire.Deadline))
+	_ = conn.SetDeadline(time.Now().Add(Deadline))
 	if _, err := conn.Write([]byte(body)); err != nil {
 		t.Fatal(err)
 	}
@@ -119,12 +118,12 @@ func rawExchange(t *testing.T, path, body string) string {
 func TestPlayersCannotStartMissions(t *testing.T) {
 	h := newHarness(t, 1)
 	socketPath := h.serveSocket(t)
-	request := wire.Request{Kind: wire.KindStart, Slug: "child", File: missionText(t)}
+	request := Request{Kind: KindStart, Slug: "child", File: missionText(t)}
 	client := startSandboxedClient(t, socketPath, request)
 	if got := client.send(t); !strings.Contains(got, "players cannot start missions") {
 		t.Fatalf("got %q", got)
 	}
-	if _, err := wire.Send(t.Context(), socketPath, request); err != nil {
+	if _, err := Send(t.Context(), socketPath, request); err != nil {
 		t.Fatalf("the owner must still be able to start: %v", err)
 	}
 }
@@ -134,7 +133,7 @@ func TestBugNeedsTheTokenOfTheCallersOwnPlayer(t *testing.T) {
 	socketPath := h.serveSocket(t)
 	missionID := h.addMission(t, "victim")
 	token := newRunToken()
-	request := wire.Request{Kind: wire.KindBug, Token: token.String(), Problem: "gh is logged out"}
+	request := Request{Kind: KindBug, Token: token.String(), Problem: "gh is logged out"}
 
 	owner := startSandboxedClient(t, socketPath, request)
 	thief := startSandboxedClient(t, socketPath, request)
@@ -143,7 +142,7 @@ func TestBugNeedsTheTokenOfTheCallersOwnPlayer(t *testing.T) {
 	if got := thief.send(t); !strings.HasPrefix(got, "refused:") {
 		t.Fatalf("another player's token was accepted: %q", got)
 	}
-	if _, err := wire.Send(t.Context(), socketPath, request); err == nil {
+	if _, err := Send(t.Context(), socketPath, request); err == nil {
 		t.Fatal("a token was accepted from outside any player")
 	}
 	if got := owner.send(t); !strings.HasPrefix(got, "ok:") {
@@ -173,8 +172,8 @@ func TestSocketSurvivesAConnectionFlood(t *testing.T) {
 	for _, conn := range held {
 		_ = conn.Close()
 	}
-	_, err := wire.Send(t.Context(), socketPath, wire.Request{Kind: wire.KindBug, Token: "x", Problem: "p"})
-	if _, remote := errors.AsType[*wire.RemoteError](err); !remote {
+	_, err := Send(t.Context(), socketPath, Request{Kind: KindBug, Token: "x", Problem: "p"})
+	if _, remote := errors.AsType[*RemoteError](err); !remote {
 		t.Fatalf("after %d connections the server did not answer: %v", len(held), err)
 	}
 	if err := server.Process.Signal(syscall.Signal(0)); err != nil {
@@ -207,7 +206,7 @@ func TestAFloodingPlayerCannotStarveTheOwner(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
-	if _, err := wire.Send(ctx, socketPath, wire.Request{Kind: wire.KindStart, Slug: "during-flood", File: missionText(t)}); err != nil {
+	if _, err := Send(ctx, socketPath, Request{Kind: KindStart, Slug: "during-flood", File: missionText(t)}); err != nil {
 		t.Fatalf("the owner was starved by a flooding player: %v", err)
 	}
 }

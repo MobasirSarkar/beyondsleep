@@ -6,20 +6,6 @@ import (
 	"strings"
 )
 
-type Page[T any] struct {
-	Rows  []T
-	Total int
-	Page  int
-	Pages int
-	Size  int
-	First int
-}
-
-type Facet struct {
-	Value string
-	Count int
-}
-
 func Run[T any](entity Entity[T], rows []T, q Query) Page[T] {
 	matched := Matching(entity, rows, q)
 	pages := max(1, (len(matched)+q.Size-1)/q.Size)

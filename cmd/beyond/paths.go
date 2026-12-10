@@ -8,21 +8,8 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
 	"github.com/MobasirSarkar/beyondsleep/internal/config"
-)
-
-const (
-	stateFolderName  = "beyond"
-	databaseName     = "beyond.db"
-	socketName       = "beyond.sock"
-	defaultConfig    = "beyond.yaml"
-	stateFolderMode  = 0o700
-	maxConfigBytes   = 64 << 10
-	socketEnv        = "BEYOND_SOCKET"
-	runTokenEnv      = "BEYOND_RUN_TOKEN"
-	stateHomeEnv     = "XDG_STATE_HOME"
-	fallbackStateDir = ".local/state"
+	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
 )
 
 func stateFolder() (string, error) {

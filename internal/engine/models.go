@@ -1,0 +1,172 @@
+package engine
+
+import (
+	"time"
+
+	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+)
+
+const maxCheckNameLength = 200
+
+const ciLogLimit = 16 << 10
+
+//sumtype:decl
+type Action interface{ isAction() }
+
+type StartPlayer struct{ Session id.Session }
+
+type ResumePlayer struct {
+	Session id.Session
+	Message ResumeMessage
+}
+
+type StopPlayer struct{ Session id.Session }
+
+type StartCheckpoint struct {
+	PR   repo.PRNumber
+	Head repo.CommitSHA
+}
+
+type StopCheckpoint struct{}
+
+//sumtype:decl
+type ResumeMessage interface{ isResumeMessage() }
+
+type CIFailed struct{ Log CILog }
+
+type CheckpointUnmet struct{ Unmet mission.DoneWhen }
+
+type EngineRestarted struct{}
+
+type FailedChecks []CheckName
+
+type CheckName struct{ text string }
+
+type CILog struct{ tail string }
+
+type Input struct {
+	State       State
+	Lives       mission.Lives
+	Deadline    mission.Deadline
+	Observation Observation
+	Now         time.Time
+}
+
+type Decision struct {
+	State   State
+	Lives   mission.Lives
+	Actions []Action
+}
+
+type UnexpectedObservationError struct {
+	State       State
+	Observation Observation
+}
+
+type UnknownStateError struct{ State State }
+
+type MissingDeadlineError struct{ State State }
+
+//sumtype:decl
+type Observation interface{ isObservation() }
+
+type SlotOpen struct{ Session id.Session }
+
+type SlotsFull struct{}
+
+type PlayerActive struct{}
+
+type PlayerExited struct {
+	Outcome     Outcome
+	PullRequest PullRequest
+}
+
+type CIPending struct{}
+
+type CIRed struct {
+	Head   repo.CommitSHA
+	Checks FailedChecks
+	Log    CILog
+}
+
+type CIGreen struct{ Head repo.CommitSHA }
+
+type CheckpointActive struct{}
+
+type CheckpointPassed struct{ Goals mission.Goals }
+
+type CheckpointFailed struct{ Goals mission.Goals }
+
+type PlayerLost struct{}
+
+type CheckpointLost struct{}
+
+//sumtype:decl
+type Outcome interface{ isOutcome() }
+
+type Finished struct{}
+
+type Crashed struct{}
+
+type BudgetSpent struct{}
+
+type BugReported struct{ Request id.Request }
+
+//sumtype:decl
+type PullRequest interface{ isPullRequest() }
+
+type PullRequestOpened struct {
+	PR   repo.PRNumber
+	Head repo.CommitSHA
+}
+
+type NoPullRequest struct{}
+
+//sumtype:decl
+type StuckReason interface{ isStuckReason() }
+
+type StuckNoPullRequest struct{}
+
+type StuckCrashed struct{}
+
+type StuckBudgetSpent struct{}
+
+type StuckBugReported struct{ Request id.Request }
+
+type StuckDeadline struct{ At time.Time }
+
+//sumtype:decl
+type State interface{ isState() }
+
+type Queued struct{ Since time.Time }
+
+type Playing struct {
+	Session id.Session
+	Since   time.Time
+}
+
+type WaitingCI struct {
+	Session id.Session
+	PR      repo.PRNumber
+	Head    repo.CommitSHA
+}
+
+type Checkpoint struct {
+	Session id.Session
+	PR      repo.PRNumber
+	Head    repo.CommitSHA
+}
+
+type Won struct {
+	PR   repo.PRNumber
+	Head repo.CommitSHA
+}
+
+type Failed struct {
+	PR    repo.PRNumber
+	Unmet mission.DoneWhen
+}
+
+type Stuck struct{ Reason StuckReason }

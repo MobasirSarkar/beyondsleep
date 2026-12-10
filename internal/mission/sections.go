@@ -5,24 +5,6 @@ import (
 	"strings"
 )
 
-type sections struct {
-	title    Title
-	why      Text
-	doneWhen DoneWhen
-	context  Text
-	extra    Text
-}
-
-type section struct {
-	heading string
-	lines   []string
-}
-
-const (
-	maxDoneWhenLines = 50
-	codeFence        = "```"
-)
-
 func parseSections(body string) (sections, error) {
 	titleLine, rest, err := splitTitle(body)
 	if err != nil {

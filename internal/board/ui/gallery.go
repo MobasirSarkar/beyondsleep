@@ -6,23 +6,6 @@ import (
 	"time"
 )
 
-type GallerySection struct {
-	ID     string
-	Title  string
-	States []GalleryState
-}
-
-type GalleryState struct {
-	ID        string
-	Name      string
-	Component Component
-}
-
-type Gallery struct {
-	Sections []GallerySection
-	Frame    string
-}
-
 func (Gallery) componentName() string { return "gallery" }
 
 func GallerySections(now time.Time) []GallerySection {

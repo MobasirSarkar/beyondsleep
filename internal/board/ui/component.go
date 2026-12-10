@@ -4,20 +4,8 @@ package ui
 
 import "fmt"
 
-type Component interface{ componentName() string }
-
-type Icon struct {
-	name  string
-	paths []string
-}
-
 func (i Icon) Name() string {
 	return i.name
-}
-
-type iconView struct {
-	Class string
-	Paths []string
 }
 
 func iconOf(icon Icon, size int) (iconView, error) {
@@ -28,23 +16,6 @@ func iconOf(icon Icon, size int) (iconView, error) {
 	return iconView{Class: class, Paths: icon.paths}, nil
 }
 
-//sumtype:decl
-type Tone interface{ toneClass() string }
-
-type Neutral struct{}
-
-type Violet struct{}
-
-type Pink struct{}
-
-type Sage struct{}
-
-type Red struct{}
-
-type Amber struct{}
-
-type Green struct{}
-
 func (Neutral) toneClass() string { return "neutral" }
 func (Violet) toneClass() string  { return "violet" }
 func (Pink) toneClass() string    { return "pink" }
@@ -52,19 +23,6 @@ func (Sage) toneClass() string    { return "sage" }
 func (Red) toneClass() string     { return "red" }
 func (Amber) toneClass() string   { return "amber" }
 func (Green) toneClass() string   { return "green" }
-
-type Link struct {
-	Label string
-	Href  string
-	Icon  Icon
-}
-
-//sumtype:decl
-type MaybeLink interface{ isMaybeLink() }
-
-type WithLink struct{ Link Link }
-
-type NoLink struct{}
 
 func (WithLink) isMaybeLink() {}
 func (NoLink) isMaybeLink()   {}

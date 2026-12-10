@@ -6,23 +6,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
-
-//sumtype:decl
-type EventCursor interface{ isEventCursor() }
-
-type FromStart struct{}
-
-type AfterEvent struct{ Event id.Event }
 
 func (FromStart) isEventCursor()  {}
 func (AfterEvent) isEventCursor() {}
-
-type PageSize struct{ count int }
-
-const maxPageSize = 1000
 
 func ParsePageSize(count int) (PageSize, error) {
 	if count < 1 || count > maxPageSize {
@@ -31,51 +20,11 @@ func ParsePageSize(count int) (PageSize, error) {
 	return PageSize{count: count}, nil
 }
 
-type EventPage struct {
-	Events  []Event
-	Corrupt []*CorruptRowError
-	Next    EventCursor
-	State   PageState
-}
-
-//sumtype:decl
-type PageState interface{ isPageState() }
-
-type PageComplete struct{}
-
-type PagePartial struct{}
-
 func (PageComplete) isPageState() {}
 func (PagePartial) isPageState()  {}
 
-type StateFact struct {
-	Mission id.Mission
-	At      time.Time
-	To      StateTag
-	Lives   LivesAfter
-	Before  LivesAfter
-}
-
-type RunSpan struct {
-	Mission id.Mission
-	Run     id.Run
-	Kind    RunKind
-	Slot    Slot
-	Started time.Time
-	Ending  RunEnding
-}
-
-//sumtype:decl
-type RunEnding interface{ isRunEnding() }
-
-type EndedAt struct{ At time.Time }
-
-type StillOpen struct{}
-
 func (EndedAt) isRunEnding()   {}
 func (StillOpen) isRunEnding() {}
-
-const eventColumnsSQL = `id, mission_id, at, from_state, to_state, COALESCE(lives_left, -1), state_data, cause, cause_data`
 
 func (r *Reader) EventsAfter(ctx context.Context, cursor EventCursor, size PageSize) (page EventPage, err error) {
 	after := ""
@@ -116,16 +65,6 @@ func (r *Reader) EventsAfter(ctx context.Context, cursor EventCursor, size PageS
 		page.State = PagePartial{}
 	}
 	return page, nil
-}
-
-type StateFacts struct {
-	Facts   []StateFact
-	Corrupt []*CorruptRowError
-}
-
-type RunSpans struct {
-	Spans   []RunSpan
-	Corrupt []*CorruptRowError
 }
 
 func (r *Reader) StateFactsSince(ctx context.Context, since time.Time) (list StateFacts, err error) {
@@ -182,16 +121,6 @@ func (r *Reader) RunsSince(ctx context.Context, since time.Time) (list RunSpans,
 		return RunSpans{}, &StoreError{Operation: "list runs", Err: err}
 	}
 	return list, nil
-}
-
-type eventScan struct {
-	id, mission, at, from, to, stateData, cause, causeData string
-	lives                                                  int64
-}
-
-type runScan struct {
-	mission, run, kind, started, ended string
-	slot                               int64
 }
 
 func decodeEvent(row eventScan) (Event, error) {

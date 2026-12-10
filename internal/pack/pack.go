@@ -11,20 +11,7 @@ import (
 	"strings"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/claude"
-	"github.com/MobasirSarkar/beyondsleep/internal/config"
 )
-
-const (
-	guidancePath = "beyond/guidance.md"
-	guidanceName = "guidance.md"
-	maxGuidance  = 64 << 10
-	guidanceMode = 0o600
-)
-
-type Error struct {
-	Pack string
-	Err  error
-}
 
 func (e *Error) Error() string {
 	return fmt.Sprintf("pack %s: %v", e.Pack, e.Err)
@@ -32,12 +19,6 @@ func (e *Error) Error() string {
 
 func (e *Error) Unwrap() error {
 	return e.Err
-}
-
-type Loader struct {
-	Base  string
-	Dirs  []config.PackDir
-	State string
 }
 
 func (l Loader) Load() (claude.Packs, error) {

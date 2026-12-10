@@ -14,6 +14,39 @@ import (
 	"time"
 )
 
+const (
+	chromeStartLimit = 60 * time.Second
+	chromeCallLimit  = 15 * time.Second
+	chromeOutputCap  = 64 << 10
+)
+
+type chromeOutput struct {
+	mu   sync.Mutex
+	text []byte
+}
+
+type browser struct {
+	output   chromeOutput
+	exited   chan struct{}
+	exitErr  error
+	write    *os.File
+	session  string
+	mu       sync.Mutex
+	next     int
+	waiting  map[int]chan cdpMessage
+	loaded   chan struct{}
+	problems []string
+}
+
+type cdpMessage struct {
+	ID        int            `json:"id,omitzero"`
+	Method    string         `json:"method,omitzero"`
+	SessionID string         `json:"sessionId,omitzero"`
+	Params    map[string]any `json:"params,omitzero"`
+	Result    map[string]any `json:"result,omitzero"`
+	Error     map[string]any `json:"error,omitzero"`
+}
+
 const pageCheck = `JSON.stringify({
 	htmx: typeof htmx !== "undefined",
 	regions: [...document.querySelectorAll("[data-region]")].map(r => ({id: r.dataset.region, filled: r.innerText.trim().length > 0 || r.querySelector("svg, iframe") !== null})),
@@ -151,17 +184,6 @@ func findChrome() string {
 	return ""
 }
 
-const (
-	chromeStartLimit = 60 * time.Second
-	chromeCallLimit  = 15 * time.Second
-	chromeOutputCap  = 64 << 10
-)
-
-type chromeOutput struct {
-	mu   sync.Mutex
-	text []byte
-}
-
 func (o *chromeOutput) Write(chunk []byte) (int, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -173,28 +195,6 @@ func (o *chromeOutput) String() string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return string(o.text)
-}
-
-type browser struct {
-	output   chromeOutput
-	exited   chan struct{}
-	exitErr  error
-	write    *os.File
-	session  string
-	mu       sync.Mutex
-	next     int
-	waiting  map[int]chan cdpMessage
-	loaded   chan struct{}
-	problems []string
-}
-
-type cdpMessage struct {
-	ID        int            `json:"id,omitzero"`
-	Method    string         `json:"method,omitzero"`
-	SessionID string         `json:"sessionId,omitzero"`
-	Params    map[string]any `json:"params,omitzero"`
-	Result    map[string]any `json:"result,omitzero"`
-	Error     map[string]any `json:"error,omitzero"`
 }
 
 func launch(t *testing.T, chrome string) *browser {

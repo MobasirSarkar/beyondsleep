@@ -14,13 +14,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-type Store struct {
-	Writer *Writer
-	Reader *Reader
-	write  *sql.DB
-	read   *sql.DB
-}
-
 //go:embed schema.sql
 var schema string
 
@@ -28,13 +21,6 @@ var schema string
 var migrateV2 string
 
 var upgrades = map[int]string{1: migrateV2}
-
-const (
-	schemaVersion   = 2
-	readConnections = 4
-	databaseMode    = 0o600
-	busyTimeoutMS   = 5000
-)
 
 func Open(ctx context.Context, path string) (*Store, error) {
 	if err := checkPath(path); err != nil {

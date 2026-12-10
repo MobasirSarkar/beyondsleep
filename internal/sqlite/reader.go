@@ -5,28 +5,9 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
-
-type Reader struct{ db *sql.DB }
-
-const missionColumnsSQL = `m.id, m.slug, m.repo, m.base, m.title, m.why, m.done_when, m.context, m.extra,
-	m.deadline, m.budget, m.pace, m.bosses, m.lives_start, m.lives_left, m.state, m.state_data, m.version,
-	COALESCE(r.run_id, ''), COALESCE(r.session_id, ''), COALESCE(r.kind, ''), COALESCE(r.started_at, ''), COALESCE(r.slot, 0)`
-
-const missionFromSQL = ` FROM missions m LEFT JOIN open_runs r ON r.mission_id = m.id`
-
-const (
-	activeMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL +
-		" WHERE m.state IN ('queued', 'playing', 'waiting_ci', 'checkpoint') ORDER BY m.id"
-	recentMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL + " ORDER BY m.id DESC LIMIT ?"
-)
-
-type MissionList struct {
-	Missions []Mission
-	Corrupt  []*CorruptRowError
-}
 
 func (r *Reader) ActiveMissions(ctx context.Context) (MissionList, error) {
 	return r.listMissions(ctx, "list active missions", activeMissionsSQL)
@@ -44,10 +25,6 @@ func (r *Reader) MissionBySlug(ctx context.Context, slug mission.Slug) (Mission,
 	}
 	return found, err
 }
-
-type RecentLimit struct{ count int }
-
-const maxRecent = 500
 
 func ParseRecentLimit(count int) (RecentLimit, error) {
 	if count < 1 || count > maxRecent {
@@ -77,17 +54,6 @@ func (r *Reader) listMissions(ctx context.Context, operation, query string, args
 		return MissionList{}, &StoreError{Operation: operation, Err: err}
 	}
 	return list, nil
-}
-
-type scanner interface {
-	Scan(dest ...any) error
-}
-
-type missionRow struct {
-	id, stateTag, stateData                 string
-	runID, sessionID, runKind, runStartedAt string
-	livesStart, livesLeft, version, runSlot int64
-	columns                                 missionColumns
 }
 
 func scanMission(source scanner) (Mission, error) {
@@ -163,13 +129,6 @@ func decodeOpenRun(row missionRow) (Run, error) {
 	}
 	return OpenRun{Run: run, Session: session, Kind: kind, Slot: slot, Started: started}, nil
 }
-
-//sumtype:decl
-type BugReportLookup interface{ isBugReportLookup() }
-
-type BugReportFound struct{ ID id.Request }
-
-type NoBugReport struct{}
 
 func (BugReportFound) isBugReportLookup() {}
 func (NoBugReport) isBugReportLookup()    {}

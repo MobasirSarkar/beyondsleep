@@ -1,62 +1,24 @@
 package claude
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"math/big"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/money"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
-
-//sumtype:decl
-type Exit interface{ isExit() }
-
-type Finished struct{}
-
-type BudgetSpent struct{}
-
-type Crashed struct{ Detail string }
-
-type Stopped struct{}
 
 func (Finished) isExit()    {}
 func (BudgetSpent) isExit() {}
 func (Crashed) isExit()     {}
 func (Stopped) isExit()     {}
 
-//sumtype:decl
-type Cost interface{ isCost() }
-
-type KnownCost struct{ Total money.USD }
-
-type UnknownCost struct{}
-
 func (KnownCost) isCost()   {}
 func (UnknownCost) isCost() {}
 
-//sumtype:decl
-type Output interface{ isOutput() }
-
-type NoOutput struct{}
-
-type StructuredOutput struct{ JSON []byte }
-
 func (NoOutput) isOutput()         {}
 func (StructuredOutput) isOutput() {}
-
-type Result struct {
-	Exit   Exit
-	Cost   Cost
-	Output Output
-}
-
-type resultLine struct {
-	Type       string         `json:"type"`
-	Subtype    string         `json:"subtype"`
-	IsError    bool           `json:"is_error"`
-	TotalCost  jsontext.Value `json:"total_cost_usd"`
-	Structured jsontext.Value `json:"structured_output,omitzero"`
-}
 
 func parseResultLine(line []byte) (Result, error) {
 	var parsed resultLine
@@ -66,11 +28,20 @@ func parseResultLine(line []byte) (Result, error) {
 	return Result{Exit: exitFor(parsed), Cost: costFor(parsed.TotalCost), Output: outputFor(parsed.Structured)}, nil
 }
 
-func isResultLine(line []byte) bool {
-	var head struct {
-		Type string `json:"type"`
+func eventType(head []byte) string {
+	decoder := jsontext.NewDecoder(bytes.NewReader(head))
+	if token, err := decoder.ReadToken(); err != nil || token.Kind() != '{' {
+		return ""
 	}
-	return json.Unmarshal(line, &head) == nil && head.Type == "result"
+	key, err := decoder.ReadToken()
+	if err != nil || key.String() != "type" {
+		return ""
+	}
+	value, err := decoder.ReadToken()
+	if err != nil || value.Kind() != '"' {
+		return ""
+	}
+	return value.String()
 }
 
 func exitFor(parsed resultLine) Exit {

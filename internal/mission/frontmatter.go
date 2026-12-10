@@ -4,22 +4,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/boss"
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
-	"github.com/MobasirSarkar/beyondsleep/internal/money"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
-	"github.com/MobasirSarkar/beyondsleep/internal/yamlnode"
+	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
+	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
-
-type settings struct {
-	repo     repo.Name
-	base     Base
-	deadline Deadline
-	budget   money.USD
-	pace     Pace
-	lives    Lives
-	bosses   []boss.ID
-}
 
 var frontMatterKeys = []string{"repo", "base", "by", "max_budget_usd", "pace", "lives", "boss"}
 
@@ -93,8 +82,6 @@ func readDeadline(field yamlnode.Field, request ParseRequest) (Deadline, error) 
 	return Deadline{}, fieldError("by", fmt.Errorf("unreadable"))
 }
 
-const MaxHorizon = 30 * 24 * time.Hour
-
 func resolveBy(text string, request ParseRequest) (Deadline, error) {
 	if timeOfDay, err := clock.ParseTimeOfDay(text); err == nil {
 		return NewDeadline(timeOfDay.Next(request.Now, request.Zone)), nil
@@ -142,7 +129,7 @@ func readLives(field yamlnode.Field, fallback Lives) (Lives, error) {
 	return Lives{}, fieldError("lives", fmt.Errorf("unreadable"))
 }
 
-func readBosses(field yamlnode.Field) ([]boss.ID, error) {
+func readBosses(field yamlnode.Field) ([]BossID, error) {
 	switch value := field.(type) {
 	case yamlnode.Missing:
 		return nil, nil
@@ -152,14 +139,14 @@ func readBosses(field yamlnode.Field) ([]boss.ID, error) {
 	return nil, fieldError("boss", fmt.Errorf("unreadable"))
 }
 
-func parseBossList(node yamlnode.Node) ([]boss.ID, error) {
+func parseBossList(node yamlnode.Node) ([]BossID, error) {
 	items, err := node.List()
 	if err != nil {
 		return nil, fieldError("boss", err)
 	}
-	bosses := make([]boss.ID, 0, len(items))
+	bosses := make([]BossID, 0, len(items))
 	for _, item := range items {
-		id, err := parseText(item, boss.ParseID)
+		id, err := parseText(item, ParseBossID)
 		if err != nil {
 			return nil, err
 		}

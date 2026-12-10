@@ -11,7 +11,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/query"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
-	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
+	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
 )
 
 func TestMain(m *testing.M) {

@@ -3,33 +3,14 @@ package theme
 import (
 	"fmt"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/safetext"
+	"github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 )
 
-type Key int
+var keyNames = [keyCount]string{"base", "arena", "mission", "player", "checkpoint", "lives", "win", "boss", "recap", "bug"}
 
-const (
-	Base Key = iota
-	Arena
-	Mission
-	Player
-	Checkpoint
-	Lives
-	Win
-	Boss
-	Recap
-	Bug
-	keyCount
-)
+var missionWords = [keyCount]string{"Base", "Arena", "Mission", "Player", "Checkpoint", "Lives", "Win", "Boss level", "Daily recap", "Bug report"}
 
-type Word struct{ text string }
-
-type Theme struct{ words [keyCount]Word }
-
-type ParseError struct {
-	Input  string
-	Reason string
-}
+var plainWords = [keyCount]string{"Home", "Sandbox", "Goal", "Agent", "Final check", "Retries", "Done", "Approval", "Morning report", "Setup problem"}
 
 func (e *ParseError) Error() string {
 	return fmt.Sprintf("theme: %q: %s", e.Input, e.Reason)
@@ -75,10 +56,6 @@ func KeyNames() []string {
 	return keyNames[:]
 }
 
-func (k Key) String() string {
-	return keyNames[k]
-}
-
 func ParseWord(raw string) (Word, error) {
 	text, err := safetext.Line(raw, maxWordLength)
 	if err != nil {
@@ -90,14 +67,6 @@ func ParseWord(raw string) (Word, error) {
 func (w Word) String() string {
 	return w.text
 }
-
-const maxWordLength = 40
-
-var keyNames = [keyCount]string{"base", "arena", "mission", "player", "checkpoint", "lives", "win", "boss", "recap", "bug"}
-
-var missionWords = [keyCount]string{"Base", "Arena", "Mission", "Player", "Checkpoint", "Lives", "Win", "Boss level", "Daily recap", "Bug report"}
-
-var plainWords = [keyCount]string{"Home", "Sandbox", "Goal", "Agent", "Final check", "Retries", "Done", "Approval", "Morning report", "Setup problem"}
 
 func build(words [keyCount]string) Theme {
 	var theme Theme

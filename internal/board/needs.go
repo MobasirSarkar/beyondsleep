@@ -9,24 +9,9 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
 )
 
-//sumtype:decl
-type NeedKind interface{ isNeedKind() }
-
-type BugReport struct{ Request string }
-
-type OutOfLives struct{ Unmet []string }
-
-type Stuck struct{ Reason string }
-
 func (BugReport) isNeedKind()  {}
 func (OutOfLives) isNeedKind() {}
 func (Stuck) isNeedKind()      {}
-
-type Need struct {
-	Mission status.Mission
-	Kind    NeedKind
-	Since   time.Time
-}
 
 func Needs(missions []status.Mission, events []status.Event) []Need {
 	since := map[string]time.Time{}

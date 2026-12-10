@@ -6,18 +6,10 @@ import (
 	"io"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
-
-type statusOptions struct {
-	json  bool
-	since string
-	limit int
-}
-
-const defaultEventPage = 500
 
 func (o *statusOptions) define(flags *flag.FlagSet) {
 	flags.BoolVar(&o.json, "json", false, "print a versioned JSON snapshot")

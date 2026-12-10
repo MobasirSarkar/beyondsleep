@@ -6,21 +6,6 @@ import (
 	"strings"
 )
 
-type Finding struct {
-	Rule string
-	Line int
-}
-
-type Found struct{ Findings []Finding }
-
-func (e *Found) Error() string {
-	parts := make([]string, 0, len(e.Findings))
-	for _, finding := range e.Findings {
-		parts = append(parts, fmt.Sprintf("%s on line %d", finding.Rule, finding.Line))
-	}
-	return "the export looks like it holds a secret: " + strings.Join(parts, ", ")
-}
-
 var rules = []struct {
 	name    string
 	pattern *regexp.Regexp
@@ -34,6 +19,14 @@ var rules = []struct {
 	{"API secret key", regexp.MustCompile(`\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{32,}`)},
 	{"JSON web token", regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`)},
 	{"password in a URL", regexp.MustCompile(`\b[a-z][a-z0-9+.-]*://[^/\s:@]+:[^/\s@]+@`)},
+}
+
+func (e *Found) Error() string {
+	parts := make([]string, 0, len(e.Findings))
+	for _, finding := range e.Findings {
+		parts = append(parts, fmt.Sprintf("%s on line %d", finding.Rule, finding.Line))
+	}
+	return "the export looks like it holds a secret: " + strings.Join(parts, ", ")
 }
 
 func Check(text string) error {

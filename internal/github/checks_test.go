@@ -9,15 +9,15 @@ import (
 
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/github"
-	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
 )
+
+var head = strings.Repeat("a", 40)
 
 func TestMain(m *testing.M) {
 	os.Exit(leakcheck.Main(m))
 }
-
-var head = strings.Repeat("a", 40)
 
 func checkRun(status, conclusion, url string) string {
 	return fmt.Sprintf(`{"__typename":"CheckRun","name":"test","status":%q,"conclusion":%q,"detailsUrl":%q,"startedAt":"x","workflowName":"CI"}`, status, conclusion, url)

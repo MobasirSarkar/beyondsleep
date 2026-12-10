@@ -8,14 +8,14 @@ import (
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
-	"github.com/MobasirSarkar/beyondsleep/internal/leakcheck"
+	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
 )
+
+var now = time.Date(2026, 12, 10, 23, 30, 0, 0, time.UTC)
 
 func TestMain(m *testing.M) {
 	os.Exit(leakcheck.Main(m))
 }
-
-var now = time.Date(2026, 12, 10, 23, 30, 0, 0, time.UTC)
 
 func TestEveryGalleryStateRenders(t *testing.T) {
 	renderer := mustRenderer(t)

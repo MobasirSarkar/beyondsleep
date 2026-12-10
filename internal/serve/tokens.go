@@ -3,30 +3,7 @@ package serve
 import (
 	"crypto/rand"
 	"maps"
-	"sync/atomic"
-
-	"github.com/MobasirSarkar/beyondsleep/internal/id"
-	"github.com/MobasirSarkar/beyondsleep/internal/sandbox"
 )
-
-type RunToken struct{ text string }
-
-type runRef struct {
-	Mission   id.Mission
-	Run       id.Run
-	Namespace sandbox.Namespace
-}
-
-type tokenBook struct {
-	current atomic.Pointer[map[RunToken]runRef]
-}
-
-//sumtype:decl
-type tokenLookup interface{ isTokenLookup() }
-
-type tokenKnown struct{ ref runRef }
-
-type tokenUnknown struct{}
 
 func (tokenKnown) isTokenLookup()   {}
 func (tokenUnknown) isTokenLookup() {}

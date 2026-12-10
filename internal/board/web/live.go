@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bufio"
 	"bytes"
 	"crypto/sha256"
 	"errors"
@@ -10,28 +11,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
 )
-
-const (
-	liveRecheck   = 30 * time.Second
-	liveHeartbeat = 20 * time.Second
-)
-
-type liveSink struct {
-	header http.Header
-	page   *ui.Page
-}
 
 func (s *liveSink) Header() http.Header         { return s.header }
 func (s *liveSink) Write(b []byte) (int, error) { return len(b), nil }
 func (s *liveSink) WriteHeader(int)             {}
-
-type rendered struct {
-	html string
-	sum  [sha256.Size]byte
-}
 
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	target, err := livePage(r.URL.Query().Get("page"))
@@ -86,22 +70,23 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 }
 
 func push(w http.ResponseWriter, parts map[string]rendered, sent map[string][sha256.Size]byte) error {
+	out := bufio.NewWriterSize(w, liveWriteBuffer)
 	for id, part := range parts {
 		if last, known := sent[id]; known && last == part.sum {
 			continue
 		}
-		var event strings.Builder
-		event.WriteString("event: r-" + id + "\n")
+		_, _ = out.WriteString("event: r-" + id + "\n")
 		for line := range strings.Lines(part.html) {
-			event.WriteString("data: " + strings.TrimRight(line, "\r\n") + "\n")
+			_, _ = out.WriteString("data: ")
+			_, _ = out.WriteString(strings.TrimRight(line, "\r\n"))
+			_ = out.WriteByte('\n')
 		}
-		event.WriteString("\n")
-		if _, err := fmt.Fprint(w, event.String()); err != nil {
+		if err := out.WriteByte('\n'); err != nil {
 			return err
 		}
 		sent[id] = part.sum
 	}
-	return nil
+	return out.Flush()
 }
 
 func (s *Server) liveParts(r *http.Request, target *url.URL) (map[string]rendered, uint64, error) {

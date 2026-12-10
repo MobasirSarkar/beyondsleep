@@ -4,29 +4,11 @@ import (
 	"fmt"
 	"unicode/utf8"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
-	"github.com/MobasirSarkar/beyondsleep/internal/mission"
-	"github.com/MobasirSarkar/beyondsleep/internal/theme"
-	"github.com/MobasirSarkar/beyondsleep/internal/yamlnode"
+	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
+	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
 
-type Config struct {
-	Zone       clock.Zone
-	Players    Slots
-	NightStart clock.TimeOfDay
-	RecapAt    clock.TimeOfDay
-	RecapFile  FileName
-	RecapSend  RecapSend
-	Defaults   mission.Defaults
-	Repos      Repos
-	Packs      []PackDir
-	Theme      theme.Theme
-}
-
-type FileError struct {
-	Part string
-	Err  error
-}
+var topLevelKeys = []string{"timezone", "players", "night", "recap", "defaults", "repos", "packs", "theme"}
 
 func (e *FileError) Error() string {
 	return fmt.Sprintf("beyond.yaml: %s: %v", e.Part, e.Err)
@@ -35,10 +17,6 @@ func (e *FileError) Error() string {
 func (e *FileError) Unwrap() error {
 	return e.Err
 }
-
-const MaxFileSize = 64 << 10
-
-var topLevelKeys = []string{"timezone", "players", "night", "recap", "defaults", "repos", "packs", "theme"}
 
 func Parse(raw []byte, systemZone clock.Zone) (Config, error) {
 	if len(raw) > MaxFileSize {
