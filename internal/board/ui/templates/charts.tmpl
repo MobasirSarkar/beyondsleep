@@ -1,0 +1,19 @@
+{{define "chart-card"}}<section class="card chart-card" aria-label="{{.Label}}">
+  <div class="l">{{.Label}}</div>
+  {{if .Value}}<div class="v">{{.Value}}</div>{{end}}
+  {{if .Legend}}<div class="legend">{{range .Legend}}<i class="lg-{{chartTone .Tone}}" aria-hidden="true"></i>{{.Label}}{{end}}</div>{{end}}
+  {{render .Chart}}
+</section>{{end}}
+
+{{define "gauge"}}{{$v := .View}}<figure class="chart">{{if $v.Empty}}<div class="empty small"><b>No data yet</b></div>{{else}}<svg viewBox="0 0 320 170" role="img" aria-label="{{.Label}}: {{$v.Percent}}%"><path class="gauge-track" d="{{$v.Track}}"/><path class="gauge-fill" d="{{$v.Fill}}"/><text class="big" x="160" y="142" text-anchor="middle">{{$v.Percent}}%</text></svg>{{if .Caption}}<figcaption class="dim">{{.Caption}}</figcaption>{{end}}{{end}}</figure>{{end}}
+
+{{define "area-series"}}{{$v := .View}}<figure class="chart">{{if $v.Empty}}<div class="empty small"><b>No data yet</b></div>{{else}}<svg viewBox="0 0 320 140" role="img" aria-label="{{.Label}}">{{range $v.Gridlines}}<line class="grid-line" x1="6" x2="314" y1="{{.}}" y2="{{.}}"/>{{end}}<path class="area" d="{{$v.Area}}"/><path class="line" d="{{$v.Line}}"/>{{if $v.HasNow}}<line class="now-line" x1="{{$v.NowX}}" x2="{{$v.NowX}}" y1="6" y2="134"/><circle class="now-dot" cx="{{$v.NowX}}" cy="{{$v.NowY}}" r="4.5"/>{{end}}</svg><div class="axis"><span>{{$v.First}}</span><span>max {{$v.MaxLabel}}{{if .Unit}} {{.Unit}}{{end}}</span><span>{{$v.Last}}</span></div>{{template "series-table" .}}{{end}}</figure>{{end}}
+
+{{define "trend-line"}}{{$v := .View}}<figure class="chart">{{if $v.Empty}}<div class="empty small"><b>No data yet</b></div>{{else}}<svg viewBox="0 0 320 140" role="img" aria-label="{{.Label}}">{{range $v.Gridlines}}<line class="grid-line" x1="6" x2="314" y1="{{.}}" y2="{{.}}"/>{{end}}<path class="line" d="{{$v.Line}}"/></svg><div class="axis"><span>{{$v.First}}</span><span>{{$v.Last}}</span></div>{{template "series-table" .}}{{end}}</figure>{{end}}
+
+{{define "series-table"}}<table class="sr"><caption>{{.Label}}</caption><thead><tr><th scope="col">Point</th><th scope="col">Value{{if .Unit}} ({{.Unit}}){{end}}</th></tr></thead><tbody>{{range .Points}}<tr><td>{{.Label}}</td><td>{{.Value}}</td></tr>{{end}}</tbody></table>{{end}}
+
+{{define "stacked-bars"}}{{$v := .View}}<figure class="chart">{{if $v.Empty}}<div class="empty small"><b>No data yet</b></div>{{else}}<svg viewBox="0 0 320 140" role="img" aria-label="{{.Label}}">{{range $v.Columns}}{{$x := .X}}{{$hi := .Highlight}}{{range .Segments}}<rect class="{{.Class}}{{if $hi}} bar-hi{{end}}" x="{{$x}}" y="{{.Y}}" width="{{$v.Width}}" height="{{.Height}}" rx="3"/>{{end}}{{end}}</svg><div class="axis">{{with index $v.Columns 0}}<span>{{.Label}}</span>{{end}}<span>max {{$v.Max}}</span>{{with $v.Columns}}{{with index . (add (len .) -1)}}<span>{{.Label}}</span>{{end}}{{end}}</div>
+<table class="sr"><caption>{{.Label}}</caption><thead><tr><th scope="col">Bar</th>{{range .Series}}<th scope="col">{{.Label}}</th>{{end}}</tr></thead><tbody>{{range .Bars}}<tr><td>{{.Label}}</td>{{range .Values}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody></table>{{end}}</figure>{{end}}
+
+{{define "donut"}}{{$v := .View}}<figure class="chart">{{if $v.Empty}}<div class="empty small"><b>No data yet</b></div>{{else}}<svg class="donut" viewBox="0 0 200 200" role="img" aria-label="{{.Label}}">{{range $v.Arcs}}<path class="{{.Class}}" d="{{.Path}}" fill-rule="evenodd"/>{{end}}<text class="big" x="100" y="110" text-anchor="middle">{{$v.Total}}</text></svg><ul class="kv">{{range $v.Arcs}}<li><i class="lg-{{.Class}}" aria-hidden="true"></i>{{.Label}}<b>{{.Value}} · {{.Percent}}%</b></li>{{end}}</ul>{{end}}</figure>{{end}}

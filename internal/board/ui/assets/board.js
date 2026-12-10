@@ -1,0 +1,41 @@
+"use strict";
+document.addEventListener("click", (event) => {
+  const copy = event.target.closest("[data-copy]");
+  if (copy) {
+    navigator.clipboard.writeText(copy.dataset.copy).then(() => {
+      copy.classList.add("done");
+      setTimeout(() => copy.classList.remove("done"), 1400);
+    });
+    return;
+  }
+  const palette = event.target.closest("[data-palette]");
+  if (palette) {
+    openPalette();
+    return;
+  }
+  const row = event.target.closest("tr[data-href]");
+  if (row && !event.target.closest("a,button,input,select,label")) {
+    window.location.href = row.dataset.href;
+  }
+  for (const open of document.querySelectorAll("details.menu[open]")) {
+    if (!open.contains(event.target)) open.removeAttribute("open");
+  }
+});
+document.addEventListener("change", (event) => {
+  if (event.target.matches("[data-autosubmit]")) event.target.form.requestSubmit();
+});
+document.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    openPalette();
+  }
+  if (event.key === "Escape") {
+    for (const open of document.querySelectorAll("details.menu[open]")) open.removeAttribute("open");
+  }
+});
+function openPalette() {
+  const dialog = document.querySelector("dialog.palette");
+  if (!dialog) return;
+  dialog.showModal();
+  dialog.querySelector("input").focus();
+}

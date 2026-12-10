@@ -1,0 +1,24 @@
+{{define "command-chip"}}<span class="cmd"><code>{{.Command}}</code><button class="copy" type="button" data-copy="{{.Command}}" aria-label="Copy command">{{template "icon" (icon iconCopy 16)}}</button></span>{{end}}
+
+{{define "link-button"}}<a class="{{button .Style}}" href="{{.Link.Href}}">{{if .Link.Icon.Name}}{{template "icon" (icon .Link.Icon 16)}}{{end}}{{.Link.Label}}</a>{{end}}
+
+{{define "download-menu"}}<details class="menu dl"><summary class="btn">{{template "icon" (icon iconDownload 16)}}{{.Label}}{{template "icon" (icon iconDown 14)}}</summary><div class="pop">{{range .Links}}<a href="{{.Href}}" download>{{template "icon" (icon .Icon 18)}}<b>{{.Label}}</b></a>{{end}}</div></details>{{end}}
+
+{{define "hand-to-agent"}}<button class="btn" type="button" data-copy="{{.Prompt}}">{{template "icon" (icon iconSend 16)}}{{.Label}}</button>{{end}}
+
+{{define "pin-button"}}<form method="post" action="{{.Action}}"><input type="hidden" name="token" value="{{.Token}}"><input type="hidden" name="path" value="{{.Path}}">{{if pinned .State}}<input type="hidden" name="pin" value="off"><button class="copy" type="submit" aria-label="Unpin {{.Path}}" aria-pressed="true">{{template "icon" (icon iconUnpin 16)}}</button>{{else}}<input type="hidden" name="pin" value="on"><button class="copy" type="submit" aria-label="Pin {{.Path}}" aria-pressed="false">{{template "icon" (icon iconPin 16)}}</button>{{end}}</form>{{end}}
+
+{{define "steps"}}<ol class="steps">{{range $index, $step := .Items}}<li><span class="n" aria-hidden="true">{{add $index 1}}</span><span>{{.Text}}</span>{{with stepCommand .Action}}{{render (commandChip .Command)}}{{end}}{{with stepLink .Action}}<a class="link-btn" href="{{.Link.Href}}">{{.Link.Label}}{{template "icon" (icon iconArrow 14)}}</a>{{end}}</li>{{end}}</ol>{{end}}
+
+{{define "need-card"}}<article class="card need tone-{{tone .Tone}}">
+  <header class="need-head">
+    <div class="need-top"><span class="badge {{tone .Tone}}" aria-hidden="true">{{template "icon" (icon .Icon 18)}}</span><span class="kind">{{.Kind}}</span>{{if .Age}}<time>{{.Age}}</time>{{end}}</div>
+    <h2>{{.Title}}</h2>
+    {{if .Meta}}<p class="meta">{{range .Meta}}{{render .}}{{end}}</p>{{end}}
+  </header>
+  <div class="need-body">
+    {{if .Said.Text}}<div class="lbl">{{.Said.Label}}</div><p class="said{{if not (quoted .Said.Quote)}} plain{{end}}">{{.Said.Text}}</p>{{end}}
+    <div class="lbl">Next steps</div>
+    {{render .Steps}}
+  </div>
+</article>{{end}}

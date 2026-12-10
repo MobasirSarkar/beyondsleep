@@ -1,0 +1,10 @@
+{{define "gallery"}}<div class="gallery">
+{{range .Sections}}{{$section := .}}<section id="{{.ID}}" aria-labelledby="h-{{.ID}}"><h2 id="h-{{.ID}}">{{.Title}}</h2>
+<div class="states"><div class="stack">{{range .States}}<figure><figcaption>{{.Name}}</figcaption>{{render .Component}}</figure>{{end}}</div>
+<figure class="phone"><figcaption>mobile 375 px</figcaption><iframe src="{{$.Frame}}/{{$section.ID}}" title="{{$section.Title}} at 375 px" loading="lazy"></iframe></figure>
+</div></section>{{end}}
+</div>{{end}}
+
+{{define "frame"}}<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{.Title}}</title><link rel="stylesheet" href="/assets/board.css"><script src="/assets/board.js" defer></script></head>
+<body><div class="wrap">{{range .States}}<h2 class="dim">{{.Name}}</h2>{{render .Component}}{{end}}</div></body></html>{{end}}

@@ -1,0 +1,21 @@
+{{define "doc-card"}}<div class="doc-card">
+  <span class="thumb {{docFormat .Format}}" aria-hidden="true">{{if eq (docFormat .Format) "md"}}{{template "icon" (icon iconFileMd 20)}}{{else}}{{template "icon" (icon iconFileHtml 20)}}{{end}}</span>
+  <b><a href="{{.Href}}">{{.Title}}</a></b>
+  <div class="end">{{range .End}}{{render .}}{{end}}</div>
+  <div class="sub"><span class="tag neutral plain">{{docFormat .Format}}</span>{{range .Tags}}{{render .}}{{end}}<code title="{{.Path}}">{{.Path}}</code>{{if .Date}}<span>{{.Date}}</span>{{end}}{{if .Size}}<span>{{.Size}}</span>{{end}}</div>
+</div>{{end}}
+
+{{define "doc-list"}}{{if .Docs}}<div class="docs">{{range .Docs}}{{render .}}{{end}}</div>{{else}}{{render .Empty}}{{end}}{{end}}
+
+{{define "doc-viewer"}}<div class="viewer">
+  <article class="card">
+    <div class="lh"><h2>{{.Title}}</h2><div class="muted-r">{{range .Tools}}{{render .}}{{end}}</div></div>
+    <p class="dim"><code>{{.Path}}</code></p>
+    {{with markdown .Body}}<div class="prose">{{.HTML}}</div>{{end}}
+    {{with framed .Body}}<iframe class="frame" src="{{.Src}}" sandbox="" referrerpolicy="no-referrer" title="Document preview"></iframe>{{end}}
+    {{with unviewable .Body}}<div class="error-state"><b>This file cannot be shown here.</b><span>{{.Reason}}</span></div>{{end}}
+  </article>
+  {{render .Outline}}
+</div>{{end}}
+
+{{define "doc-outline"}}{{if .Headings}}<nav class="outline card" aria-label="Outline"><div class="lbl">On this page</div><ol>{{range .Headings}}<li><a href="{{.Href}}">{{.Label}}</a></li>{{end}}</ol></nav>{{else}}<div></div>{{end}}{{end}}

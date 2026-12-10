@@ -1,0 +1,17 @@
+{{define "tag"}}<span class="tag {{tone .Tone}}">{{.Text}}</span>{{end}}
+
+{{define "pill"}}<span class="pill plain">{{.Text}}</span>{{end}}
+
+{{define "hearts"}}<span class="hearts" role="img" aria-label="{{.Left}} of {{.Total}} lives left">{{range hearts .}}{{if .Full}}<span class="full">{{template "icon" (icon iconHeart 14)}}</span>{{else}}<span class="empty-h">{{template "icon" (icon iconHeart 14)}}</span>{{end}}{{end}}</span>{{end}}
+
+{{define "step-bar"}}<ol class="stepbar">{{range .Steps}}<li class="{{mark .Mark}}"><span aria-hidden="true"></span><small>{{.Label}}</small></li>{{end}}</ol>{{end}}
+
+{{define "timeline"}}{{if .Items}}<ol class="tl">{{range .Items}}<li><span class="dotm {{mark .Mark}}" aria-hidden="true"></span><div><b>{{.Title}}</b>{{if .Detail}}<small>{{.Detail}}</small>{{end}}</div>{{if .At}}<time>{{.At}}</time>{{end}}</li>{{end}}</ol>{{else}}<p class="dim">Nothing has happened yet.</p>{{end}}{{end}}
+
+{{define "goal-list"}}<ul class="goals">{{range .Goals}}<li><span class="ck {{goal .Result}}" aria-hidden="true">{{if eq (goal .Result) "y"}}{{template "icon" (icon iconCheck 14)}}{{else if eq (goal .Result) "x"}}{{template "icon" (icon iconX 14)}}{{end}}</span><span><span class="sr">{{if eq (goal .Result) "y"}}Met: {{else if eq (goal .Result) "x"}}Not met: {{else}}Not checked: {{end}}</span>{{.Text}}{{if .Evidence}}<span class="ev">{{.Evidence}}</span>{{end}}</span></li>{{end}}</ul>{{end}}
+
+{{define "unreadable-rows"}}{{if .Rows}}<ul class="files quality" aria-label="{{.Source}}: unreadable files">{{range .Rows}}<li><code>{{.Path}}</code><small>{{.Reason}}</small></li>{{end}}</ul>{{else}}<p class="dim">{{.Source}}: every file read.</p>{{end}}{{end}}
+
+{{define "badge"}}<span class="badge {{tone .Tone}}" aria-hidden="true">{{template "icon" (icon .Icon 18)}}</span>{{end}}
+
+{{define "person"}}<div class="person">{{render .Badge}}<div><b>{{.Title}}</b>{{if .Sub}}<small>{{.Sub}}</small>{{end}}</div></div>{{end}}
