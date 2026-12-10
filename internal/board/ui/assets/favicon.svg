@@ -1,1 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#0d1b33"/><circle cx="16" cy="16" r="7" fill="#c9caf8"/><circle cx="19" cy="13" r="6" fill="#0d1b33"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges" role="img" aria-labelledby="logo-title logo-desc">
+<title id="logo-title">MS pixel galaxy</title>
+<desc id="logo-desc">A pixel-art spiral galaxy whose two arms wind inward and become the initials MS, with one amber star at the core.</desc>
+<style>.v{fill:#7a58f5}.c{fill:#0f9fd0}.b{fill:#4f7dff}.m{fill:#c85cf0}.p{fill:#ff2f8e}.w{fill:#1f1f1f}.a{fill:#e08a00}.d{fill:#8a8fb5}@media (prefers-color-scheme:dark){.v{fill:#8b6cff}.c{fill:#4fd8ff}.b{fill:#6f9bff}.p{fill:#ff5fa2}.w{fill:#fff4d6}.a{fill:#ffc24b}.d{fill:#5a6199}}</style>
+<rect class="v" x="5" y="0" width="6" height="1"/>
+<rect class="b" x="3" y="1" width="1" height="1"/>
+<rect class="v" x="4" y="1" width="7" height="1"/>
+<rect class="d" x="14" y="1" width="1" height="1"/>
+<rect class="b" x="2" y="2" width="1" height="1"/>
+<rect class="v" x="11" y="2" width="1" height="1"/>
+<rect class="m" x="12" y="2" width="1" height="1"/>
+<rect class="c" x="1" y="3" width="1" height="1"/>
+<rect class="p" x="12" y="3" width="2" height="1"/>
+<rect class="c" x="0" y="4" width="1" height="1"/>
+<rect class="w" x="2" y="4" width="2" height="1"/>
+<rect class="w" x="7" y="4" width="2" height="1"/>
+<rect class="w" x="11" y="4" width="4" height="1"/>
+<rect class="w" x="2" y="5" width="3" height="1"/>
+<rect class="w" x="6" y="5" width="3" height="1"/>
+<rect class="w" x="10" y="5" width="5" height="1"/>
+<rect class="w" x="2" y="6" width="7" height="1"/>
+<rect class="w" x="10" y="6" width="2" height="1"/>
+<rect class="w" x="2" y="7" width="2" height="1"/>
+<rect class="w" x="5" y="7" width="1" height="1"/>
+<rect class="w" x="7" y="7" width="2" height="1"/>
+<rect class="w" x="10" y="7" width="4" height="1"/>
+<rect class="w" x="2" y="8" width="2" height="1"/>
+<rect class="w" x="7" y="8" width="2" height="1"/>
+<rect class="a" x="9" y="8" width="1" height="1"/>
+<rect class="w" x="11" y="8" width="4" height="1"/>
+<rect class="w" x="2" y="9" width="2" height="1"/>
+<rect class="w" x="7" y="9" width="2" height="1"/>
+<rect class="w" x="13" y="9" width="2" height="1"/>
+<rect class="w" x="2" y="10" width="2" height="1"/>
+<rect class="w" x="7" y="10" width="2" height="1"/>
+<rect class="w" x="10" y="10" width="5" height="1"/>
+<rect class="w" x="2" y="11" width="2" height="1"/>
+<rect class="w" x="7" y="11" width="2" height="1"/>
+<rect class="w" x="10" y="11" width="4" height="1"/>
+<rect class="c" x="15" y="11" width="1" height="1"/>
+<rect class="p" x="2" y="12" width="2" height="1"/>
+<rect class="c" x="14" y="12" width="1" height="1"/>
+<rect class="m" x="3" y="13" width="1" height="1"/>
+<rect class="v" x="4" y="13" width="1" height="1"/>
+<rect class="b" x="13" y="13" width="1" height="1"/>
+<rect class="d" x="1" y="14" width="1" height="1"/>
+<rect class="v" x="5" y="14" width="7" height="1"/>
+<rect class="b" x="12" y="14" width="1" height="1"/>
+<rect class="v" x="5" y="15" width="6" height="1"/>
+</svg>

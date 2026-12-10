@@ -21,11 +21,11 @@ func (s *Server) bugs(w http.ResponseWriter, r *http.Request) {
 		href:  func(b source.Bug) string { return "/bugs/view/" + b.Path },
 		empty: ui.EmptyState{Icon: ui.IconBug, Title: "No bugs match", Text: "Clear a filter to see more.", Action: ui.WithLink{Link: ui.Link{Label: "Clear filters", Href: "/bugs"}}},
 		columns: []column[source.Bug]{
-			{label: "ID", sort: "key", align: ui.Left{}, mobile: ui.WideOnly{}, cell: func(b source.Bug) ui.Component { return ui.Mono{Text: b.Key} }},
+			{label: "ID", sort: "key", align: ui.Left{}, mobile: ui.WideOnly{}, cell: bugIDCell},
 			{label: "Bug", sort: "title", align: ui.Left{}, mobile: ui.Always{}, cell: func(b source.Bug) ui.Component { return ui.Text{Strong: b.Title, Sub: b.Path} }},
 			{label: "Status", sort: "status", align: ui.Left{}, mobile: ui.Always{}, cell: func(b source.Bug) ui.Component { return statusTag(b.Status) }},
 			{label: "Severity", sort: "severity", align: ui.Left{}, mobile: ui.WideOnly{}, cell: func(b source.Bug) ui.Component { return severityTag(b.Severity) }},
-			{label: "Found", sort: "found", align: ui.Right{}, mobile: ui.WideOnly{}, cell: func(b source.Bug) ui.Component { return ui.Mono{Text: dateText(b.Found)} }},
+			{label: "Found", sort: "found", align: ui.Right{}, mobile: ui.WideOnly{}, cell: func(b source.Bug) ui.Component { return ui.PlainText{Text: dateText(b.Found)} }},
 		},
 	}
 	built, err := spec.build(result.Rows, r.URL.Query())
@@ -72,7 +72,7 @@ func (s *Server) bug(w http.ResponseWriter, r *http.Request) {
 	}})
 }
 
-func statusTag(status source.Status) ui.Tag {
+func statusTag(status source.Status) ui.Component {
 	name := board.StatusName(status)
 	switch status.(type) {
 	case source.StatusOpen:
@@ -83,21 +83,25 @@ func statusTag(status source.Status) ui.Tag {
 		return ui.Tag{Text: name, Tone: ui.Violet{}}
 	case source.StatusDeployed:
 		return ui.Tag{Text: name, Tone: ui.Green{}}
-	case source.StatusNotABug, source.StatusUnknown:
+	case source.StatusNotABug:
 		return ui.Tag{Text: name, Tone: ui.Neutral{}}
+	case source.StatusUnknown:
+		return ui.Blank{Label: "status not set"}
 	}
 	return ui.Tag{Text: name, Tone: ui.Neutral{}}
 }
 
-func severityTag(severity source.Severity) ui.Tag {
+func severityTag(severity source.Severity) ui.Component {
 	name := board.SeverityName(severity)
 	switch severity.(type) {
 	case source.SeverityHigh:
 		return ui.Tag{Text: name, Tone: ui.Red{}}
 	case source.SeverityMedium:
 		return ui.Tag{Text: name, Tone: ui.Amber{}}
-	case source.SeverityLow, source.SeverityUnknown:
+	case source.SeverityLow:
 		return ui.Tag{Text: name, Tone: ui.Neutral{}}
+	case source.SeverityUnknown:
+		return ui.Blank{Label: "severity not set"}
 	}
 	return ui.Tag{Text: name, Tone: ui.Neutral{}}
 }
@@ -109,4 +113,11 @@ func unreadableNote(source string, count int) ui.Component {
 	return ui.Card{Title: "Data quality", Action: ui.WithLink{Link: ui.Link{Label: "Open", Href: "/quality"}}, Body: []ui.Component{
 		ui.Notes{Icon: ui.IconWarning, Text: fmt.Sprintf("%d %s files could not be read.", count, source)},
 	}}
+}
+
+func bugIDCell(b source.Bug) ui.Component {
+	if board.IsBugID(b.Key) {
+		return ui.Mono{Text: b.Key}
+	}
+	return ui.Blank{Label: "no bug ID"}
 }

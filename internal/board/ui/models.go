@@ -427,6 +427,10 @@ type Text struct {
 
 type Mono struct{ Text string }
 
+type PlainText struct{ Text string }
+
+type Blank struct{ Label string }
+
 type Progress struct {
 	Value int
 	Max   int

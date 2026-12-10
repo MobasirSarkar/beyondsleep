@@ -51,4 +51,8 @@
 
 {{define "mono"}}<code>{{.Text}}</code>{{end}}
 
-{{define "progress"}}{{with progressBar .}}<svg class="prog {{.Class}}" viewBox="0 0 110 8" role="img" aria-label="{{$.Label}}"><rect class="track" width="110" height="8" rx="4"/><rect class="fill" width="{{.Width}}" height="8" rx="4"/></svg>{{end}}{{end}}
+{{define "plain-text"}}<span class="plain">{{.Text}}</span>{{end}}
+
+{{define "blank"}}<span class="blank" title="{{.Label}}"><span aria-hidden="true">—</span><span class="sr">{{.Label}}</span></span>{{end}}
+
+{{define "progress"}}{{with progressBar .}}<svg class="prog {{.Class}}" viewBox="0 0 110 8" role="img" aria-label="{{$.Label}}"><rect class="track" width="110" height="8"/><rect class="fill" width="{{.Width}}" height="8"/></svg>{{end}}{{end}}

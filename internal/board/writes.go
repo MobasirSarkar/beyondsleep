@@ -275,3 +275,7 @@ func demote(text string) string {
 	}
 	return strings.TrimSpace(strings.Join(out, "\n"))
 }
+
+func IsBugID(key string) bool {
+	return bugKeyParts.MatchString(key)
+}

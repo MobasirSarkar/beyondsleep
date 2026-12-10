@@ -16,15 +16,15 @@
 <body hx-boost="true">
 <a class="skip" href="#main">Skip to content</a>
 {{$slots := .Slots}}<div class="wrap"{{if .Live}} hx-ext="sse" sse-connect="{{.Live}}"{{end}}>
-<header class="nav">
-  <a class="logo" href="/" aria-label="Mission Board home">{{template "icon" (icon iconMoonLogo 20)}}Mission Board</a>
+<header class="nav"><div class="nav-in">
+  <a class="logo" href="/" aria-label="Beyond Sleep Mission Board, home"><img src="/assets/logo.svg" width="20" height="20" alt="">Beyond Sleep</a>
   {{render (index $slots 0)}}
   <div class="nav-end">
     <button class="icon-btn" type="button" data-palette aria-label="Search (Ctrl+K)">{{template "icon" (icon iconSearch 18)}}</button>
     {{render (index $slots 1)}}
     {{render (index $slots 2)}}
   </div>
-</header>
+</div></header>
 {{render (index $slots 3)}}
 <main id="main">
 {{render .Head}}
