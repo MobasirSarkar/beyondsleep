@@ -6,28 +6,22 @@ import (
 	"io"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/clock"
 	"github.com/MobasirSarkar/beyondsleep/internal/id"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
 )
 
 type statusOptions struct {
-	json        bool
-	since       string
-	nightStarts string
-	limit       int
+	json  bool
+	since string
+	limit int
 }
 
-const (
-	defaultNightStarts = "22:00"
-	defaultEventPage   = 500
-)
+const defaultEventPage = 500
 
 func (o *statusOptions) define(flags *flag.FlagSet) {
 	flags.BoolVar(&o.json, "json", false, "print a versioned JSON snapshot")
 	flags.StringVar(&o.since, "since", "", "only events after this event id")
-	flags.StringVar(&o.nightStarts, "night-starts", defaultNightStarts, "local HH:MM when a night begins")
 	flags.IntVar(&o.limit, "limit", defaultEventPage, "most events in one snapshot")
 }
 
@@ -36,10 +30,7 @@ func writeStatusJSON(ctx context.Context, reader *sqlite.Reader, view snapshot, 
 	if err != nil {
 		return err
 	}
-	nightStarts, err := clock.ParseTimeOfDay(options.nightStarts)
-	if err != nil {
-		return &UsageError{Message: "status: --night-starts: " + err.Error()}
-	}
+	nightStarts := view.settings.NightStart
 	size, err := sqlite.ParsePageSize(options.limit)
 	if err != nil {
 		return &UsageError{Message: "status: --limit: " + err.Error()}

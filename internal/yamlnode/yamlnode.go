@@ -42,6 +42,14 @@ func (e *Error) Unwrap() error {
 }
 
 func ParseDocument(raw string, allowed []string) (Map, error) {
+	return parseDocument(raw, func(n Node) (Map, error) { return n.Map(allowed) })
+}
+
+func ParseOpenDocument(raw string) (Map, error) {
+	return parseDocument(raw, Node.openMap)
+}
+
+func parseDocument(raw string, toMap func(Node) (Map, error)) (Map, error) {
 	var document yaml.Node
 	if err := yaml.Unmarshal([]byte(raw), &document); err != nil {
 		return Map{}, &Error{Path: "document", Err: errors.New(err.Error())}
@@ -52,7 +60,7 @@ func ParseDocument(raw string, allowed []string) (Map, error) {
 	if err := checkPlain(&document, "document", 0); err != nil {
 		return Map{}, err
 	}
-	return Node{path: "", node: document.Content[0]}.Map(allowed)
+	return toMap(Node{path: "", node: document.Content[0]})
 }
 
 func (m Map) Field(key string) Field {
@@ -92,13 +100,21 @@ func ParseText[T any](node Node, parse func(string) (T, error)) (T, error) {
 }
 
 func (n Node) Map(allowed []string) (Map, error) {
+	return n.mapOf(func(key string) bool { return slices.Contains(allowed, key) })
+}
+
+func (n Node) openMap() (Map, error) {
+	return n.mapOf(func(string) bool { return true })
+}
+
+func (n Node) mapOf(allowed func(string) bool) (Map, error) {
 	if n.node.Kind != yaml.MappingNode {
 		return Map{}, &Error{Path: n.path, Err: errors.New("use a mapping of keys and values")}
 	}
 	fields := make(map[string]*yaml.Node, len(n.node.Content)/2)
 	for index := 0; index+1 < len(n.node.Content); index += 2 {
 		key := n.node.Content[index].Value
-		if !slices.Contains(allowed, key) {
+		if !allowed(key) {
 			return Map{}, &Error{Path: join(n.path, key), Err: errors.New("unknown key")}
 		}
 		if _, duplicate := fields[key]; duplicate {
@@ -122,7 +138,7 @@ func (n Node) List() ([]Node, error) {
 
 const maxDepth = 8
 
-var standardTags = []string{"", "!!str", "!!int", "!!float", "!!bool", "!!null", "!!map", "!!seq"}
+var standardTags = []string{"", "!!str", "!!int", "!!float", "!!bool", "!!null", "!!timestamp", "!!map", "!!seq"}
 
 func checkPlain(node *yaml.Node, path string, depth int) error {
 	if depth > maxDepth {

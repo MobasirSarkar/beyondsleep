@@ -28,12 +28,12 @@ func TestStatusJSONReadsTheEngineDatabase(t *testing.T) {
 	}
 	t.Chdir(t.TempDir())
 	config := "beyond.yaml"
-	if err := os.WriteFile(config, []byte("timezone: Asia/Kolkata\nrepos:\n  - name: api\n    github: o/api\n"), 0o600); err != nil {
+	if err := os.WriteFile(config, []byte("timezone: Asia/Kolkata\nnight:\n  start: \"21:30\"\nrepos:\n  - name: api\n    github: o/api\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	var out bytes.Buffer
-	if err := run(t.Context(), []string{"status", "--config", config, "--json", "--night-starts", "21:30"}, &out); err != nil {
+	if err := run(t.Context(), []string{"status", "--config", config, "--json"}, &out); err != nil {
 		t.Fatal(err)
 	}
 	var snapshot status.Snapshot
@@ -47,7 +47,7 @@ func TestStatusJSONReadsTheEngineDatabase(t *testing.T) {
 		t.Fatalf("series: %d nights, %d hours", len(snapshot.Series.Nights), len(snapshot.Series.Hours))
 	}
 
-	for _, bad := range [][]string{{"--since", "not-an-id"}, {"--night-starts", "9pm"}, {"--limit", "0"}} {
+	for _, bad := range [][]string{{"--since", "not-an-id"}, {"--limit", "0"}} {
 		err := run(t.Context(), append([]string{"status", "--config", config, "--json"}, bad...), &bytes.Buffer{})
 		if _, usage := errors.AsType[*UsageError](err); !usage {
 			t.Errorf("%v: got %v, want *UsageError", bad, err)

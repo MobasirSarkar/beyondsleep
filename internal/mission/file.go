@@ -2,12 +2,12 @@ package mission
 
 import (
 	"fmt"
-	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/boss"
 	"github.com/MobasirSarkar/beyondsleep/internal/clock"
+	"github.com/MobasirSarkar/beyondsleep/internal/frontmatter"
 	"github.com/MobasirSarkar/beyondsleep/internal/money"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 )
@@ -90,17 +90,15 @@ func Parse(request ParseRequest) (File, error) {
 	}, nil
 }
 
-const frontMatterFence = "---"
-
 func splitFrontMatter(raw string) (string, string, error) {
-	normalized := strings.ReplaceAll(raw, "\r\n", "\n")
-	rest, opened := strings.CutPrefix(normalized, frontMatterFence+"\n")
-	if !opened {
-		return "", "", &FileError{Part: "front matter", Err: fmt.Errorf("the file must start with a --- line")}
-	}
-	head, body, closed := strings.Cut(rest, "\n"+frontMatterFence+"\n")
-	if !closed {
+	document, err := frontmatter.Split(raw)
+	if err != nil {
 		return "", "", &FileError{Part: "front matter", Err: fmt.Errorf("no closing --- line")}
 	}
-	return head, body, nil
+	switch d := document.(type) {
+	case frontmatter.WithFrontMatter:
+		return d.Head, d.Body, nil
+	case frontmatter.Plain:
+	}
+	return "", "", &FileError{Part: "front matter", Err: fmt.Errorf("the file must start with a --- line")}
 }
