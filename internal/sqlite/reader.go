@@ -13,7 +13,7 @@ type Reader struct{ db *sql.DB }
 
 const missionColumnsSQL = `m.id, m.slug, m.repo, m.base, m.title, m.why, m.done_when, m.context, m.extra,
 	m.deadline, m.budget, m.pace, m.bosses, m.lives_start, m.lives_left, m.state, m.state_data, m.version,
-	COALESCE(r.run_id, ''), COALESCE(r.session_id, ''), COALESCE(r.kind, ''), COALESCE(r.started_at, '')`
+	COALESCE(r.run_id, ''), COALESCE(r.session_id, ''), COALESCE(r.kind, ''), COALESCE(r.started_at, ''), COALESCE(r.slot, 0)`
 
 const missionFromSQL = ` FROM missions m LEFT JOIN open_runs r ON r.mission_id = m.id`
 
@@ -86,7 +86,7 @@ type scanner interface {
 type missionRow struct {
 	id, stateTag, stateData                 string
 	runID, sessionID, runKind, runStartedAt string
-	livesStart, livesLeft, version          int64
+	livesStart, livesLeft, version, runSlot int64
 	columns                                 missionColumns
 }
 
@@ -95,7 +95,7 @@ func scanMission(source scanner) (Mission, error) {
 	c := &row.columns
 	err := source.Scan(&row.id, &c.slug, &c.repo, &c.base, &c.title, &c.why, &c.doneWhen, &c.context, &c.extra,
 		&c.deadline, &c.budget, &c.pace, &c.bosses, &row.livesStart, &row.livesLeft, &row.stateTag, &row.stateData, &row.version,
-		&row.runID, &row.sessionID, &row.runKind, &row.runStartedAt)
+		&row.runID, &row.sessionID, &row.runKind, &row.runStartedAt, &row.runSlot)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Mission{}, err
 	}
@@ -157,7 +157,11 @@ func decodeOpenRun(row missionRow) (Run, error) {
 	if err != nil {
 		return nil, err
 	}
-	return OpenRun{Run: run, Session: session, Kind: kind, Started: started}, nil
+	slot, err := decodeSlot(row.runSlot)
+	if err != nil {
+		return nil, err
+	}
+	return OpenRun{Run: run, Session: session, Kind: kind, Slot: slot, Started: started}, nil
 }
 
 //sumtype:decl

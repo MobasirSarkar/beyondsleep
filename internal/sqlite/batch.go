@@ -27,6 +27,7 @@ type Change struct {
 	Expected  Version
 	State     engine.State
 	LivesLeft mission.Lives
+	Cause     engine.Observation
 	At        time.Time
 }
 
@@ -35,6 +36,7 @@ type RunStart struct {
 	Mission id.Mission
 	Session id.Session
 	Kind    RunKind
+	Slot    PlayerSlot
 	At      time.Time
 }
 

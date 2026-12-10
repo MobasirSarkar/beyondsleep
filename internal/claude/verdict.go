@@ -10,9 +10,9 @@ import (
 //sumtype:decl
 type Verdict interface{ isVerdict() }
 
-type VerdictPassed struct{}
+type VerdictPassed struct{ Goals mission.Goals }
 
-type VerdictFailed struct{ Unmet mission.DoneWhen }
+type VerdictFailed struct{ Goals mission.Goals }
 
 func (VerdictPassed) isVerdict() {}
 func (VerdictFailed) isVerdict() {}
@@ -48,7 +48,7 @@ func judge(lines []verdictLine, doneWhen mission.DoneWhen) (Verdict, error) {
 		return nil, &VerdictError{Reason: fmt.Sprintf("judged %d lines, the mission has %d", len(lines), len(doneWhen))}
 	}
 	seen := make(map[int]struct{}, len(lines))
-	var unmet mission.DoneWhen
+	goals := make(mission.Goals, len(doneWhen))
 	for _, line := range lines {
 		if line.Index < 0 || line.Index >= len(doneWhen) {
 			return nil, &VerdictError{Reason: fmt.Sprintf("line index %d is out of range", line.Index)}
@@ -57,16 +57,24 @@ func judge(lines []verdictLine, doneWhen mission.DoneWhen) (Verdict, error) {
 			return nil, &VerdictError{Reason: fmt.Sprintf("line %d judged twice", line.Index)}
 		}
 		seen[line.Index] = struct{}{}
-		switch line.Verdict {
-		case "met":
-		case "unmet":
-			unmet = append(unmet, doneWhen[line.Index])
-		default:
-			return nil, &VerdictError{Reason: fmt.Sprintf("unknown verdict %q", line.Verdict)}
+		result, err := goalResult(line.Verdict)
+		if err != nil {
+			return nil, err
 		}
+		goals[line.Index] = mission.GoalVerdict{Goal: doneWhen[line.Index], Result: result, Evidence: mission.NewEvidence(line.Evidence)}
 	}
-	if len(unmet) == 0 {
-		return VerdictPassed{}, nil
+	if len(goals.Unmet()) == 0 {
+		return VerdictPassed{Goals: goals}, nil
 	}
-	return VerdictFailed{Unmet: unmet}, nil
+	return VerdictFailed{Goals: goals}, nil
+}
+
+func goalResult(verdict string) (mission.GoalResult, error) {
+	switch verdict {
+	case "met":
+		return mission.GoalMet{}, nil
+	case "unmet":
+		return mission.GoalUnmet{}, nil
+	}
+	return nil, &VerdictError{Reason: fmt.Sprintf("unknown verdict %q", verdict)}
 }

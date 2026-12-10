@@ -24,8 +24,13 @@ type Store struct {
 //go:embed schema.sql
 var schema string
 
+//go:embed migrate_v2.sql
+var migrateV2 string
+
+var upgrades = map[int]string{1: migrateV2}
+
 const (
-	schemaVersion   = 1
+	schemaVersion   = 2
 	readConnections = 4
 	databaseMode    = 0o600
 	busyTimeoutMS   = 5000
@@ -70,8 +75,12 @@ func OpenReader(ctx context.Context, path string) (*Reader, func() error, error)
 	if err != nil {
 		return nil, nil, &StoreError{Operation: "open reader", Err: err}
 	}
-	if err := db.PingContext(ctx); err != nil {
+	var current int
+	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&current); err != nil {
 		return nil, nil, errors.Join(&StoreError{Operation: "open reader", Err: err}, db.Close())
+	}
+	if current != schemaVersion {
+		return nil, nil, errors.Join(&StoreError{Operation: "open reader", Err: fmt.Errorf("database schema %d does not match this engine (%d); restart beyond serve to upgrade it", current, schemaVersion)}, db.Close())
 	}
 	return &Reader{db: db}, db.Close, nil
 }
@@ -123,17 +132,29 @@ func migrate(ctx context.Context, db *sql.DB) error {
 		return nil
 	case current > schemaVersion:
 		return &StoreError{Operation: "migrate", Err: fmt.Errorf("database schema %d is newer than this engine (%d)", current, schemaVersion)}
+	case current == 0:
+		return applySchema(ctx, db, []string{schema})
 	}
-	return applySchema(ctx, db)
+	steps := make([]string, 0, schemaVersion-current)
+	for from := current; from < schemaVersion; from++ {
+		step, known := upgrades[from]
+		if !known {
+			return &StoreError{Operation: "migrate", Err: fmt.Errorf("no upgrade from schema %d", from)}
+		}
+		steps = append(steps, step)
+	}
+	return applySchema(ctx, db, steps)
 }
 
-func applySchema(ctx context.Context, db *sql.DB) error {
+func applySchema(ctx context.Context, db *sql.DB, steps []string) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return &StoreError{Operation: "migrate", Err: err}
 	}
-	if _, err := tx.ExecContext(ctx, schema); err != nil {
-		return errors.Join(&StoreError{Operation: "migrate", Err: err}, tx.Rollback())
+	for _, step := range steps {
+		if _, err := tx.ExecContext(ctx, step); err != nil {
+			return errors.Join(&StoreError{Operation: "migrate", Err: err}, tx.Rollback())
+		}
 	}
 	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
 		return errors.Join(&StoreError{Operation: "migrate", Err: err}, tx.Rollback())

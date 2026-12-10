@@ -33,6 +33,7 @@ type Server struct {
 type activeRun struct {
 	run    id.Run
 	kind   sqlite.RunKind
+	slot   sqlite.PlayerSlot
 	token  RunToken
 	cancel context.CancelFunc
 }

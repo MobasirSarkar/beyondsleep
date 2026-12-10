@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -69,14 +70,83 @@ func TestFullLifecycleEndsInWon(t *testing.T) {
 	}
 }
 
+func TestHistoryKeepsWhyEachChangeHappened(t *testing.T) {
+	h := newHarness(t, 2)
+	h.addMission(t, "history")
+	h.players.next = []func(claude.Invocation) claude.Result{finished, finished, verdict(`[{"index":0,"verdict":"unmet","evidence":"no mail"},{"index":1,"verdict":"met","evidence":"green"}]`)}
+	h.ci.pullRequest = engine.PullRequestOpened{PR: mustPR(t, 5), Head: sha("a")}
+	h.step(t, "Playing")
+	h.step(t, "WaitingCI")
+	h.ci.checks = github.CIFailed{Head: sha("a"), Checks: []github.FailedCheck{{Name: "lint"}}}
+	h.step(t, "Playing")
+	h.step(t, "WaitingCI")
+	h.ci.checks = github.CIPassed{Head: sha("b")}
+	h.step(t, "Checkpoint")
+	h.step(t, "Playing")
+
+	size, _ := sqlite.ParsePageSize(50)
+	page, err := h.store.Reader.EventsAfter(t.Context(), sqlite.FromStart{}, size)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kinds []string
+	var red engine.CIRed
+	var failed engine.CheckpointFailed
+	for _, event := range page.Events {
+		observed, isObserved := event.Cause.(sqlite.Observed)
+		if !isObserved {
+			kinds = append(kinds, fmt.Sprintf("%T", event.Cause))
+			continue
+		}
+		kinds = append(kinds, fmt.Sprintf("%T", observed.Observation))
+		if o, isRed := observed.Observation.(engine.CIRed); isRed {
+			red = o
+		}
+		if o, isFailed := observed.Observation.(engine.CheckpointFailed); isFailed {
+			failed = o
+		}
+	}
+	want := []string{"sqlite.MissionQueued", "engine.SlotOpen", "engine.PlayerExited", "engine.CIRed", "engine.PlayerExited", "engine.CIGreen", "engine.CheckpointFailed"}
+	if !slices.Equal(kinds, want) {
+		t.Fatalf("event causes:\n got %v\nwant %v", kinds, want)
+	}
+	if len(red.Checks) != 1 || red.Checks[0].String() != "lint" {
+		t.Errorf("CI red keeps the failing check: got %v", red.Checks)
+	}
+	if len(failed.Goals) != 2 || failed.Goals[0].Evidence.String() != "no mail" {
+		t.Errorf("checkpoint keeps every goal with evidence: got %+v", failed.Goals)
+	}
+}
+
+func TestEachPlayerGetsItsOwnSlot(t *testing.T) {
+	h := newHarness(t, 2)
+	h.addMission(t, "first")
+	h.addMission(t, "second")
+	h.players.block = make(chan struct{})
+
+	h.server.tick(t.Context())
+	slots := map[int64]string{}
+	for _, slug := range []string{"first", "second"} {
+		open, isOpen := h.mission(t, slug).Run.(sqlite.OpenRun)
+		if player, hasSlot := open.Slot.(sqlite.PlayerSlot); isOpen && hasSlot {
+			slots[player.Int64()] = slug
+		}
+	}
+	close(h.players.block)
+	h.server.players.Wait()
+	if len(slots) != 2 || slots[1] == "" || slots[2] == "" {
+		t.Fatalf("two players need slots 1 and 2: got %v", slots)
+	}
+}
+
 func TestRestartResumesALostPlayerAndClosesItsOpenRun(t *testing.T) {
 	h := newHarness(t, 2)
 	missionID := h.addMission(t, "lost")
 	current := h.mission(t, "lost")
 	session := id.New[id.Session]()
 	h.commit(t, sqlite.Batch{
-		Changes:   []sqlite.Change{{Mission: missionID, Expected: current.Version, State: engine.Playing{Session: session, Since: time.Now()}, LivesLeft: current.LivesLeft, At: time.Now()}},
-		RunStarts: []sqlite.RunStart{{Run: id.New[id.Run](), Mission: missionID, Session: session, Kind: sqlite.PlayRun{}, At: time.Now()}},
+		Changes:   []sqlite.Change{{Mission: missionID, Expected: current.Version, State: engine.Playing{Session: session, Since: time.Now()}, LivesLeft: current.LivesLeft, Cause: engine.SlotOpen{Session: session}, At: time.Now()}},
+		RunStarts: []sqlite.RunStart{{Run: id.New[id.Run](), Mission: missionID, Session: session, Kind: sqlite.PlayRun{}, Slot: slotOne, At: time.Now()}},
 	})
 	h.players.next = []func(claude.Invocation) claude.Result{finished}
 
@@ -341,3 +411,11 @@ func text(t *testing.T, raw string) mission.Text {
 	}
 	return parsed
 }
+
+var slotOne = func() sqlite.PlayerSlot {
+	slot, err := sqlite.ParseSlot(1)
+	if err != nil {
+		panic(err)
+	}
+	return slot
+}()

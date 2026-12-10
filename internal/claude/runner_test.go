@@ -160,9 +160,16 @@ func TestVerdict(t *testing.T) {
 			t.Errorf("%s: got %s, want %s", raw, got, want)
 		}
 	}
-	failed, _ := claude.ParseVerdict(claude.StructuredOutput{JSON: []byte(`{"lines":[{"index":1,"verdict":"unmet","evidence":"y"},{"index":0,"verdict":"met","evidence":"x"}]}`)}, doneWhen)
-	if unmet := failed.(claude.VerdictFailed).Unmet; len(unmet) != 1 || unmet[0].String() != "CI green" {
+	failed, _ := claude.ParseVerdict(claude.StructuredOutput{JSON: []byte(`{"lines":[{"index":1,"verdict":"unmet","evidence":"no run\u202e"},{"index":0,"verdict":"met","evidence":"x"}]}`)}, doneWhen)
+	goals := failed.(claude.VerdictFailed).Goals
+	if unmet := goals.Unmet(); len(unmet) != 1 || unmet[0].String() != "CI green" {
 		t.Errorf("unmet lines come from the mission, by index: got %v", unmet)
+	}
+	if len(goals) != 2 || goals[0].Goal.String() != "digest sent" || goals[1].Evidence.String() != "no run?" {
+		t.Errorf("every goal keeps its line in mission order and its evidence made printable: got %+v", goals)
+	}
+	if _, met := goals[0].Result.(mission.GoalMet); !met {
+		t.Errorf("goal 0: got %T, want mission.GoalMet", goals[0].Result)
 	}
 	rejected := []string{
 		`{"lines":[{"index":0,"verdict":"met","evidence":"x"}]}`,

@@ -23,17 +23,18 @@ type PlayerExited struct {
 type CIPending struct{}
 
 type CIRed struct {
-	Head repo.CommitSHA
-	Log  CILog
+	Head   repo.CommitSHA
+	Checks FailedChecks
+	Log    CILog
 }
 
 type CIGreen struct{ Head repo.CommitSHA }
 
 type CheckpointActive struct{}
 
-type CheckpointPassed struct{}
+type CheckpointPassed struct{ Goals mission.Goals }
 
-type CheckpointFailed struct{ Unmet mission.DoneWhen }
+type CheckpointFailed struct{ Goals mission.Goals }
 
 type PlayerLost struct{}
 

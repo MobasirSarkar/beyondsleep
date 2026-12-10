@@ -32,10 +32,16 @@ type snapshot struct {
 }
 
 func statusCommand(ctx context.Context, args []string, out io.Writer) error {
-	view, err := readSnapshot(ctx, commandStatus, args)
-	if err != nil {
-		return err
-	}
+	var options statusOptions
+	return withSnapshot(ctx, commandStatus, args, options.define, func(reader *sqlite.Reader, view snapshot) error {
+		if options.json {
+			return writeStatusJSON(ctx, reader, view, options, out)
+		}
+		return writeStatusText(view, out)
+	})
+}
+
+func writeStatusText(view snapshot, out io.Writer) error {
 	zone := view.settings.Zone.Location()
 	for _, current := range view.missions {
 		line := fmt.Sprintf("%-28s %-11s lives %s  by %s  %s\n",
@@ -53,10 +59,12 @@ func statusCommand(ctx context.Context, args []string, out io.Writer) error {
 }
 
 func recapCommand(ctx context.Context, args []string, out io.Writer) error {
-	view, err := readSnapshot(ctx, commandRecap, args)
-	if err != nil {
-		return err
-	}
+	return withSnapshot(ctx, commandRecap, args, func(*flag.FlagSet) {}, func(_ *sqlite.Reader, view snapshot) error {
+		return writeRecap(view, out)
+	})
+}
+
+func writeRecap(view snapshot, out io.Writer) error {
 	now := time.Now()
 	var recent []sqlite.Mission
 	for _, current := range view.missions {
@@ -69,28 +77,32 @@ func recapCommand(ctx context.Context, args []string, out io.Writer) error {
 	})
 }
 
-func readSnapshot(ctx context.Context, name string, args []string) (snapshot, error) {
+func withSnapshot(ctx context.Context, name string, args []string, extra func(*flag.FlagSet), use func(*sqlite.Reader, snapshot) error) error {
 	var configPath string
 	if _, err := parseFlags(name, args, func(flags *flag.FlagSet) {
 		flags.StringVar(&configPath, "config", defaultConfig, "path to beyond.yaml")
+		extra(flags)
 	}); err != nil {
-		return snapshot{}, err
+		return err
 	}
 	settings, err := loadConfig(configPath)
 	if err != nil {
-		return snapshot{}, err
+		return err
 	}
 	folder, err := stateFolder()
 	if err != nil {
-		return snapshot{}, err
+		return err
 	}
 	reader, closeReader, err := sqlite.OpenReader(ctx, filepath.Join(folder, databaseName))
 	if err != nil {
-		return snapshot{}, err
+		return err
 	}
 	view, err := readFrom(ctx, reader)
-	view.settings = settings
-	return view, errors.Join(err, closeReader())
+	if err == nil {
+		view.settings = settings
+		err = use(reader, view)
+	}
+	return errors.Join(err, closeReader())
 }
 
 func readFrom(ctx context.Context, reader *sqlite.Reader) (snapshot, error) {

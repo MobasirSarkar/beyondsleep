@@ -47,3 +47,10 @@ func encodeCost(cost Cost) (string, error) {
 	}
 	return "", &StoreError{Operation: "encode cost", Err: fmt.Errorf("unknown cost %T", cost)}
 }
+
+func decodeSlot(number int64) (Slot, error) {
+	if number == 0 {
+		return NoSlot{}, nil
+	}
+	return ParseSlot(number)
+}

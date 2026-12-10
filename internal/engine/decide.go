@@ -150,12 +150,12 @@ func decideCheckpoint(state Checkpoint, in Input) (Decision, error) {
 func afterCheckpointFailed(state Checkpoint, failed CheckpointFailed, in Input) (Decision, error) {
 	switch use := in.Lives.Use().(type) {
 	case mission.LivesLeft:
-		resume := ResumePlayer{Session: state.Session, Message: CheckpointUnmet{Unmet: failed.Unmet}}
+		resume := ResumePlayer{Session: state.Session, Message: CheckpointUnmet{Unmet: failed.Goals.Unmet()}}
 		decision := move(in, Playing{Session: state.Session, Since: in.Now}, resume)
 		decision.Lives = use.Lives
 		return decision, nil
 	case mission.OutOfLives:
-		return move(in, Failed{PR: state.PR, Unmet: failed.Unmet}), nil
+		return move(in, Failed{PR: state.PR, Unmet: failed.Goals.Unmet()}), nil
 	}
 	return Decision{}, unexpected(in)
 }

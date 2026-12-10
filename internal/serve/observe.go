@@ -103,7 +103,7 @@ func (s *Server) observeCI(ctx context.Context, current sqlite.Mission) (engine.
 	case github.CIPassed:
 		return engine.CIGreen{Head: ci.Head}, nil
 	case github.CIFailed:
-		return engine.CIRed{Head: ci.Head, Log: engine.NewCILog(s.failedLog(ctx, current, ci))}, nil
+		return engine.CIRed{Head: ci.Head, Checks: failedChecks(ci), Log: engine.NewCILog(s.failedLog(ctx, current, ci))}, nil
 	}
 	return nil, fmt.Errorf("serve: unknown CI status %T", status)
 }
@@ -144,9 +144,17 @@ func (s *Server) observeCheckpoint(current sqlite.Mission, completed map[id.Miss
 	}
 	switch v := verdict.(type) {
 	case claude.VerdictPassed:
-		return engine.CheckpointPassed{}
+		return engine.CheckpointPassed{Goals: v.Goals}
 	case claude.VerdictFailed:
-		return engine.CheckpointFailed{Unmet: v.Unmet}
+		return engine.CheckpointFailed{Goals: v.Goals}
 	}
 	return engine.CheckpointLost{}
+}
+
+func failedChecks(failed github.CIFailed) engine.FailedChecks {
+	checks := make(engine.FailedChecks, 0, len(failed.Checks))
+	for _, check := range failed.Checks {
+		checks = append(checks, engine.NewCheckName(check.Name))
+	}
+	return checks
 }
