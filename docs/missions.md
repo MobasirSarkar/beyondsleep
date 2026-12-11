@@ -109,6 +109,16 @@ The same Claude session continues in the same worktree, with your note. It spend
 
 A mission stuck on its budget needs more: `beyond resume --budget 60 <mission> "<note>"` sets a new total, which must be more than the current one. The flag goes before the mission name.
 
+## Marking a mission done by hand
+
+When a mission's work lands without Beyond, for example you finished it yourself and merged its pull request, close the mission:
+
+```sh
+beyond done --pr 470 phoenix-tests-1-design "finished by hand and merged"
+```
+
+Beyond checks on GitHub that the pull request is merged and comes from the mission's branch, `beyond/<mission>`. Then it stops any running player or checkpoint and sets the mission to `won` with that pull request. Lives, budget and the deadline do not matter. A mission that already ended cannot be marked done.
+
 Never resume a player's Claude session by hand. Beyond cannot see that session, so the board keeps saying stuck. `beyond resume` refuses while any process other than a shell works in the mission worktree, and names it.
 
 ## What the player receives

@@ -53,6 +53,8 @@ func causeRow(observation engine.Observation) (string, causeData, error) {
 		return "checkpoint_lost", causeData{}, nil
 	case engine.ResumeAsked:
 		return "resume_asked", causeData{Session: o.Session.String(), Note: o.Note.String(), Budget: o.Budget.String()}, nil
+	case engine.DoneAsked:
+		return "done_asked", causeData{PR: o.PR.Int64(), Head: o.Head.String(), Note: o.Note.String()}, nil
 	}
 	return "", causeData{}, &StoreError{Operation: "encode cause", Err: fmt.Errorf("unknown observation %T", observation)}
 }
@@ -157,6 +159,8 @@ func decodeObservation(tag string, data causeData) (engine.Observation, error) {
 		return engine.CheckpointLost{}, nil
 	case "resume_asked":
 		return decodeResumeAsked(data)
+	case "done_asked":
+		return decodeDoneAsked(data)
 	}
 	return nil, fmt.Errorf("unknown cause %q", tag)
 }
@@ -229,4 +233,17 @@ func decodeResumeAsked(data causeData) (engine.Observation, error) {
 	}
 	budget, err := money.ParseCost(data.Budget)
 	return engine.ResumeAsked{Session: session, Note: note, Budget: budget}, err
+}
+
+func decodeDoneAsked(data causeData) (engine.Observation, error) {
+	pr, err := repo.ParsePRNumber(data.PR)
+	if err != nil {
+		return nil, err
+	}
+	head, err := repo.ParseCommitSHA(data.Head)
+	if err != nil {
+		return nil, err
+	}
+	note, err := mission.ParseText(data.Note)
+	return engine.DoneAsked{PR: pr, Head: head, Note: note}, err
 }

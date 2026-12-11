@@ -2,8 +2,10 @@ package engine_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
@@ -95,5 +97,33 @@ func TestResumeNeedsBudgetLeft(t *testing.T) {
 	in.Left = mustUSD("1")
 	if decision, err := engine.Decide(in); err != nil || summary(decision) != "Playing [ResumePlayer]" {
 		t.Fatalf("got %s, %v", summary(decision), err)
+	}
+}
+
+func TestDoneEndsAnyLiveMissionWithoutALife(t *testing.T) {
+	asked := engine.DoneAsked{PR: pr, Head: headB}
+	cases := map[string]struct {
+		state engine.State
+		want  string
+	}{
+		"queued":     {engine.Queued{Since: now}, "Won []"},
+		"playing":    {engine.Playing{Session: session, Since: now}, "Won [StopPlayer]"},
+		"waiting":    {engine.WaitingCI{Session: session, PR: pr, Head: headA}, "Won []"},
+		"checkpoint": {engine.Checkpoint{Session: session, PR: pr, Head: headA}, "Won [StopCheckpoint]"},
+		"stuck":      {engine.Stuck{Reason: engine.StuckDeadline{At: now}}, "Won []"},
+	}
+	for name, tc := range cases {
+		in := input(tc.state, asked)
+		in.Deadline = mission.NewDeadline(now.Add(-time.Minute))
+		in.Left = mustUSD("0")
+		decision, err := engine.Decide(in)
+		if err != nil || summary(decision) != tc.want || decision.Lives != in.Lives {
+			t.Errorf("%s: got %s, %v; want %s with lives kept", name, summary(decision), err, tc.want)
+		}
+	}
+	for _, ended := range []engine.State{engine.Won{PR: pr, Head: headA}, engine.Failed{PR: pr}} {
+		if _, err := engine.Decide(input(ended, asked)); !strings.Contains(fmt.Sprint(err), "already ended") {
+			t.Errorf("%T: got %v, want already ended", ended, err)
+		}
 	}
 }

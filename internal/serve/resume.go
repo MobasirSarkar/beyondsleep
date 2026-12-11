@@ -13,20 +13,30 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
-// The serve loop owns running players, so a resume is handed to it. If the loop
-// is busy with a tick, nothing happens and the owner is told to try again.
-func (s *Server) askResume(ctx context.Context, request resumeRequest) Response {
-	ask := resumeAsk{request: request, reply: make(chan Response, 1)}
-	wait := time.NewTimer(resumeWait)
+// The serve loop owns running players, so an owner's request is handed to it.
+// If the loop is busy with a tick, nothing happens and the owner is told to try again.
+func (s *Server) askLoop(ctx context.Context, request ownerRequest) Response {
+	ask := ownerAsk{request: request, reply: make(chan Response, 1)}
+	wait := time.NewTimer(askWait)
 	defer wait.Stop()
 	select {
-	case s.resumes <- ask:
+	case s.asks <- ask:
 		return <-ask.reply
 	case <-wait.C:
 		return failure("beyond serve is busy with a tick; try again in a minute")
 	case <-ctx.Done():
 		return failure("beyond serve is stopping")
 	}
+}
+
+func (s *Server) handleOwner(ctx context.Context, request ownerRequest) Response {
+	switch r := request.(type) {
+	case resumeRequest:
+		return s.resume(ctx, r)
+	case doneRequest:
+		return s.done(ctx, r)
+	}
+	return failure("unknown request")
 }
 
 func (s *Server) resume(ctx context.Context, request resumeRequest) Response {

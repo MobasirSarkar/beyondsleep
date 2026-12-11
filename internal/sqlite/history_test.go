@@ -159,6 +159,12 @@ func TestVersionOneDatabaseUpgradesInPlace(t *testing.T) {
 	if err := sqlite.ExecForTest(t.Context(), store, "UPDATE events SET cause = 'resume_asked'"); err != nil {
 		t.Fatalf("an upgraded database must accept the resume cause: %v", err)
 	}
+	if err := sqlite.ExecForTest(t.Context(), store, "UPDATE events SET cause = 'done_asked'"); err != nil {
+		t.Fatalf("an upgraded database must accept the done cause: %v", err)
+	}
+	if err := sqlite.ExecForTest(t.Context(), store, "UPDATE events SET cause = 'resume_asked'"); err != nil {
+		t.Fatal(err)
+	}
 	orphan := "INSERT INTO events (id, mission_id, at, from_state, to_state) VALUES ('" + id.New[id.Event]().String() + "', '" + id.New[id.Mission]().String() + "', '2026-12-02T00:00:00Z', 'new', 'queued')"
 	for range 8 {
 		if err := sqlite.ExecForTest(t.Context(), store, orphan); err == nil {

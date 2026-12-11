@@ -78,6 +78,8 @@ type MissingDeadlineError struct{ State State }
 
 type NotResumableError struct{ Why string }
 
+type NotDoneError struct{ Why string }
+
 //sumtype:decl
 type Observation interface{ isObservation() }
 
@@ -116,6 +118,14 @@ type ResumeAsked struct {
 	Session id.Session
 	Note    mission.Text
 	Budget  money.USD
+}
+
+// DoneAsked carries a pull request the owner merged by hand. Serve checks on
+// GitHub that it is merged and comes from the mission's branch.
+type DoneAsked struct {
+	PR   repo.PRNumber
+	Head repo.CommitSHA
+	Note mission.Text
 }
 
 //sumtype:decl

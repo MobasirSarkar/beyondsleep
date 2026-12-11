@@ -54,6 +54,8 @@ func observedCause(observation engine.Observation) (Cause, error) {
 		return Cause{Kind: "checkpoint_lost"}, nil
 	case engine.ResumeAsked:
 		return Cause{Kind: "resume_asked", Session: o.Session.String()}, nil
+	case engine.DoneAsked:
+		return Cause{Kind: "done_asked", PR: o.PR.Int64(), Head: o.Head.String()}, nil
 	}
 	return Cause{}, fmt.Errorf("status: unknown observation %T", observation)
 }

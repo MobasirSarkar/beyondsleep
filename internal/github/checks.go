@@ -11,6 +11,9 @@ import (
 
 var actionsRunURL = regexp.MustCompile(`^https://github\.com/[^/]+/[^/]+/actions/runs/([0-9]{1,20})(/|$)`)
 
+func (PRMerged) isPRState()    {}
+func (PRNotMerged) isPRState() {}
+
 func (CIPending) isCIStatus() {}
 func (CIFailed) isCIStatus()  {}
 func (CIPassed) isCIStatus()  {}

@@ -155,6 +155,8 @@ func causeText(event status.Event) string {
 		return "the checkpoint process was lost" + lives
 	case "resume_asked":
 		return "resumed by hand after the setup was fixed" + lives
+	case "done_asked":
+		return fmt.Sprintf("marked done by hand: PR #%d merged", cause.PR) + lives
 	}
 	return strings.ReplaceAll(cause.Kind, "_", " ") + lives
 }

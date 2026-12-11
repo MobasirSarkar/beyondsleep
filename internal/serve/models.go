@@ -42,13 +42,14 @@ const (
 	maxPerCaller   = 4
 	requestWait    = 2 * time.Second
 	acceptBackoff  = time.Second
-	resumeWait     = 5 * time.Second
+	askWait        = 5 * time.Second
 )
 
 const (
 	KindStart  = "start"
 	KindBug    = "bug"
 	KindResume = "resume"
+	KindDone   = "done"
 	StatusOK   = "ok"
 	StatusErr  = "error"
 
@@ -105,6 +106,7 @@ type CI interface {
 	Checks(ctx context.Context, fullName repo.FullName, pr repo.PRNumber) (github.CIStatus, error)
 	FailedLog(ctx context.Context, fullName repo.FullName, run github.ActionsRun) (string, error)
 	DefaultBranch(ctx context.Context, fullName repo.FullName) (repo.Branch, error)
+	PRState(ctx context.Context, fullName repo.FullName, pr repo.PRNumber) (github.PRState, error)
 }
 
 type MissionSource interface {
@@ -180,7 +182,7 @@ type Server struct {
 	tokens   *tokenBook
 	running  map[id.Mission]activeRun
 	finished chan finishedRun
-	resumes  chan resumeAsk
+	asks     chan ownerAsk
 	players  sync.WaitGroup
 	refused  map[intake.FileName]intake.BlobID
 	problem  string
@@ -227,9 +229,20 @@ type keepBudget struct{}
 
 type raiseBudget struct{ total money.USD }
 
-type resumeAsk struct {
-	request resumeRequest
+// Requests that change a mission's state go through the serve loop.
+//
+//sumtype:decl
+type ownerRequest interface{ isOwnerRequest() }
+
+type ownerAsk struct {
+	request ownerRequest
 	reply   chan Response
+}
+
+type doneRequest struct {
+	slug mission.Slug
+	pr   repo.PRNumber
+	note mission.Text
 }
 
 type callerCounts struct {
@@ -272,6 +285,7 @@ type Request struct {
 	Problem string `json:"problem,omitzero"`
 	Note    string `json:"note,omitzero"`
 	Budget  string `json:"budget,omitzero"`
+	PR      int64  `json:"pr,omitzero"`
 }
 
 type Response struct {
