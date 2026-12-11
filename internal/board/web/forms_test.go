@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"fmt"
 	"html"
 	"net/http"
 	"net/http/httptest"
@@ -110,6 +111,41 @@ func TestDraftFromBugLandsOnBase(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(filepath.Dir(draft)); len(entries) != 1 {
 		t.Errorf("only one draft may exist: %d", len(entries))
+	}
+}
+
+func TestDraftsOpenAndPage(t *testing.T) {
+	server, _, _, dir := writableFixture(t)
+	drafts := filepath.Join(dir, "workspace", "ms", "missions")
+	if err := os.MkdirAll(drafts, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for n := range 12 {
+		text := fmt.Sprintf("---\nrepo: api\n---\n# Draft %02d\n## Why\nAsked.\n## Done when\n- it ships\n", n)
+		if err := os.WriteFile(filepath.Join(drafts, fmt.Sprintf("draft-%02d.md", n)), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := local(t, server, "/base?size=10").body
+	for _, want := range []string{`href="/base/drafts/draft-`, "Showing <b>1–10</b> of <b>12</b>", `rel="next"`} {
+		if !strings.Contains(first, want) {
+			t.Errorf("first page: missing %q", want)
+		}
+	}
+	if second := local(t, server, "/base?size=10&page=2").body; !strings.Contains(second, "Showing <b>11–12</b> of <b>12</b>") {
+		t.Error("second page shows the last two drafts")
+	}
+	view := local(t, server, "/base/drafts/draft-03.md")
+	if view.status != http.StatusOK || !strings.Contains(view.body, "Draft 03") || !strings.Contains(view.body, "repo: api") || strings.Contains(view.body, "<h2>repo: api") {
+		t.Errorf("draft view: %d", view.status)
+	}
+	if raw := local(t, server, "/base/drafts/raw/draft-03.md"); raw.status != http.StatusOK || !strings.HasPrefix(raw.body, "---\nrepo: api\n") {
+		t.Errorf("raw draft: %d", raw.status)
+	}
+	for _, path := range []string{"/base/drafts/nope.md", "/base/drafts/..%2Fboard-pins.yaml", "/base/drafts/raw/..%2Fboard-pins.yaml"} {
+		if got := local(t, server, path).status; got != http.StatusNotFound {
+			t.Errorf("%s: %d, want 404", path, got)
+		}
 	}
 }
 

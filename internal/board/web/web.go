@@ -29,6 +29,8 @@ func New(options Options) *Server {
 	server.mux.HandleFunc("GET /reports/raw/{id}", server.reportRaw)
 	server.mux.HandleFunc("GET /history", server.history)
 	server.mux.HandleFunc("GET /base", server.base)
+	server.mux.HandleFunc("GET /base/drafts/{name}", server.draft)
+	server.mux.HandleFunc("GET /base/drafts/raw/{name}", server.draftRaw)
 	server.mux.HandleFunc("GET /quality", server.quality)
 	server.mux.HandleFunc("GET /events", server.events)
 	server.mux.HandleFunc("GET /export/{file}", server.export)

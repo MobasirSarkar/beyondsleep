@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
 	"github.com/MobasirSarkar/beyondsleep/internal/config"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
@@ -74,4 +75,34 @@ func checkDraft(root *os.Root, name string, defaults mission.Defaults, now time.
 		return Broken{Problem: err.Error()}
 	}
 	return Ready{Title: file.Title.String(), Repo: file.Repo.String()}
+}
+
+// DraftText reads one draft by its listed file name; the root keeps the read inside the drafts folder.
+func (c Config) DraftText(name string) (string, error) {
+	dir, err := c.place("missions", c.Missions)
+	if err != nil {
+		return "", err
+	}
+	return source.ReadText(dir, name)
+}
+
+func DraftCheckName(check DraftCheck) string {
+	if _, isReady := check.(Ready); isReady {
+		return "ready to start"
+	}
+	return "does not parse"
+}
+
+func DraftTitle(d Draft) string {
+	if ready, isReady := d.Check.(Ready); isReady {
+		return ready.Title
+	}
+	return ""
+}
+
+func DraftRepo(d Draft) string {
+	if ready, isReady := d.Check.(Ready); isReady {
+		return ready.Repo
+	}
+	return ""
 }
