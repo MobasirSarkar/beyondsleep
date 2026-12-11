@@ -67,6 +67,16 @@ func TestExits(t *testing.T) {
 	}
 }
 
+func TestResultIsFoundWhenTypeIsNotTheFirstKey(t *testing.T) {
+	result := run(t, "type-last", play(t, claude.NewSession{}))
+	if _, finished := result.Exit.(claude.Finished); !finished {
+		t.Fatalf("exit: got %#v, want Finished", result.Exit)
+	}
+	if known, isKnown := result.Cost.(claude.KnownCost); !isKnown || known.Total.String() != "1.26" {
+		t.Fatalf("cost: got %#v", result.Cost)
+	}
+}
+
 func TestLongEventLinesAndNoiseDoNotHideTheResult(t *testing.T) {
 	result := run(t, "noisy", play(t, claude.NewSession{}))
 	if _, finished := result.Exit.(claude.Finished); !finished {
