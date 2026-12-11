@@ -145,6 +145,9 @@ func TestMissionFiltersAndDetail(t *testing.T) {
 	if !strings.Contains(won.body, "Send the daily digest email") || strings.Contains(won.body, "Export any table as CSV") || !strings.Contains(won.body, "State: won") {
 		t.Errorf("state filter:\n%s", won.body)
 	}
+	if !strings.Contains(won.body, `data-filter-apply disabled>`) {
+		t.Error("Apply must render disabled: the page already shows the applied filters, and enabling it first makes it flicker")
+	}
 	if response := local(t, server, "/missions?lives_left.max=x"); response.status != http.StatusBadRequest || !strings.Contains(response.body, "That filter does not work") {
 		t.Errorf("bad filter: %d", response.status)
 	}

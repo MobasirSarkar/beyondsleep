@@ -89,7 +89,7 @@ func TestLiveStreamPushesOnlyChangedRegions(t *testing.T) {
 	t.Cleanup(server.CloseClientConnections)
 
 	stale := collect(t, stream(t, server.URL, "/missions", 0))
-	for _, want := range []string{"r-alerts", "r-arena", "r-missions", "r-nav", "r-stale"} {
+	for _, want := range []string{"r-arena", "r-missions", "r-nav", "r-stale"} {
 		if _, sent := stale[want]; !sent {
 			t.Errorf("a client behind the feed gets every part; missing %s in %v", want, names(stale))
 		}

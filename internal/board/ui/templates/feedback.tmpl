@@ -8,15 +8,6 @@
 
 {{define "notes"}}<p class="note">{{if .Icon.Name}}{{template "icon" (icon .Icon 16)}}{{end}}{{.Text}}</p>{{end}}
 
-{{define "popover"}}<details class="menu bell">
-  <summary class="icon-btn" aria-label="{{.Label}}{{if gt .Count 0}}, {{.Count}} new{{end}}">{{template "icon" (icon iconBell 18)}}{{if gt .Count 0}}<span class="pip" aria-hidden="true"></span>{{end}}</summary>
-  <div class="pop">
-    <h4>{{.Title}}</h4>
-    {{range .Items}}<a href="{{.Href}}">{{render .Badge}}<b>{{.Title}}</b><small>{{.Sub}}</small></a>{{else}}<p class="dim">Nothing needs you.</p>{{end}}
-    {{with link .All}}<a class="all" href="{{.Href}}">{{.Label}}</a>{{end}}
-  </div>
-</details>{{end}}
-
 {{define "bug-form"}}<form class="form card" method="post" action="{{.Action}}" novalidate>
   <input type="hidden" name="token" value="{{.Token}}">
   {{template "field" (field "title" "Title" "One line: what breaks, for whom." .Values.Title .Problems)}}

@@ -22,7 +22,6 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, f frame) {
 		Title:   f.title,
 		Nav:     nav(f.key, len(needs)),
 		Arena:   arenaState(view, now),
-		Alerts:  alerts(needs, now),
 		Head:    ui.PageHead{Title: f.title, Subtitle: f.subtitle, Tools: f.tools},
 		Body:    f.body,
 		Palette: ui.SearchPalette{Action: "/search", Results: "/search/results"},
@@ -100,14 +99,6 @@ func arenaState(view board.View, now time.Time) ui.ArenaState {
 		return ui.ArenaDown{Host: view.Host, Problem: health.Problem}
 	}
 	return ui.ArenaWaiting{Host: view.Host}
-}
-
-func alerts(needs []board.Need, now time.Time) ui.Popover {
-	popover := ui.Popover{Label: "Needs you", Title: "Needs you", Count: len(needs), All: ui.WithLink{Link: ui.Link{Label: "See all", Href: "/needs"}}}
-	for _, need := range needs[:min(len(needs), 5)] {
-		popover.Items = append(popover.Items, ui.PopItem{Badge: needBadge(need.Kind), Title: board.NeedName(need.Kind) + ": " + need.Mission.Slug, Sub: ago(now, need.Since), Href: "/missions/" + need.Mission.ID})
-	}
-	return popover
 }
 
 func needBadge(kind board.NeedKind) ui.Badge {
