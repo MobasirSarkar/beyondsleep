@@ -50,6 +50,8 @@ func causeRow(observation engine.Observation) (string, causeData, error) {
 		return "checkpoint_failed", causeData{Goals: goals}, err
 	case engine.CheckpointLost:
 		return "checkpoint_lost", causeData{}, nil
+	case engine.ResumeAsked:
+		return "resume_asked", causeData{Session: o.Session.String(), Note: o.Note.String()}, nil
 	}
 	return "", causeData{}, &StoreError{Operation: "encode cause", Err: fmt.Errorf("unknown observation %T", observation)}
 }
@@ -152,6 +154,8 @@ func decodeObservation(tag string, data causeData) (engine.Observation, error) {
 		return engine.CheckpointFailed{Goals: goals}, err
 	case "checkpoint_lost":
 		return engine.CheckpointLost{}, nil
+	case "resume_asked":
+		return decodeResumeAsked(data)
 	}
 	return nil, fmt.Errorf("unknown cause %q", tag)
 }
@@ -211,4 +215,13 @@ func checkNames(texts []string) engine.FailedChecks {
 		checks = append(checks, engine.NewCheckName(text))
 	}
 	return checks
+}
+
+func decodeResumeAsked(data causeData) (engine.Observation, error) {
+	session, err := id.Parse[id.Session](data.Session)
+	if err != nil {
+		return nil, err
+	}
+	note, err := mission.ParseText(data.Note)
+	return engine.ResumeAsked{Session: session, Note: note}, err
 }

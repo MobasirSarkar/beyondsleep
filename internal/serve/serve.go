@@ -14,6 +14,7 @@ func New(deps Dependencies) *Server {
 		tokens:   newTokenBook(),
 		running:  map[id.Mission]activeRun{},
 		finished: make(chan finishedRun, finishedBuffer),
+		resumes:  make(chan resumeAsk),
 		refused:  map[intake.FileName]intake.BlobID{},
 	}
 }
@@ -28,6 +29,8 @@ func (s *Server) Run(ctx context.Context) error {
 			return s.shutdown(ctx)
 		case <-ticker.C:
 			s.tick(ctx)
+		case ask := <-s.resumes:
+			ask.reply <- s.resume(ctx, ask.request)
 		}
 	}
 }

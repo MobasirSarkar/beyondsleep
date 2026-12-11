@@ -18,6 +18,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/orca"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
+	"github.com/MobasirSarkar/beyondsleep/pkg/dirusers"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
@@ -40,13 +41,15 @@ const (
 	maxPerCaller   = 4
 	requestWait    = 2 * time.Second
 	acceptBackoff  = time.Second
+	resumeWait     = 5 * time.Second
 )
 
 const (
-	KindStart = "start"
-	KindBug   = "bug"
-	StatusOK  = "ok"
-	StatusErr = "error"
+	KindStart  = "start"
+	KindBug    = "bug"
+	KindResume = "resume"
+	StatusOK   = "ok"
+	StatusErr  = "error"
 
 	MaxMessageBytes = 256 << 10
 	Deadline        = 10 * time.Second
@@ -85,6 +88,8 @@ type Store interface {
 	ActiveMissions(ctx context.Context) (sqlite.MissionList, error)
 	MissionSlugs(ctx context.Context) (sqlite.SlugSet, error)
 	BugReportForRun(ctx context.Context, run id.Run) (sqlite.BugReportLookup, error)
+	MissionBySlug(ctx context.Context, slug mission.Slug) (sqlite.Mission, error)
+	LastPlaySession(ctx context.Context, missionID id.Mission) (sqlite.SessionLookup, error)
 	Commit(ctx context.Context, batch sqlite.Batch) error
 }
 
@@ -146,6 +151,11 @@ type prepared struct {
 
 type Worktrees interface {
 	Prepare(ctx context.Context, request gitwork.WorktreeRequest) (gitwork.Worktree, error)
+	Dir(slug mission.Slug) string
+}
+
+type Folders interface {
+	Find(dir string) (dirusers.Use, error)
 }
 
 type Dependencies struct {
@@ -155,6 +165,7 @@ type Dependencies struct {
 	CI         CI
 	Worktrees  Worktrees
 	Missions   MissionSource
+	Folders    Folders
 	SocketPath string
 	Packs      func() (claude.Packs, error)
 	Watching   Watching
@@ -166,6 +177,7 @@ type Server struct {
 	tokens   *tokenBook
 	running  map[id.Mission]activeRun
 	finished chan finishedRun
+	resumes  chan resumeAsk
 	players  sync.WaitGroup
 	refused  map[intake.FileName]intake.BlobID
 	problem  string
@@ -197,6 +209,16 @@ type startRequest struct {
 type bugRequest struct {
 	token   RunToken
 	problem mission.Text
+}
+
+type resumeRequest struct {
+	slug mission.Slug
+	note mission.Text
+}
+
+type resumeAsk struct {
+	request resumeRequest
+	reply   chan Response
 }
 
 type callerCounts struct {
@@ -236,6 +258,7 @@ type Request struct {
 	File    string `json:"file,omitzero"`
 	Token   string `json:"token,omitzero"`
 	Problem string `json:"problem,omitzero"`
+	Note    string `json:"note,omitzero"`
 }
 
 type Response struct {

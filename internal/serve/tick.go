@@ -77,23 +77,29 @@ func (s *Server) plan(ctx context.Context, current sqlite.Mission, completed map
 }
 
 func (s *Server) apply(ctx context.Context, next step) {
-	if len(next.batch.Changes) == 0 && len(next.batch.RunEnds) == 0 && len(next.batch.RunStarts) == 0 {
-		s.stopRuns(next)
-		return
-	}
-	err := s.deps.Store.Commit(ctx, next.batch)
+	err := s.commit(ctx, next)
 	if conflict, isConflict := errors.AsType[*sqlite.VersionConflictError](err); isConflict {
 		s.deps.Logger.Warn("mission changed during the tick; it will be read again", "mission", conflict.Mission.String())
 		return
 	}
 	if err != nil {
 		s.deps.Logger.Error("commit", "mission", next.mission.File.Slug.String(), "err", err)
-		return
+	}
+}
+
+func (s *Server) commit(ctx context.Context, next step) error {
+	if len(next.batch.Changes) == 0 && len(next.batch.RunEnds) == 0 && len(next.batch.RunStarts) == 0 {
+		s.stopRuns(next)
+		return nil
+	}
+	if err := s.deps.Store.Commit(ctx, next.batch); err != nil {
+		return err
 	}
 	s.stopRuns(next)
 	for _, start := range next.starts {
 		s.launch(ctx, start)
 	}
+	return nil
 }
 
 func (s *Server) endedRuns(current sqlite.Mission, completed map[id.Mission]finishedRun, now time.Time) []sqlite.RunEnd {

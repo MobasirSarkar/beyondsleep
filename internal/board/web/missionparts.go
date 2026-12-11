@@ -153,6 +153,8 @@ func causeText(event status.Event) string {
 		return plural(int64(countGoals(cause.Goals, "unmet")), "goal", "goals") + " unmet" + lives
 	case "checkpoint_lost":
 		return "the checkpoint process was lost" + lives
+	case "resume_asked":
+		return "resumed by hand after the setup was fixed" + lives
 	}
 	return strings.ReplaceAll(cause.Kind, "_", " ") + lives
 }

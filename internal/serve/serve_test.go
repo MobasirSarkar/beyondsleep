@@ -22,6 +22,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
+	"github.com/MobasirSarkar/beyondsleep/pkg/dirusers"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
@@ -35,7 +36,10 @@ type harness struct {
 	config  config.Config
 	base    baseRepo
 	logs    *lockedBuffer
+	folders *fakeFolders
 }
+
+type fakeFolders struct{ use dirusers.Use }
 
 type fakePlayers struct {
 	lock    sync.Mutex
@@ -253,7 +257,7 @@ func newHarness(t *testing.T, slots int) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &harness{store: store, players: &fakePlayers{}, ci: &fakeCI{checks: github.CIPending{Head: sha("a")}}, config: parsed, base: newBaseRepo(t), logs: &lockedBuffer{}}
+	h := &harness{store: store, players: &fakePlayers{}, ci: &fakeCI{checks: github.CIPending{Head: sha("a")}}, config: parsed, base: newBaseRepo(t), logs: &lockedBuffer{}, folders: &fakeFolders{use: dirusers.Unused{}}}
 	h.server = New(Dependencies{
 		Config:     parsed,
 		Store:      store,
@@ -261,6 +265,7 @@ func newHarness(t *testing.T, slots int) *harness {
 		CI:         h.ci,
 		Worktrees:  fakeWorktrees{dir: t.TempDir()},
 		Missions:   intake.NewSource("git", h.base.clone, gitEnv(t)),
+		Folders:    h.folders,
 		SocketPath: "/tmp/beyond.sock",
 		Packs: func() (claude.Packs, error) {
 			return claude.Packs{PluginDirs: []string{"/base/packs/team"}, Guidance: claude.GuidanceFile{Path: "/state/guidance.md"}}, nil
@@ -383,6 +388,14 @@ func (f *fakeCI) FailedLog(context.Context, repo.FullName, github.ActionsRun) (s
 
 func (f *fakeCI) DefaultBranch(context.Context, repo.FullName) (repo.Branch, error) {
 	return repo.ParseBranch("main")
+}
+
+func (f *fakeFolders) Find(string) (dirusers.Use, error) {
+	return f.use, nil
+}
+
+func (f fakeWorktrees) Dir(mission.Slug) string {
+	return f.dir
 }
 
 func (f fakeWorktrees) Prepare(_ context.Context, request gitwork.WorktreeRequest) (gitwork.Worktree, error) {

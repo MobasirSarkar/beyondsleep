@@ -181,11 +181,11 @@ func needPrompt(need board.Need, host string) string {
 	detail := ""
 	switch kind := need.Kind.(type) {
 	case board.BugReport:
-		detail = "the player reported a broken setup: " + kind.Request + " Find the cause on the Arena (ssh " + host + ") and fix the setup; do not start the mission."
+		detail = "the player reported a broken setup: " + kind.Request + " Find the cause on the Arena (ssh " + host + ") and fix the setup. Then resume it there with beyond resume " + m.Slug + " \"<what you fixed>\", which spends a life; never resume its Claude session by hand."
 	case board.OutOfLives:
 		detail = "it ran out of lives. Unmet goals: " + strings.Join(kind.Unmet, "; ") + ". Suggest how to split or reword the goals in missions/" + m.Slug + ".md."
 	case board.Stuck:
-		detail = board.StuckReason(kind.Reason) + " Tell me what to change before it runs again."
+		detail = board.StuckReason(kind.Reason) + " Tell me what to change before it runs again. Once it is fixed, resume it on the Arena with beyond resume " + m.Slug + " \"<what you fixed>\"."
 	}
 	return "Mission " + m.Slug + " (" + m.Title + ", repo " + m.Repo + ", id " + m.ID + ") needs me: " + detail
 }

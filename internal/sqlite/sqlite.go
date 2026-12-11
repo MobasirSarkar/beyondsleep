@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
 
@@ -16,6 +17,14 @@ func (s *Store) MissionSlugs(ctx context.Context) (SlugSet, error) {
 
 func (s *Store) BugReportForRun(ctx context.Context, run id.Run) (BugReportLookup, error) {
 	return s.Reader.BugReportForRun(ctx, run)
+}
+
+func (s *Store) MissionBySlug(ctx context.Context, slug mission.Slug) (Mission, error) {
+	return s.Reader.MissionBySlug(ctx, slug)
+}
+
+func (s *Store) LastPlaySession(ctx context.Context, missionID id.Mission) (SessionLookup, error) {
+	return s.Reader.LastPlaySession(ctx, missionID)
 }
 
 func (s *Store) Commit(ctx context.Context, batch Batch) error {

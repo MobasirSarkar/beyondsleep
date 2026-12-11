@@ -40,6 +40,8 @@ type CheckpointUnmet struct{ Unmet mission.DoneWhen }
 
 type EngineRestarted struct{}
 
+type SetupFixed struct{ Note mission.Text }
+
 type FailedChecks []CheckName
 
 type CheckName struct{ text string }
@@ -68,6 +70,8 @@ type UnexpectedObservationError struct {
 type UnknownStateError struct{ State State }
 
 type MissingDeadlineError struct{ State State }
+
+type NotResumableError struct{ Why string }
 
 //sumtype:decl
 type Observation interface{ isObservation() }
@@ -102,6 +106,11 @@ type CheckpointFailed struct{ Goals mission.Goals }
 type PlayerLost struct{}
 
 type CheckpointLost struct{}
+
+type ResumeAsked struct {
+	Session id.Session
+	Note    mission.Text
+}
 
 //sumtype:decl
 type Outcome interface{ isOutcome() }

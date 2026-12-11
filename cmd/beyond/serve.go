@@ -20,6 +20,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/pack"
 	"github.com/MobasirSarkar/beyondsleep/internal/serve"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
+	"github.com/MobasirSarkar/beyondsleep/pkg/dirusers"
 	"github.com/MobasirSarkar/beyondsleep/pkg/proc"
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
@@ -71,6 +72,7 @@ func serveCommand(ctx context.Context, args []string) error {
 		CI:         github.NewClient(ghBinary, env),
 		Worktrees:  worktrees,
 		Missions:   intake.NewSource(gitBinary, base, env),
+		Folders:    dirusers.Proc{},
 		SocketPath: filepath.Join(folder, socketName),
 		Packs:      packs.Load,
 		Watching:   watching,
