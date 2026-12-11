@@ -2,6 +2,7 @@ package claude
 
 import (
 	"encoding/json/jsontext"
+	"io"
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
@@ -17,6 +18,7 @@ const (
 	readBufferBytes = 64 << 10
 	resultType      = "result"
 	stderrTailBytes = 8 << 10
+	toolDetailBytes = 160
 )
 
 //sumtype:decl
@@ -65,6 +67,19 @@ type Invocation struct {
 	Args   []string
 	Prompt string
 	Env    []string
+	Mirror Mirror
+}
+
+//sumtype:decl
+type Mirror interface{ isMirror() }
+
+type NoMirror struct{}
+
+type MirrorTo struct{ Writer io.Writer }
+
+type mirrorWriter struct {
+	target io.Writer
+	broken bool
 }
 
 type RunError struct {
@@ -130,4 +145,43 @@ type verdictLine struct {
 	Index    int    `json:"index"`
 	Verdict  string `json:"verdict"`
 	Evidence string `json:"evidence"`
+}
+
+//sumtype:decl
+type Event interface{ isEvent() }
+
+type SaidText struct{ Text string }
+
+type UsedTool struct {
+	Name   string
+	Detail string
+}
+
+type Ended struct{ Result Result }
+
+type OtherEvent struct{}
+
+type eventLine struct {
+	Type    string         `json:"type"`
+	Message jsontext.Value `json:"message"`
+}
+
+type messageBody struct {
+	Content jsontext.Value `json:"content"`
+}
+
+type contentBlock struct {
+	Type  string    `json:"type"`
+	Text  string    `json:"text"`
+	Name  string    `json:"name"`
+	Input toolInput `json:"input"`
+}
+
+type toolInput struct {
+	Command     string `json:"command"`
+	FilePath    string `json:"file_path"`
+	Path        string `json:"path"`
+	Pattern     string `json:"pattern"`
+	URL         string `json:"url"`
+	Description string `json:"description"`
 }

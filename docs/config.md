@@ -34,6 +34,9 @@ packs:
   - ./packs/team
 
 theme: missions
+
+orca:
+  cli: /home/arena/.config/orca/cli/bin/orca-ide
 ```
 
 ## Fields
@@ -51,6 +54,7 @@ theme: missions
 | `repos[].base` | repo default branch | Branch missions start from |
 | `packs` | none | Pack folders inside the base repo. See [packs](packs.md). |
 | `theme` | `missions` | Display words. See [theme](#theme). |
+| `orca.cli` | none | Absolute path of the Orca CLI on the arena. When set, each running player shows live in Orca. See [watching players](#watching-players). |
 
 ## Defaults
 
@@ -98,6 +102,17 @@ theme:
   player: Crew
   boss: Sign-off
 ```
+
+## Watching players
+
+With `orca.cli` set, `serve` shows every running player in [Orca](https://github.com/stablyai/orca) on the arena:
+
+1. It registers the repo clone in Orca once, with its non-Orca worktrees shown, so each mission worktree is an Orca workspace.
+2. It tees the player's stream-json to `runs/<run id>.jsonl` in the state folder.
+3. It opens a terminal tab, `Mission: <slug>` or `Checkpoint: <slug>`, that runs `beyond watch` on that log: each tool call, the player's text and the end.
+4. When the player ends, it closes the tab and deletes the log.
+
+Orca only shows the player. `serve` still owns it: sandbox, budget, stop and result work as without Orca. If Orca is down, the player runs anyway and `serve` logs a warning.
 
 ## Where state lives
 

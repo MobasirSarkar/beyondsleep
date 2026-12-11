@@ -1,0 +1,110 @@
+package serve
+
+import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/MobasirSarkar/beyondsleep/internal/claude"
+	"github.com/MobasirSarkar/beyondsleep/internal/orca"
+)
+
+type fakeViewer struct {
+	lock   sync.Mutex
+	fail   error
+	opened []orca.OpenRequest
+	closed int
+}
+
+func (f *fakeViewer) Open(_ context.Context, request orca.OpenRequest) (orca.Terminal, error) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.opened = append(f.opened, request)
+	return orca.Terminal{}, f.fail
+}
+
+func (f *fakeViewer) Close(context.Context, orca.Terminal) error {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.closed++
+	return nil
+}
+
+func watchedHarness(t *testing.T, viewer *fakeViewer) (*harness, *os.Root) {
+	t.Helper()
+	h := newHarness(t, 1)
+	runs, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = runs.Close() })
+	h.server.deps.Watching = WatchingIn{Viewer: viewer, Runs: runs}
+	return h, runs
+}
+
+func TestARunningPlayerIsShownAndItsLogMirrored(t *testing.T) {
+	viewer := &fakeViewer{}
+	h, runs := watchedHarness(t, viewer)
+	h.addMission(t, "digest")
+	var seen string
+	h.players.next = []func(claude.Invocation) claude.Result{func(invocation claude.Invocation) claude.Result {
+		mirror, mirrored := invocation.Mirror.(claude.MirrorTo)
+		if !mirrored {
+			t.Errorf("mirror: got %#v", invocation.Mirror)
+			return finished(invocation)
+		}
+		_, _ = io.WriteString(mirror.Writer, `{"type":"system"}`+"\n")
+		raw, err := os.ReadFile(viewer.opened[0].Log)
+		if err != nil {
+			t.Error(err)
+		}
+		seen = string(raw)
+		return finished(invocation)
+	}}
+	h.step(t, "Playing")
+
+	if len(viewer.opened) != 1 || viewer.closed != 1 {
+		t.Fatalf("opened %d, closed %d; want one of each", len(viewer.opened), viewer.closed)
+	}
+	request := viewer.opened[0]
+	if request.Title != "Mission: digest" || request.Worktree != h.players.calls()[0].Dir || !strings.HasPrefix(request.Log, runs.Name()) {
+		t.Errorf("open request: %#v", request)
+	}
+	if seen != `{"type":"system"}`+"\n" {
+		t.Errorf("the log must hold the stream while the player runs: %q", seen)
+	}
+	if _, err := os.Stat(request.Log); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the log must go when the player ends: %v", err)
+	}
+}
+
+func TestAFailedViewStillPlaysTheMission(t *testing.T) {
+	viewer := &fakeViewer{fail: errors.New("orca is down")}
+	h, runs := watchedHarness(t, viewer)
+	h.addMission(t, "digest")
+	h.step(t, "Playing")
+
+	if _, mirrored := h.players.calls()[0].Mirror.(claude.NoMirror); !mirrored {
+		t.Errorf("mirror: got %#v, want NoMirror", h.players.calls()[0].Mirror)
+	}
+	if viewer.closed != 0 || !strings.Contains(h.logs.String(), "orca is down") {
+		t.Errorf("closed %d; log %q", viewer.closed, h.logs.String())
+	}
+	if entries, _ := os.ReadDir(runs.Name()); len(entries) != 0 {
+		t.Errorf("a failed view must leave no log: %d files", len(entries))
+	}
+}
+
+func TestNoWatchingMeansNoMirror(t *testing.T) {
+	h := newHarness(t, 1)
+	h.server.deps.Watching = NotWatching{}
+	h.addMission(t, "digest")
+	h.step(t, "Playing")
+	if _, mirrored := h.players.calls()[0].Mirror.(claude.NoMirror); !mirrored {
+		t.Errorf("mirror: got %#v", h.players.calls()[0].Mirror)
+	}
+}

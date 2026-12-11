@@ -14,6 +14,7 @@ import (
 var (
 	nightKeys    = []string{"start", "recap"}
 	recapKeys    = []string{"file", "command"}
+	orcaKeys     = []string{"cli"}
 	defaultsKeys = []string{"by", "max_budget_usd", "pace", "lives"}
 	repoKeys     = []string{"name", "github", "base"}
 )
@@ -198,6 +199,25 @@ func readPacks(field yamlnode.Field) ([]PackDir, error) {
 		return packs, nil
 	}
 	return nil, unreadable("packs")
+}
+
+func readWatch(field yamlnode.Field) (Watch, error) {
+	if _, missing := field.(yamlnode.Missing); missing {
+		return NoWatch{}, nil
+	}
+	fields, err := subMap(field, "orca", orcaKeys)
+	if err != nil {
+		return nil, err
+	}
+	node, err := required(fields.Field("cli"), "orca.cli")
+	if err != nil {
+		return nil, err
+	}
+	cli, err := text(node, ParseProgram)
+	if err != nil {
+		return nil, err
+	}
+	return WatchInOrca{CLI: cli}, nil
 }
 
 func readTheme(field yamlnode.Field) (theme.Theme, error) {

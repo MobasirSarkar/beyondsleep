@@ -49,7 +49,7 @@ func (r *Runner) Run(ctx context.Context, invocation Invocation, started func(sa
 		return Result{}, errors.Join(&RunError{Stage: "sandbox", Err: err}, cmd.Wait())
 	}
 	started(namespace)
-	result, readErr := readResult(stdout)
+	result, readErr := readResult(mirrored(stdout, invocation.Mirror))
 	waitErr := cmd.Wait()
 	return classify(ctx, result, errors.Join(readErr, waitErr), stderr.String())
 }
@@ -63,6 +63,25 @@ func (r *Runner) command(ctx context.Context, invocation Invocation) *exec.Cmd {
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
 	cmd.WaitDelay = stopGrace
 	return cmd
+}
+
+func mirrored(stdout io.Reader, mirror Mirror) io.Reader {
+	switch m := mirror.(type) {
+	case MirrorTo:
+		return io.TeeReader(stdout, &mirrorWriter{target: m.Writer})
+	case NoMirror, nil:
+	}
+	return stdout
+}
+
+// Write never fails: a broken mirror must not end the player it watches.
+func (w *mirrorWriter) Write(chunk []byte) (int, error) {
+	if !w.broken {
+		if _, err := w.target.Write(chunk); err != nil {
+			w.broken = true
+		}
+	}
+	return len(chunk), nil
 }
 
 func readResult(stdout io.Reader) (Result, error) {

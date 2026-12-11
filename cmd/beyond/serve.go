@@ -12,9 +12,11 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/claude"
+	"github.com/MobasirSarkar/beyondsleep/internal/config"
 	"github.com/MobasirSarkar/beyondsleep/internal/github"
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
 	"github.com/MobasirSarkar/beyondsleep/internal/intake"
+	"github.com/MobasirSarkar/beyondsleep/internal/orca"
 	"github.com/MobasirSarkar/beyondsleep/internal/pack"
 	"github.com/MobasirSarkar/beyondsleep/internal/serve"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
@@ -57,6 +59,11 @@ func serveCommand(ctx context.Context, args []string) error {
 	if _, err := packs.Load(); err != nil {
 		return errors.Join(err, store.Close())
 	}
+	watching, runs, err := watchingFor(settings.Watch, folder, env)
+	if err != nil {
+		return errors.Join(err, store.Close())
+	}
+	defer func() { _ = runs.Close() }()
 	server := serve.New(serve.Dependencies{
 		Config:     settings,
 		Store:      store,
@@ -66,6 +73,7 @@ func serveCommand(ctx context.Context, args []string) error {
 		Missions:   intake.NewSource(gitBinary, base, env),
 		SocketPath: filepath.Join(folder, socketName),
 		Packs:      packs.Load,
+		Watching:   watching,
 		Logger:     slog.New(slog.NewTextHandler(os.Stderr, nil)),
 	})
 	return runServer(ctx, store, server)
@@ -85,4 +93,33 @@ func runServer(ctx context.Context, store *sqlite.Store, server *serve.Server) e
 	stopWriter()
 	writer.Wait()
 	return errors.Join(serveErr, writerErr, store.Close())
+}
+
+// Run logs exist only while a player runs, so any left over are from a serve that died.
+func watchingFor(choice config.Watch, folder string, env []string) (serve.Watching, *os.Root, error) {
+	state, err := os.OpenRoot(folder)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = state.Close() }()
+	if err := state.RemoveAll(runsFolder); err != nil {
+		return nil, nil, err
+	}
+	if err := state.Mkdir(runsFolder, stateFolderMode); err != nil {
+		return nil, nil, err
+	}
+	runs, err := state.OpenRoot(runsFolder)
+	if err != nil {
+		return nil, nil, err
+	}
+	switch c := choice.(type) {
+	case config.WatchInOrca:
+		beyond, err := os.Executable()
+		if err != nil {
+			return nil, nil, errors.Join(err, runs.Close())
+		}
+		return serve.WatchingIn{Viewer: orca.NewViewer(c.CLI.String(), beyond, env), Runs: runs}, runs, nil
+	case config.NoWatch:
+	}
+	return serve.NotWatching{}, runs, nil
 }
