@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/intake"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
 
@@ -13,6 +14,7 @@ func New(deps Dependencies) *Server {
 		tokens:   newTokenBook(),
 		running:  map[id.Mission]activeRun{},
 		finished: make(chan finishedRun, finishedBuffer),
+		refused:  map[intake.FileName]intake.BlobID{},
 	}
 }
 

@@ -14,6 +14,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/claude"
 	"github.com/MobasirSarkar/beyondsleep/internal/github"
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
+	"github.com/MobasirSarkar/beyondsleep/internal/intake"
 	"github.com/MobasirSarkar/beyondsleep/internal/pack"
 	"github.com/MobasirSarkar/beyondsleep/internal/serve"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
@@ -62,6 +63,7 @@ func serveCommand(ctx context.Context, args []string) error {
 		Players:    claude.NewRunner(claudeBinary, os.LookupEnv),
 		CI:         github.NewClient(ghBinary, env),
 		Worktrees:  worktrees,
+		Missions:   intake.NewSource(gitBinary, base, env),
 		SocketPath: filepath.Join(folder, socketName),
 		Packs:      packs.Load,
 		Logger:     slog.New(slog.NewTextHandler(os.Stderr, nil)),

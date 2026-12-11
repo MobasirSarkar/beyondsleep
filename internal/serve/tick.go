@@ -12,6 +12,7 @@ import (
 )
 
 func (s *Server) tick(ctx context.Context) {
+	s.takeIn(ctx)
 	completed := s.collectFinished()
 	list, err := s.deps.Store.ActiveMissions(ctx)
 	if err != nil {

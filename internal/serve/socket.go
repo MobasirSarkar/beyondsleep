@@ -178,18 +178,8 @@ func parseRequest(raw Request) (socketRequest, error) {
 }
 
 func (s *Server) start(ctx context.Context, request startRequest) Response {
-	file, err := mission.Parse(mission.ParseRequest{
-		Raw: request.raw, Slug: request.slug, Defaults: s.deps.Config.Defaults, Now: time.Now(), Zone: s.deps.Config.Zone,
-	})
-	if err != nil {
+	if err := s.queue(ctx, request.slug, request.raw); err != nil {
 		return failure(err.Error())
-	}
-	if _, err := s.deps.Config.Repos.Lookup(file.Repo); err != nil {
-		return failure(err.Error())
-	}
-	batch := sqlite.Batch{NewMissions: []sqlite.NewMission{{ID: id.New[id.Mission](), File: file, At: time.Now()}}}
-	if err := s.deps.Store.Commit(ctx, batch); err != nil {
-		return failure("could not queue " + request.slug.String() + "; a mission with that name may exist")
 	}
 	return Response{Status: StatusOK, Message: "queued " + request.slug.String()}
 }

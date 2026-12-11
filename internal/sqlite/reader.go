@@ -26,6 +26,35 @@ func (r *Reader) MissionBySlug(ctx context.Context, slug mission.Slug) (Mission,
 	return found, err
 }
 
+func (r *Reader) MissionSlugs(ctx context.Context) (set SlugSet, err error) {
+	rows, err := r.db.QueryContext(ctx, missionSlugsSQL)
+	if err != nil {
+		return SlugSet{}, &StoreError{Operation: "list mission names", Err: err}
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	set = SlugSet{slugs: map[mission.Slug]struct{}{}}
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return SlugSet{}, &StoreError{Operation: "list mission names", Err: err}
+		}
+		slug, err := mission.ParseSlug(raw)
+		if err != nil {
+			return SlugSet{}, &CorruptRowError{Table: "missions", Row: raw, Err: err}
+		}
+		set.slugs[slug] = struct{}{}
+	}
+	if err := rows.Err(); err != nil {
+		return SlugSet{}, &StoreError{Operation: "list mission names", Err: err}
+	}
+	return set, nil
+}
+
+func (s SlugSet) Has(slug mission.Slug) bool {
+	_, present := s.slugs[slug]
+	return present
+}
+
 func ParseRecentLimit(count int) (RecentLimit, error) {
 	if count < 1 || count > maxRecent {
 		return RecentLimit{}, &StoreError{Operation: "recent limit", Err: errors.New("must be 1 to 500")}

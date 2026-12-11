@@ -3,7 +3,6 @@ package serve
 import (
 	"context"
 	"fmt"
-	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/github"
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
+	"github.com/MobasirSarkar/beyondsleep/internal/intake"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
@@ -33,6 +33,8 @@ type harness struct {
 	players *fakePlayers
 	ci      *fakeCI
 	config  config.Config
+	base    baseRepo
+	logs    *lockedBuffer
 }
 
 type fakePlayers struct {
@@ -251,18 +253,19 @@ func newHarness(t *testing.T, slots int) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &harness{store: store, players: &fakePlayers{}, ci: &fakeCI{checks: github.CIPending{Head: sha("a")}}, config: parsed}
+	h := &harness{store: store, players: &fakePlayers{}, ci: &fakeCI{checks: github.CIPending{Head: sha("a")}}, config: parsed, base: newBaseRepo(t), logs: &lockedBuffer{}}
 	h.server = New(Dependencies{
 		Config:     parsed,
 		Store:      store,
 		Players:    h.players,
 		CI:         h.ci,
 		Worktrees:  fakeWorktrees{dir: t.TempDir()},
+		Missions:   intake.NewSource("git", h.base.clone, gitEnv(t)),
 		SocketPath: "/tmp/beyond.sock",
 		Packs: func() (claude.Packs, error) {
 			return claude.Packs{PluginDirs: []string{"/base/packs/team"}, Guidance: claude.GuidanceFile{Path: "/state/guidance.md"}}, nil
 		},
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger: slog.New(slog.NewTextHandler(h.logs, nil)),
 	})
 	return h
 }
