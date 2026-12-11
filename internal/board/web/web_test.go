@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -50,21 +51,42 @@ func (a *fixtureArena) Host() string { return "arena" }
 
 func fixture(t *testing.T) (http.Handler, *fixtureArena, *board.Feed) {
 	t.Helper()
-	dir, err := filepath.Abs("testdata/fixture")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return fixtureAt(t, dir)
+	return fixtureAt(t, fixtureCopy(t))
 }
 
 func writableFixture(t *testing.T) (http.Handler, *fixtureArena, *board.Feed, string) {
+	t.Helper()
+	dir := fixtureCopy(t)
+	handler, arena, feed := fixtureAt(t, dir)
+	return handler, arena, feed, dir
+}
+
+// fixtureCopy pins every file time: undated docs take their date from it, and a checkout sets it to the clone time.
+func fixtureCopy(t *testing.T) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "fixture")
 	if err := os.CopyFS(dir, os.DirFS("testdata/fixture")); err != nil {
 		t.Fatal(err)
 	}
-	handler, arena, feed := fixtureAt(t, dir)
-	return handler, arena, feed, dir
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := root.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	pinned := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	if err := fs.WalkDir(root.FS(), ".", func(path string, _ fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		return root.Chtimes(path, pinned, pinned)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }
 
 func fixtureAt(t *testing.T, dir string) (http.Handler, *fixtureArena, *board.Feed) {
@@ -144,6 +166,9 @@ func TestMissionFiltersAndDetail(t *testing.T) {
 	won := local(t, server, "/missions?state=won")
 	if !strings.Contains(won.body, "Send the daily digest email") || strings.Contains(won.body, "Export any table as CSV") || !strings.Contains(won.body, "State: won") {
 		t.Errorf("state filter:\n%s", won.body)
+	}
+	if !strings.Contains(won.body, `data-filter-apply disabled>`) {
+		t.Error("Apply must render disabled: the page already shows the applied filters, and enabling it first makes it flicker")
 	}
 	if response := local(t, server, "/missions?lives_left.max=x"); response.status != http.StatusBadRequest || !strings.Contains(response.body, "That filter does not work") {
 		t.Errorf("bad filter: %d", response.status)

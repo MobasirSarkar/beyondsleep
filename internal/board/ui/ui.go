@@ -108,7 +108,6 @@ func (r *Renderer) funcs() template.FuncMap {
 		"iconFileMd":   func() Icon { return IconFileMd },
 		"iconFileHtml": func() Icon { return IconFileHtml },
 		"iconTerminal": func() Icon { return IconTerminal },
-		"iconBell":     func() Icon { return IconBell },
 		"iconSortUp":   func() Icon { return IconSortAscending },
 		"iconSortDown": func() Icon { return IconSortDescending },
 		"iconSort":     func() Icon { return IconCaretUpDown },

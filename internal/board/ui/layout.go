@@ -3,7 +3,6 @@ package ui
 func (p Page) Slots() []Slot {
 	return []Slot{
 		{ID: "nav", Body: []Component{p.Nav}},
-		{ID: "alerts", Body: []Component{p.Alerts}},
 		{ID: "arena", Body: []Component{ArenaBadge{State: p.Arena}}},
 		{ID: "stale", Body: []Component{Staleness{State: p.Arena}}},
 	}

@@ -20,12 +20,11 @@
   <a class="logo" href="/" aria-label="Beyond Sleep Mission Board, home"><img src="/assets/logo.svg" width="20" height="20" alt="">Beyond Sleep</a>
   {{render (index $slots 0)}}
   <div class="nav-end">
-    <button class="icon-btn" type="button" data-palette aria-label="Search (Ctrl+K)">{{template "icon" (icon iconSearch 18)}}</button>
     {{render (index $slots 1)}}
-    {{render (index $slots 2)}}
+    <button class="icon-btn" type="button" data-palette aria-label="Search (Ctrl+K)">{{template "icon" (icon iconSearch 18)}}</button>
   </div>
 </div></header>
-{{render (index $slots 3)}}
+{{render (index $slots 2)}}
 <main id="main">
 {{render .Head}}
 {{range .Body}}{{render .}}{{end}}
@@ -46,7 +45,7 @@
     {{range .Items}}<a href="{{.Href}}"{{if eq .Key $.Current}} aria-current="page"{{end}}>{{.Label}}{{if gt .Count 0}}<span class="dot" aria-label="{{.Count}} waiting">{{.Count}}</span>{{end}}</a>{{end}}
   </nav>{{end}}
 
-{{define "arena-badge"}}{{with arena .State}}<div class="arena" role="status"><span class="{{.Dot}}" aria-hidden="true"></span><span class="hide-s"><b>{{.Status}}</b>{{.Host}} · {{.Detail}}</span></div>{{end}}{{end}}
+{{define "arena-badge"}}{{with arena .State}}<div class="arena" role="status"><span class="{{.Dot}}" aria-hidden="true"></span><b>{{.Status}}</b><span class="arena-d">{{.Host}} · {{.Detail}}</span></div>{{end}}{{end}}
 
 {{define "slot"}}<div id="r-{{.ID}}" class="slot" sse-swap="r-{{.ID}}" hx-swap="innerHTML">{{range .Body}}{{render .}}{{end}}</div>{{end}}
 

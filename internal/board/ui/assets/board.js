@@ -64,3 +64,9 @@ document.addEventListener("input", (event) => { if (event.target.closest("form.f
 document.addEventListener("change", (event) => { if (event.target.closest("form.filterbar")) syncFilters(); });
 document.addEventListener("DOMContentLoaded", syncFilters);
 document.addEventListener("htmx:load", syncFilters);
+function showCurrentTab() {
+  const tab = document.querySelector(".tabs [aria-current]");
+  if (tab) tab.parentElement.scrollLeft = tab.offsetLeft - (tab.parentElement.clientWidth - tab.offsetWidth) / 2;
+}
+document.addEventListener("DOMContentLoaded", showCurrentTab);
+document.addEventListener("htmx:afterSettle", showCurrentTab);

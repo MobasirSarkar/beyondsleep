@@ -510,21 +510,6 @@ type Toast struct {
 	Tone Tone
 }
 
-type Popover struct {
-	Label string
-	Title string
-	Items []PopItem
-	All   MaybeLink
-	Count int
-}
-
-type PopItem struct {
-	Badge Badge
-	Title string
-	Sub   string
-	Href  string
-}
-
 type BugForm struct {
 	Action   string
 	Token    string
@@ -613,7 +598,6 @@ type Page struct {
 	Title   string
 	Nav     Nav
 	Arena   ArenaState
-	Alerts  Popover
 	Head    PageHead
 	Body    []Component
 	Palette SearchPalette

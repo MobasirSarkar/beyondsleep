@@ -42,7 +42,7 @@
       <div class="acts"><button class="apply" type="submit">Apply</button></div>
     </div>
   </details>{{end}}
-  <button class="btn primary" type="submit" data-filter-apply>{{template "icon" (icon iconCheck 16)}}Apply</button>
+  <button class="btn primary" type="submit" data-filter-apply disabled>{{template "icon" (icon iconCheck 16)}}Apply</button>
 </form>{{end}}
 
 {{define "active-filters"}}{{if .Chips}}<div class="chips" aria-label="Active filters">{{range .Chips}}<a class="chip-x" href="{{.Href}}" aria-label="Remove filter {{.Label}}">{{.Label}}{{template "icon" (icon iconX 14)}}</a>{{end}}<a class="clear" href="{{.Clear}}">Clear all</a></div>{{end}}{{end}}
