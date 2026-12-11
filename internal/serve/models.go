@@ -142,6 +142,13 @@ type liveView struct {
 	terminal orca.Terminal
 }
 
+// logView keeps the run log when Orca has no tab for it, so `beyond watch` still works.
+type logView struct {
+	runs *os.Root
+	log  *os.File
+	name string
+}
+
 type invocationRequest struct {
 	start    pendingStart
 	target   config.Repo

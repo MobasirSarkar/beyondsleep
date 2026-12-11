@@ -32,6 +32,11 @@ func (v *Viewer) Open(ctx context.Context, request OpenRequest) (Terminal, error
 	if err != nil {
 		return Terminal{}, err
 	}
+	// Orca finds a new git worktree only when it next lists the repo's worktrees;
+	// until then the selector below answers selector_not_found.
+	if _, err := v.call(ctx, "list worktrees", "worktree", "list", "--repo", "id:"+repoID); err != nil {
+		return Terminal{}, err
+	}
 	created, err := v.call(ctx, "create terminal", "terminal", "create",
 		"--worktree", "id:"+repoID+"::"+request.Worktree,
 		"--title", request.Title,
@@ -79,6 +84,11 @@ func checkedRepoID(result replyResult) (string, error) {
 
 func (v *Viewer) call(ctx context.Context, step string, args ...string) (replyResult, error) {
 	output, err := proc.Output(ctx, proc.Request{Binary: v.cli, Args: append(args, "--json"), Env: v.env, Limit: outputLimit})
+	if failed, isExit := errors.AsType[*proc.ExitError](err); isExit {
+		if refused, hasReply := refusal(failed.Stdout); hasReply {
+			return replyResult{}, &ViewError{Step: step, Err: refused}
+		}
+	}
 	if err != nil {
 		return replyResult{}, &ViewError{Step: step, Err: err}
 	}
@@ -87,7 +97,23 @@ func (v *Viewer) call(ctx context.Context, step string, args ...string) (replyRe
 		return replyResult{}, &ViewError{Step: step, Err: err}
 	}
 	if !parsed.OK {
-		return replyResult{}, &ViewError{Step: step, Err: errors.New("orca refused")}
+		return replyResult{}, &ViewError{Step: step, Err: refusedError(parsed.Error)}
 	}
 	return parsed.Result, nil
+}
+
+// Orca exits non-zero and puts its error in the JSON on stdout.
+func refusal(stdout []byte) (error, bool) {
+	var parsed reply
+	if err := json.Unmarshal(stdout, &parsed); err != nil || parsed.OK {
+		return nil, false
+	}
+	return refusedError(parsed.Error), true
+}
+
+func refusedError(detail replyError) error {
+	if detail.Code == "" {
+		return errors.New("orca refused")
+	}
+	return fmt.Errorf("orca refused: %s: %s", detail.Code, detail.Message)
 }

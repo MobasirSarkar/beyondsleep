@@ -71,3 +71,14 @@ func TestEnvIsOnlyTheAllowList(t *testing.T) {
 		t.Fatalf("got %v", env)
 	}
 }
+
+func TestFailureKeepsStdout(t *testing.T) {
+	_, err := proc.Output(t.Context(), shell(`echo SECRET_OUT | tr A-Z a-z; exit 1`))
+	failed, isExit := errors.AsType[*proc.ExitError](err)
+	if !isExit || string(failed.Stdout) != "secret_out\n" {
+		t.Fatalf("got %#v", err)
+	}
+	if strings.Contains(failed.Error(), "secret_out") {
+		t.Error("stdout stays out of the error text")
+	}
+}

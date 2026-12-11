@@ -28,6 +28,8 @@ type ExitError struct {
 	Binary string
 	Args   []string
 	Stderr string
+	// Stdout is kept for tools that report their errors there, such as Orca's --json.
+	Stdout []byte
 	Err    error
 }
 

@@ -17,6 +17,9 @@ func main() {
 	}
 	mode := os.Getenv("FAKEORCA_MODE")
 	switch {
+	case strings.HasPrefix(args, "terminal create") && !listed():
+		fmt.Println(`{"ok":false,"error":{"code":"selector_not_found","message":"selector_not_found"}}`)
+		os.Exit(1)
 	case strings.HasPrefix(args, "repo show"):
 		if mode == "new" {
 			fmt.Println(`{"ok":false,"error":{"code":"repo_not_found"}}`)
@@ -31,10 +34,19 @@ func main() {
 			fmt.Println(`{"ok":true,"result":{"terminal":{"handle":"term_x; rm -rf ~"}}}`)
 		case "refuse":
 			fmt.Println(`{"ok":false}`)
+		case "busy":
+			fmt.Println(`{"ok":false,"error":{"code":"runtime_unavailable","message":"Orca is restarting"}}`)
+			os.Exit(1)
 		default:
 			fmt.Println(`{"ok":true,"result":{"terminal":{"handle":"term_abc-1"}}}`)
 		}
 	default:
 		fmt.Println(`{"ok":true,"result":{}}`)
 	}
+}
+
+// Like Orca, a worktree is known only once the repo's worktrees were listed.
+func listed() bool {
+	raw, err := os.ReadFile(os.Getenv("FAKEORCA_RECORD"))
+	return err == nil && strings.Contains(string(raw), "worktree list")
 }

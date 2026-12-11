@@ -82,20 +82,36 @@ func TestARunningPlayerIsShownAndItsLogMirrored(t *testing.T) {
 	}
 }
 
-func TestAFailedViewStillPlaysTheMission(t *testing.T) {
+func TestAFailedViewStillPlaysAndKeepsTheLog(t *testing.T) {
 	viewer := &fakeViewer{fail: errors.New("orca is down")}
 	h, runs := watchedHarness(t, viewer)
 	h.addMission(t, "digest")
+	var seen string
+	h.players.next = []func(claude.Invocation) claude.Result{func(invocation claude.Invocation) claude.Result {
+		mirror, mirrored := invocation.Mirror.(claude.MirrorTo)
+		if !mirrored {
+			t.Errorf("mirror: got %#v, want the log even without a tab", invocation.Mirror)
+			return finished(invocation)
+		}
+		_, _ = io.WriteString(mirror.Writer, `{"type":"system"}`+"\n")
+		raw, err := os.ReadFile(viewer.opened[0].Log)
+		if err != nil {
+			t.Error(err)
+		}
+		seen = string(raw)
+		return finished(invocation)
+	}}
 	h.step(t, "Playing")
 
-	if _, mirrored := h.players.calls()[0].Mirror.(claude.NoMirror); !mirrored {
-		t.Errorf("mirror: got %#v, want NoMirror", h.players.calls()[0].Mirror)
+	if seen != `{"type":"system"}`+"\n" {
+		t.Errorf("the log must hold the stream so beyond watch works by hand: %q", seen)
 	}
-	if viewer.closed != 0 || !strings.Contains(h.logs.String(), "orca is down") {
-		t.Errorf("closed %d; log %q", viewer.closed, h.logs.String())
+	logs := h.logs.String()
+	if viewer.closed != 0 || !strings.Contains(logs, "orca is down") || !strings.Contains(logs, "beyond watch "+viewer.opened[0].Log) {
+		t.Errorf("closed %d; log %q; want the error and the watch command", viewer.closed, logs)
 	}
 	if entries, _ := os.ReadDir(runs.Name()); len(entries) != 0 {
-		t.Errorf("a failed view must leave no log: %d files", len(entries))
+		t.Errorf("the log must go when the player ends: %d files", len(entries))
 	}
 }
 
