@@ -56,17 +56,23 @@ func (s *Server) plan(ctx context.Context, current sqlite.Mission, completed map
 	if err != nil {
 		return step{}, err
 	}
+	spent, err := s.deps.Store.MissionSpend(ctx, current.ID)
+	if err != nil {
+		return step{}, err
+	}
+	left := current.File.Budget.Minus(spent)
 	decision, err := engine.Decide(engine.Input{
 		State:       current.State,
 		Lives:       current.LivesLeft,
 		Deadline:    current.File.Deadline,
+		Left:        left,
 		Observation: observed,
 		Now:         now,
 	})
 	if err != nil {
 		return step{}, err
 	}
-	next := step{mission: current, decision: decision}
+	next := step{mission: current, left: left, decision: decision}
 	next.batch.RunEnds = append(next.batch.RunEnds, s.endedRuns(current, completed, now)...)
 	if changed(current, decision) {
 		next.batch.Changes = append(next.batch.Changes, sqlite.Change{

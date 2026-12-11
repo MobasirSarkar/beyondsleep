@@ -34,6 +34,7 @@ usage:
          [--json] [--since <event id>] [--limit 500]
   beyond recap [--config beyond.yaml]     print the recap
   beyond resume <mission> <what was fixed> resume a stuck mission (spends a life)
+         [--budget <usd>]                  raise the mission's total budget
   beyond bug <problem>                    report a broken setup (players only)
   beyond watch <run log>                  print a running player's log (Orca tabs run this)
   beyond board [--config board.yaml]      open the Mission Board (laptop)

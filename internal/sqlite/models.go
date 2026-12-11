@@ -71,6 +71,12 @@ type Batch struct {
 	RunStarts   []RunStart
 	RunEnds     []RunEnd
 	BugReports  []BugReport
+	NewBudgets  []NewBudget
+}
+
+type NewBudget struct {
+	Mission id.Mission
+	Budget  money.USD
 }
 
 type NewMission struct {
@@ -122,6 +128,7 @@ type causeData struct {
 	LogTail string     `json:"log_tail,omitzero"`
 	Goals   []goalData `json:"goals,omitzero"`
 	Note    string     `json:"note,omitzero"`
+	Budget  string     `json:"budget,omitzero"`
 }
 
 type goalData struct {

@@ -46,7 +46,7 @@ YAML between `---` lines. Every field is optional except `repo`. A missing field
 | `repo` | string | Name of a repo in the config `repos` list |
 | `base` | string | Branch to start from. Default: the repo's `base`. |
 | `by` | time `"HH:MM"` or RFC 3339 | Deadline. The player is told it. After it passes, the engine stops the player and reports. |
-| `max_budget_usd` | number | Passed to `claude -p --max-budget-usd`. A backstop: Claude Code estimates spend and can pass it. |
+| `max_budget_usd` | number | The total for every run of the mission: players, resumes and checkpoints. Each run gets what is left as `claude -p --max-budget-usd`. With less than $1 left, no new run starts and the mission goes stuck. Claude Code estimates spend and can pass it by one turn. Runs whose cost Claude did not report count as nothing. |
 | `pace` | `use the time` or `finish fast` | Told to the player with the deadline |
 | `lives` | integer | Retries after a failed checkpoint. Default 2. |
 | `boss` | list of boss-level ids | Steps to queue after the win, in order. Each id must exist in a [pack](packs.md#boss-levels). Empty: the mission ends at the win and the pull request waits for you. |
@@ -106,6 +106,8 @@ beyond resume <mission> "<what you fixed>"
 ```
 
 The same Claude session continues in the same worktree, with your note. It spends one life. A mission stuck on its deadline, or with no lives left, cannot resume.
+
+A mission stuck on its budget needs more: `beyond resume --budget 60 <mission> "<note>"` sets a new total, which must be more than the current one. The flag goes before the mission name.
 
 Never resume a player's Claude session by hand. Beyond cannot see that session, so the board keeps saying stuck. `beyond resume` refuses while any process other than a shell works in the mission worktree, and names it.
 

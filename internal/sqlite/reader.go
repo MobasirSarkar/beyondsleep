@@ -7,6 +7,7 @@ import (
 
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
 func (r *Reader) ActiveMissions(ctx context.Context) (MissionList, error) {
@@ -195,6 +196,30 @@ func (r *Reader) LastPlaySession(ctx context.Context, missionID id.Mission) (Ses
 		return nil, &CorruptRowError{Table: "finished_runs", Row: raw, Err: err}
 	}
 	return SessionFound{Session: session}, nil
+}
+
+// MissionSpend counts runs whose cost Claude did not report as nothing.
+func (r *Reader) MissionSpend(ctx context.Context, missionID id.Mission) (spent money.USD, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT run_id, cost FROM finished_runs WHERE mission_id = ? AND cost != ?", missionID.String(), unknownCost)
+	if err != nil {
+		return money.USD{}, &StoreError{Operation: "read spend", Err: err}
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var run, raw string
+		if err := rows.Scan(&run, &raw); err != nil {
+			return money.USD{}, &StoreError{Operation: "read spend", Err: err}
+		}
+		cost, err := money.ParseCost(raw)
+		if err != nil {
+			return money.USD{}, &CorruptRowError{Table: "finished_runs", Row: run, Err: err}
+		}
+		spent = spent.Plus(cost)
+	}
+	if err := rows.Err(); err != nil {
+		return money.USD{}, &StoreError{Operation: "read spend", Err: err}
+	}
+	return spent, nil
 }
 
 func (r *Reader) BugReportBody(ctx context.Context, request id.Request) (mission.Text, error) {

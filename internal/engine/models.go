@@ -6,11 +6,15 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
 const maxCheckNameLength = 200
 
 const ciLogLimit = 16 << 10
+
+// A run with less than this left would stop before it does useful work.
+const minRunCents = 100
 
 //sumtype:decl
 type Action interface{ isAction() }
@@ -52,6 +56,7 @@ type Input struct {
 	State       State
 	Lives       mission.Lives
 	Deadline    mission.Deadline
+	Left        money.USD
 	Observation Observation
 	Now         time.Time
 }
@@ -110,6 +115,7 @@ type CheckpointLost struct{}
 type ResumeAsked struct {
 	Session id.Session
 	Note    mission.Text
+	Budget  money.USD
 }
 
 //sumtype:decl

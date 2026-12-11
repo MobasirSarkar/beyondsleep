@@ -20,6 +20,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 	"github.com/MobasirSarkar/beyondsleep/pkg/dirusers"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
@@ -62,6 +63,7 @@ type pendingStart struct {
 	kind    sqlite.RunKind
 	slot    sqlite.PlayerSlot
 	token   RunToken
+	budget  money.USD
 	work    work
 }
 
@@ -90,6 +92,7 @@ type Store interface {
 	BugReportForRun(ctx context.Context, run id.Run) (sqlite.BugReportLookup, error)
 	MissionBySlug(ctx context.Context, slug mission.Slug) (sqlite.Mission, error)
 	LastPlaySession(ctx context.Context, missionID id.Mission) (sqlite.SessionLookup, error)
+	MissionSpend(ctx context.Context, missionID id.Mission) (money.USD, error)
 	Commit(ctx context.Context, batch sqlite.Batch) error
 }
 
@@ -212,9 +215,17 @@ type bugRequest struct {
 }
 
 type resumeRequest struct {
-	slug mission.Slug
-	note mission.Text
+	slug   mission.Slug
+	note   mission.Text
+	budget budgetChange
 }
+
+//sumtype:decl
+type budgetChange interface{ isBudgetChange() }
+
+type keepBudget struct{}
+
+type raiseBudget struct{ total money.USD }
 
 type resumeAsk struct {
 	request resumeRequest
@@ -228,6 +239,7 @@ type callerCounts struct {
 
 type step struct {
 	mission  sqlite.Mission
+	left     money.USD
 	decision engine.Decision
 	batch    sqlite.Batch
 	starts   []pendingStart
@@ -259,6 +271,7 @@ type Request struct {
 	Token   string `json:"token,omitzero"`
 	Problem string `json:"problem,omitzero"`
 	Note    string `json:"note,omitzero"`
+	Budget  string `json:"budget,omitzero"`
 }
 
 type Response struct {

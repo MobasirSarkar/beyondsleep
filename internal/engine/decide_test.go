@@ -12,6 +12,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
 var (
@@ -182,7 +183,7 @@ func TestCheckpointFailureUsesLivesThenFails(t *testing.T) {
 	failed := engine.CheckpointFailed{Goals: missed}
 	checkpoint := engine.Checkpoint{Session: session, PR: pr, Head: headA}
 
-	first, err := engine.Decide(engine.Input{State: checkpoint, Lives: lives, Deadline: deadline, Observation: failed, Now: now})
+	first, err := engine.Decide(engine.Input{State: checkpoint, Lives: lives, Deadline: deadline, Left: mustUSD("20"), Observation: failed, Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +194,7 @@ func TestCheckpointFailureUsesLivesThenFails(t *testing.T) {
 		t.Fatalf("after first failure: got %#v, want Playing", first.State)
 	}
 
-	second, err := engine.Decide(engine.Input{State: checkpoint, Lives: first.Lives, Deadline: deadline, Observation: failed, Now: now})
+	second, err := engine.Decide(engine.Input{State: checkpoint, Lives: first.Lives, Deadline: deadline, Left: mustUSD("20"), Observation: failed, Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +256,7 @@ func TestCILogKeepsTheTailOnARuneBoundary(t *testing.T) {
 }
 
 func input(state engine.State, observation engine.Observation) engine.Input {
-	return engine.Input{State: state, Lives: mustLives(2), Deadline: deadline, Observation: observation, Now: now}
+	return engine.Input{State: state, Lives: mustLives(2), Deadline: deadline, Left: mustUSD("20"), Observation: observation, Now: now}
 }
 
 func summary(decision engine.Decision) string {
@@ -303,4 +304,12 @@ func mustLives(raw int64) mission.Lives {
 		panic(err)
 	}
 	return lives
+}
+
+func mustUSD(raw string) money.USD {
+	usd, err := money.ParseCost(raw)
+	if err != nil {
+		panic(err)
+	}
+	return usd
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
 func encodeCause(observation engine.Observation) (string, string, error) {
@@ -51,7 +52,7 @@ func causeRow(observation engine.Observation) (string, causeData, error) {
 	case engine.CheckpointLost:
 		return "checkpoint_lost", causeData{}, nil
 	case engine.ResumeAsked:
-		return "resume_asked", causeData{Session: o.Session.String(), Note: o.Note.String()}, nil
+		return "resume_asked", causeData{Session: o.Session.String(), Note: o.Note.String(), Budget: o.Budget.String()}, nil
 	}
 	return "", causeData{}, &StoreError{Operation: "encode cause", Err: fmt.Errorf("unknown observation %T", observation)}
 }
@@ -223,5 +224,9 @@ func decodeResumeAsked(data causeData) (engine.Observation, error) {
 		return nil, err
 	}
 	note, err := mission.ParseText(data.Note)
-	return engine.ResumeAsked{Session: session, Note: note}, err
+	if err != nil {
+		return nil, err
+	}
+	budget, err := money.ParseCost(data.Budget)
+	return engine.ResumeAsked{Session: session, Note: note, Budget: budget}, err
 }

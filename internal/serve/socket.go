@@ -15,6 +15,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
@@ -23,6 +24,9 @@ var errTooManyConnections = errors.New("serve: too many connections from one cal
 func (startRequest) isSocketRequest()  {}
 func (bugRequest) isSocketRequest()    {}
 func (resumeRequest) isSocketRequest() {}
+
+func (keepBudget) isBudgetChange()  {}
+func (raiseBudget) isBudgetChange() {}
 
 func (s *Server) ServeSocket(ctx context.Context) error {
 	home, err := sandbox.Self()
@@ -188,9 +192,24 @@ func parseRequest(raw Request) (socketRequest, error) {
 		if err != nil || note.String() == "" {
 			return nil, errors.New("say what was fixed in a few words")
 		}
-		return resumeRequest{slug: slug, note: note}, nil
+		budget, err := parseBudgetChange(raw.Budget)
+		if err != nil {
+			return nil, err
+		}
+		return resumeRequest{slug: slug, note: note, budget: budget}, nil
 	}
 	return nil, fmt.Errorf("unknown request kind %q", raw.Kind)
+}
+
+func parseBudgetChange(raw string) (budgetChange, error) {
+	if raw == "" {
+		return keepBudget{}, nil
+	}
+	total, err := money.ParseUSD(raw)
+	if err != nil {
+		return nil, err
+	}
+	return raiseBudget{total: total}, nil
 }
 
 func (s *Server) start(ctx context.Context, request startRequest) Response {

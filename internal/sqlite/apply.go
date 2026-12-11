@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
@@ -34,6 +35,22 @@ func applyBatch(ctx context.Context, tx *sql.Tx, batch Batch) error {
 		if err := insertBugReport(ctx, tx, item); err != nil {
 			return err
 		}
+	}
+	for _, item := range batch.NewBudgets {
+		if err := setBudget(ctx, tx, item); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func setBudget(ctx context.Context, tx *sql.Tx, item NewBudget) error {
+	result, err := tx.ExecContext(ctx, "UPDATE missions SET budget = ? WHERE id = ?", item.Budget.String(), item.Mission.String())
+	if err != nil {
+		return &StoreError{Operation: "set budget", Err: err}
+	}
+	if changed, err := result.RowsAffected(); err != nil || changed != 1 {
+		return &StoreError{Operation: "set budget", Err: errors.Join(err, &NotFoundError{What: "mission " + item.Mission.String()})}
 	}
 	return nil
 }

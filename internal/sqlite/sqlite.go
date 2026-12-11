@@ -5,6 +5,7 @@ import (
 
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
 func (s *Store) ActiveMissions(ctx context.Context) (MissionList, error) {
@@ -25,6 +26,10 @@ func (s *Store) MissionBySlug(ctx context.Context, slug mission.Slug) (Mission, 
 
 func (s *Store) LastPlaySession(ctx context.Context, missionID id.Mission) (SessionLookup, error) {
 	return s.Reader.LastPlaySession(ctx, missionID)
+}
+
+func (s *Store) MissionSpend(ctx context.Context, missionID id.Mission) (money.USD, error) {
+	return s.Reader.MissionSpend(ctx, missionID)
 }
 
 func (s *Store) Commit(ctx context.Context, batch Batch) error {
