@@ -12,6 +12,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/github"
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
+	"github.com/MobasirSarkar/beyondsleep/internal/intake"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
@@ -74,6 +75,7 @@ type playerCaller struct{ namespace sandbox.Namespace }
 
 type Store interface {
 	ActiveMissions(ctx context.Context) (sqlite.MissionList, error)
+	MissionSlugs(ctx context.Context) (sqlite.SlugSet, error)
 	BugReportForRun(ctx context.Context, run id.Run) (sqlite.BugReportLookup, error)
 	Commit(ctx context.Context, batch sqlite.Batch) error
 }
@@ -89,6 +91,11 @@ type CI interface {
 	DefaultBranch(ctx context.Context, fullName repo.FullName) (repo.Branch, error)
 }
 
+type MissionSource interface {
+	List(ctx context.Context) (intake.Listing, error)
+	Read(ctx context.Context, entry intake.Entry) ([]byte, error)
+}
+
 type Worktrees interface {
 	Prepare(ctx context.Context, request gitwork.WorktreeRequest) (gitwork.Worktree, error)
 }
@@ -99,6 +106,7 @@ type Dependencies struct {
 	Players    Players
 	CI         CI
 	Worktrees  Worktrees
+	Missions   MissionSource
 	SocketPath string
 	Packs      func() (claude.Packs, error)
 	Logger     *slog.Logger
@@ -110,6 +118,8 @@ type Server struct {
 	running  map[id.Mission]activeRun
 	finished chan finishedRun
 	players  sync.WaitGroup
+	refused  map[intake.FileName]intake.BlobID
+	problem  string
 }
 
 type activeRun struct {
@@ -185,3 +195,8 @@ type Response struct {
 }
 
 type RemoteError struct{ Message string }
+
+type QueueError struct {
+	Slug mission.Slug
+	Err  error
+}

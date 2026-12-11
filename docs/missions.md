@@ -27,6 +27,16 @@ No digest job exists yet.
 The mailer lives in lib/app/messaging. Jobs run on Oban.
 ```
 
+## Starting a mission
+
+Push the file to `main` of your base repo, in `missions/`. The Arena pulls the base repo, and on its next tick `beyond serve` queues every mission file on `origin/main` whose name it has never queued.
+
+- Each name starts once. Editing a file after it started changes nothing; write a new mission instead.
+- Only files at the top of `missions/` count. Keep drafts in a subfolder such as `missions/drafts/`; moving one up and pushing is the go.
+- Untracked files and commits not yet on `origin/main` never start.
+- A file that does not parse is logged once and skipped. Fix it and push again.
+- `beyond start <file>` on the Arena still queues a file by hand.
+
 ## Front matter
 
 YAML between `---` lines. Every field is optional except `repo`. A missing field takes the value from [config](config.md#defaults).

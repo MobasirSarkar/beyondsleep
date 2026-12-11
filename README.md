@@ -73,7 +73,7 @@ How the engine is built, and the rules every change follows: [docs/engineering.m
 | Command | Who | Does |
 |---|---|---|
 | `beyond serve` | Arena | Runs the engine: players, CI watch, final checks |
-| `beyond start <mission.md>` | You | Queues a mission |
+| `beyond start <mission.md>` | You | Queues a mission by hand. A mission pushed to `missions/` on the base repo's `main` queues itself. |
 | `beyond status` | You | Lists recent missions and their state |
 | `beyond board` | You | Shows players, waits and boss levels |
 | `beyond recap` | You | Prints the latest daily recap |

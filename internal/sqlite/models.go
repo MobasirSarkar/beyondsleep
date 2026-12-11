@@ -43,6 +43,8 @@ const (
 	recentMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL + " ORDER BY m.id DESC LIMIT ?"
 )
 
+const missionSlugsSQL = "SELECT slug FROM missions"
+
 const maxRecent = 500
 
 const maxPageSize = 1000
@@ -186,6 +188,8 @@ type MissionList struct {
 }
 
 type RecentLimit struct{ count int }
+
+type SlugSet struct{ slugs map[mission.Slug]struct{} }
 
 type scanner interface {
 	Scan(dest ...any) error
