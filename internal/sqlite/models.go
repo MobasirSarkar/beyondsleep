@@ -25,7 +25,7 @@ const unknownCost = "unknown"
 const timeLayout = time.RFC3339Nano
 
 const (
-	schemaVersion   = 3
+	schemaVersion   = 4
 	readConnections = 4
 	databaseMode    = 0o600
 	busyTimeoutMS   = 5000

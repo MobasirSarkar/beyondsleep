@@ -105,7 +105,7 @@ func TestResumeRefusals(t *testing.T) {
 func TestResumeWhileTheLoopIsBusyChangesNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		server := New(Dependencies{})
-		response := server.askResume(t.Context(), resumeOf(t, "digest", "fixed"))
+		response := server.askLoop(t.Context(), resumeOf(t, "digest", "fixed"))
 		if response.Status != StatusErr || !strings.Contains(response.Message, "busy") {
 			t.Fatalf("got %+v, want busy", response)
 		}

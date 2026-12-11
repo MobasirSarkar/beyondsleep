@@ -49,6 +49,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return bugCommand(ctx, rest, out)
 	case commandResume:
 		return resumeCommand(ctx, rest, out)
+	case commandDone:
+		return doneCommand(ctx, rest, out)
 	case commandBoard:
 		return boardCommand(ctx, rest, out)
 	case commandWatch:

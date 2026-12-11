@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"strings"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
@@ -33,6 +34,37 @@ func (c *Client) Checks(ctx context.Context, fullName repo.FullName, pr repo.PRN
 		return nil, err
 	}
 	return ParseChecks(raw)
+}
+
+func (c *Client) PRState(ctx context.Context, fullName repo.FullName, pr repo.PRNumber) (PRState, error) {
+	raw, err := c.gh(ctx, "pr", "view", pr.String(), "--repo", fullName.String(), "--json", "state,headRefName,headRefOid")
+	if err != nil {
+		return nil, err
+	}
+	return ParsePRState(raw)
+}
+
+func ParsePRState(raw []byte) (PRState, error) {
+	var view struct {
+		State       string `json:"state"`
+		HeadRefName string `json:"headRefName"`
+		HeadRefOid  string `json:"headRefOid"`
+	}
+	if err := json.Unmarshal(raw, &view); err != nil {
+		return nil, fmt.Errorf("github: read pull request: %w", err)
+	}
+	if view.State != "MERGED" {
+		return PRNotMerged{State: strings.ToLower(view.State)}, nil
+	}
+	branch, err := repo.ParseBranch(view.HeadRefName)
+	if err != nil {
+		return nil, err
+	}
+	head, err := repo.ParseCommitSHA(view.HeadRefOid)
+	if err != nil {
+		return nil, err
+	}
+	return PRMerged{Branch: branch, Head: head}, nil
 }
 
 func (c *Client) FailedLog(ctx context.Context, fullName repo.FullName, run ActionsRun) (string, error) {

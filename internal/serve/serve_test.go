@@ -52,6 +52,7 @@ type fakeCI struct {
 	pullRequest engine.PullRequest
 	checks      github.CIStatus
 	log         string
+	prState     github.PRState
 }
 
 type fakeWorktrees struct{ dir string }
@@ -360,7 +361,11 @@ func (f *fakePlayers) Run(ctx context.Context, invocation claude.Invocation, sta
 	block := f.block
 	f.lock.Unlock()
 	if block != nil {
-		<-block
+		select {
+		case <-block:
+		case <-ctx.Done():
+			return claude.Result{Exit: claude.Crashed{Detail: "stopped"}, Cost: claude.UnknownCost{}, Output: claude.NoOutput{}}, nil
+		}
 	}
 	return behave(invocation), nil
 }
@@ -388,6 +393,13 @@ func (f *fakeCI) FailedLog(context.Context, repo.FullName, github.ActionsRun) (s
 
 func (f *fakeCI) DefaultBranch(context.Context, repo.FullName) (repo.Branch, error) {
 	return repo.ParseBranch("main")
+}
+
+func (f *fakeCI) PRState(context.Context, repo.FullName, repo.PRNumber) (github.PRState, error) {
+	if f.prState == nil {
+		return github.PRNotMerged{State: "open"}, nil
+	}
+	return f.prState, nil
 }
 
 func (f *fakeFolders) Find(string) (dirusers.Use, error) {

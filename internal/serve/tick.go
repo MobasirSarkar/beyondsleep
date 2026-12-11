@@ -3,6 +3,7 @@ package serve
 import (
 	"context"
 	"errors"
+	"maps"
 	"reflect"
 	"time"
 
@@ -23,14 +24,29 @@ func (s *Server) tick(ctx context.Context) {
 		s.deps.Logger.Error("skipping a corrupt mission", "err", corrupt)
 	}
 	missions := list.Missions
+	ended := maps.Clone(completed)
 	free := s.deps.Config.Players.Count() - len(s.running)
 	for _, current := range missions {
+		delete(ended, current.ID)
 		next, err := s.plan(ctx, current, completed, &free)
 		if err != nil {
 			s.deps.Logger.Error("plan mission", "mission", current.File.Slug.String(), "err", err)
 			continue
 		}
 		s.apply(ctx, next)
+	}
+	s.endStoppedRuns(ctx, ended)
+}
+
+// A player stopped because its mission ended (a deadline, or done by hand)
+// finishes after the state change. Its mission is no longer active, so no plan
+// records the run's end and cost; this does.
+func (s *Server) endStoppedRuns(ctx context.Context, ended map[id.Mission]finishedRun) {
+	now := time.Now()
+	for missionID, done := range ended {
+		if err := s.deps.Store.Commit(ctx, sqlite.Batch{RunEnds: []sqlite.RunEnd{runEnd(missionID, done, now)}}); err != nil {
+			s.deps.Logger.Error("record a stopped run", "mission", missionID.String(), "err", err)
+		}
 	}
 }
 

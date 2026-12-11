@@ -69,3 +69,13 @@ type MultiplePullRequestsError struct {
 	Repo   repo.FullName
 	Branch repo.Branch
 }
+
+//sumtype:decl
+type PRState interface{ isPRState() }
+
+type PRMerged struct {
+	Branch repo.Branch
+	Head   repo.CommitSHA
+}
+
+type PRNotMerged struct{ State string }

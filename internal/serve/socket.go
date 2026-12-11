@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
@@ -24,6 +25,10 @@ var errTooManyConnections = errors.New("serve: too many connections from one cal
 func (startRequest) isSocketRequest()  {}
 func (bugRequest) isSocketRequest()    {}
 func (resumeRequest) isSocketRequest() {}
+func (doneRequest) isSocketRequest()   {}
+
+func (resumeRequest) isOwnerRequest() {}
+func (doneRequest) isOwnerRequest()   {}
 
 func (keepBudget) isBudgetChange()  {}
 func (raiseBudget) isBudgetChange() {}
@@ -164,7 +169,12 @@ func (s *Server) answer(ctx context.Context, conn *net.UnixConn, who caller) Res
 		if _, owner := who.(ownerCaller); !owner {
 			return failure("players cannot resume missions")
 		}
-		return s.askResume(ctx, r)
+		return s.askLoop(ctx, r)
+	case doneRequest:
+		if _, owner := who.(ownerCaller); !owner {
+			return failure("players cannot mark missions done")
+		}
+		return s.askLoop(ctx, r)
 	}
 	return failure("unknown request")
 }
@@ -197,6 +207,20 @@ func parseRequest(raw Request) (socketRequest, error) {
 			return nil, err
 		}
 		return resumeRequest{slug: slug, note: note, budget: budget}, nil
+	case KindDone:
+		slug, err := mission.ParseSlug(raw.Slug)
+		if err != nil {
+			return nil, err
+		}
+		pr, err := repo.ParsePRNumber(raw.PR)
+		if err != nil {
+			return nil, errors.New("give the merged pull request with --pr")
+		}
+		note, err := mission.ParseText(raw.Note)
+		if err != nil || note.String() == "" {
+			return nil, errors.New("say why the mission is done in a few words")
+		}
+		return doneRequest{slug: slug, pr: pr, note: note}, nil
 	}
 	return nil, fmt.Errorf("unknown request kind %q", raw.Kind)
 }

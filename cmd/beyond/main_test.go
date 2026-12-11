@@ -28,6 +28,8 @@ func TestRunRefusesBadUsage(t *testing.T) {
 		"watch no log":    {"watch"},
 		"resume no note":  {"resume", "digest"},
 		"resume bad flag": {"resume", "--lives", "3", "digest", "fixed"},
+		"done no pr":      {"done", "digest", "merged by hand"},
+		"done no reason":  {"done", "--pr", "470", "digest"},
 		"unknown flag":    {"status", "--force"},
 	} {
 		t.Run(name, func(t *testing.T) {
