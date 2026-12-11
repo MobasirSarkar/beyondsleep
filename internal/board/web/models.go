@@ -18,6 +18,11 @@ const rawPolicy = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe
 const repoTimeout = 15 * time.Second
 
 const (
+	draftPath    = "/base/drafts/"
+	draftRawPath = "/base/drafts/raw/"
+)
+
+const (
 	liveRecheck   = 30 * time.Second
 	liveHeartbeat = 20 * time.Second
 )

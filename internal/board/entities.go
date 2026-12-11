@@ -31,6 +31,18 @@ var Bugs = query.Entity[source.Bug]{
 	},
 }
 
+var Drafts = query.Entity[Draft]{
+	Name: "drafts",
+	Fields: []query.Field[Draft]{
+		text("name", "Draft", func(d Draft) string { return d.Name + "\n" + DraftTitle(d) }),
+		enum("check", "Check", func(d Draft) string { return DraftCheckName(d.Check) }),
+		enum("repo", "Repo", func(d Draft) string { return DraftRepo(d) }),
+	},
+	Newest: func(a, b Draft) int {
+		return cmp.Or(b.Modified.Compare(a.Modified), strings.Compare(a.Name, b.Name))
+	},
+}
+
 var Docs = query.Entity[source.Doc]{
 	Name: "library",
 	Fields: []query.Field[source.Doc]{

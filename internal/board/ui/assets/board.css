@@ -131,7 +131,9 @@ code{font:500 12.5px var(--mono);background:#eeeff1;border-radius:2px;padding:2p
 .seg b{font-weight:600;opacity:.6;margin-left:2px}
 .split{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
 .wide{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-.card.flush{padding:6px 20px}
+.card.flush{padding:6px 10px}
+.card.flush>.lh{padding:10px 10px 0}
+.card.flush .pager{padding-left:10px;padding-right:10px}
 .missions tbody tr{cursor:pointer}
 .missions tbody tr:hover td{background:#f1f1f3}
 .missions tbody tr[aria-selected=true] td{background:#ecebfd}

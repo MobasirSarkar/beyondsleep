@@ -89,6 +89,10 @@ func leadingDate(name string) Date {
 	return KnownDate{Day: day}
 }
 
+func Headings(format Format, text string) []string {
+	return outlineOf(format, text).headings
+}
+
 func ReadText(dir, name string) (string, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
