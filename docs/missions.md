@@ -81,6 +81,7 @@ stateDiagram-v2
   boss --> shipped: you approve each step
   boss --> playing: you reject, with your reason
   playing --> stuck: bug report or deadline passed
+  stuck --> playing: beyond resume, one life used
   shipped --> [*]
 ```
 
@@ -94,7 +95,19 @@ stateDiagram-v2
 | `boss` | A boss-level step waits for you |
 | `shipped` | Every boss-level step approved and run |
 | `failed` | The checkpoint failed with no lives left. The recap lists the unmet lines. |
-| `stuck` | A bug report, or the deadline passed. The recap says why. |
+| `stuck` | A bug report, a crash, a spent budget, no pull request, or the deadline passed. The recap says why. |
+
+## Resuming a stuck mission
+
+Fix what stopped the player, then run this on the Arena:
+
+```sh
+beyond resume <mission> "<what you fixed>"
+```
+
+The same Claude session continues in the same worktree, with your note. It spends one life. A mission stuck on its deadline, or with no lives left, cannot resume.
+
+Never resume a player's Claude session by hand. Beyond cannot see that session, so the board keeps saying stuck. `beyond resume` refuses while any process other than a shell works in the mission worktree, and names it.
 
 ## What the player receives
 

@@ -23,6 +23,7 @@ const (
 	commandRecap  = "recap"
 	commandBug    = "bug"
 	commandWatch  = "watch"
+	commandResume = "resume"
 )
 
 const usageText = `
@@ -32,6 +33,7 @@ usage:
   beyond status [--config beyond.yaml]    list recent missions
          [--json] [--since <event id>] [--limit 500]
   beyond recap [--config beyond.yaml]     print the recap
+  beyond resume <mission> <what was fixed> resume a stuck mission (spends a life)
   beyond bug <problem>                    report a broken setup (players only)
   beyond watch <run log>                  print a running player's log (Orca tabs run this)
   beyond board [--config board.yaml]      open the Mission Board (laptop)

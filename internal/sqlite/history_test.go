@@ -156,6 +156,15 @@ func TestVersionOneDatabaseUpgradesInPlace(t *testing.T) {
 	if len(page.Events) != 1 || len(page.Corrupt) != 0 {
 		t.Fatalf("old event: got %d events, %v corrupt", len(page.Events), page.Corrupt)
 	}
+	if err := sqlite.ExecForTest(t.Context(), store, "UPDATE events SET cause = 'resume_asked'"); err != nil {
+		t.Fatalf("an upgraded database must accept the resume cause: %v", err)
+	}
+	orphan := "INSERT INTO events (id, mission_id, at, from_state, to_state) VALUES ('" + id.New[id.Event]().String() + "', '" + id.New[id.Mission]().String() + "', '2026-12-02T00:00:00Z', 'new', 'queued')"
+	for range 8 {
+		if err := sqlite.ExecForTest(t.Context(), store, orphan); err == nil {
+			t.Fatal("foreign keys must be back on after the upgrade")
+		}
+	}
 	old1 := page.Events[0]
 	if !reflect.DeepEqual(old1.Cause, sqlite.Cause(sqlite.UnknownCause{})) || !reflect.DeepEqual(old1.Lives, sqlite.LivesAfter(sqlite.UnknownLives{})) {
 		t.Errorf("old event detail: got cause %#v, lives %#v; want unknown", old1.Cause, old1.Lives)

@@ -26,6 +26,7 @@ func TestRunRefusesBadUsage(t *testing.T) {
 		"start two files": {"start", "a.md", "b.md"},
 		"bug no problem":  {"bug"},
 		"watch no log":    {"watch"},
+		"resume no note":  {"resume", "digest"},
 		"unknown flag":    {"status", "--force"},
 	} {
 		t.Run(name, func(t *testing.T) {

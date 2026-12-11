@@ -178,6 +178,25 @@ func (r *Reader) BugReportForRun(ctx context.Context, run id.Run) (BugReportLook
 	return BugReportFound{ID: request}, nil
 }
 
+func (SessionFound) isSessionLookup() {}
+func (NoSession) isSessionLookup()    {}
+
+func (r *Reader) LastPlaySession(ctx context.Context, missionID id.Mission) (SessionLookup, error) {
+	var raw string
+	err := r.db.QueryRowContext(ctx, "SELECT session_id FROM finished_runs WHERE mission_id = ? AND kind = 'play' ORDER BY ended_at DESC, run_id DESC LIMIT 1", missionID.String()).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return NoSession{}, nil
+	}
+	if err != nil {
+		return nil, &StoreError{Operation: "read last session", Err: err}
+	}
+	session, err := id.Parse[id.Session](raw)
+	if err != nil {
+		return nil, &CorruptRowError{Table: "finished_runs", Row: raw, Err: err}
+	}
+	return SessionFound{Session: session}, nil
+}
+
 func (r *Reader) BugReportBody(ctx context.Context, request id.Request) (mission.Text, error) {
 	var raw string
 	err := r.db.QueryRowContext(ctx, "SELECT body FROM bug_reports WHERE id = ?", request.String()).Scan(&raw)

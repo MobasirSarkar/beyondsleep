@@ -25,7 +25,7 @@ const unknownCost = "unknown"
 const timeLayout = time.RFC3339Nano
 
 const (
-	schemaVersion   = 2
+	schemaVersion   = 3
 	readConnections = 4
 	databaseMode    = 0o600
 	busyTimeoutMS   = 5000
@@ -121,6 +121,7 @@ type causeData struct {
 	Checks  []string   `json:"checks,omitzero"`
 	LogTail string     `json:"log_tail,omitzero"`
 	Goals   []goalData `json:"goals,omitzero"`
+	Note    string     `json:"note,omitzero"`
 }
 
 type goalData struct {
@@ -208,6 +209,13 @@ type BugReportLookup interface{ isBugReportLookup() }
 type BugReportFound struct{ ID id.Request }
 
 type NoBugReport struct{}
+
+//sumtype:decl
+type SessionLookup interface{ isSessionLookup() }
+
+type SessionFound struct{ Session id.Session }
+
+type NoSession struct{}
 
 //sumtype:decl
 type EventCursor interface{ isEventCursor() }

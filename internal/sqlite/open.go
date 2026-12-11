@@ -20,7 +20,10 @@ var schema string
 //go:embed migrate_v2.sql
 var migrateV2 string
 
-var upgrades = map[int]string{1: migrateV2}
+//go:embed migrate_v3.sql
+var migrateV3 string
+
+var upgrades = map[int]string{1: migrateV2, 2: migrateV3}
 
 func Open(ctx context.Context, path string) (*Store, error) {
 	if err := checkPath(path); err != nil {
@@ -132,8 +135,23 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	return applySchema(ctx, db, steps)
 }
 
-func applySchema(ctx context.Context, db *sql.DB, steps []string) error {
-	tx, err := db.BeginTx(ctx, nil)
+// SQLite's documented table rebuild turns foreign keys off, which only works
+// outside a transaction and on one connection. Rebuilds copy rows unchanged.
+func applySchema(ctx context.Context, db *sql.DB, steps []string) (err error) {
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return &StoreError{Operation: "migrate", Err: err}
+	}
+	defer func() { err = errors.Join(err, conn.Close()) }()
+	if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys = OFF"); err != nil {
+		return &StoreError{Operation: "migrate", Err: err}
+	}
+	defer func() {
+		if _, restore := conn.ExecContext(context.WithoutCancel(ctx), "PRAGMA foreign_keys = ON"); restore != nil {
+			err = errors.Join(err, &StoreError{Operation: "migrate", Err: restore})
+		}
+	}()
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return &StoreError{Operation: "migrate", Err: err}
 	}

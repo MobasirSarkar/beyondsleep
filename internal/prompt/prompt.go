@@ -46,6 +46,9 @@ func Resume(message engine.ResumeMessage) (string, error) {
 		}
 		text.WriteString("Meet them and push.\n")
 		return text.String(), nil
+	case engine.SetupFixed:
+		return "Your run stopped on a setup problem, and the owner fixed it by hand. Their note:\n\n" +
+			fenced("note", m.Note.String()) + "\nCheck the state of your branch and pull request, then continue the mission.\n", nil
 	case engine.EngineRestarted:
 		return "The engine restarted while you were working. Check the state of your branch and pull request, then continue.\n", nil
 	}

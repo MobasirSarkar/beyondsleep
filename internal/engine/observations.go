@@ -12,6 +12,7 @@ func (CheckpointPassed) isObservation() {}
 func (CheckpointFailed) isObservation() {}
 func (PlayerLost) isObservation()       {}
 func (CheckpointLost) isObservation()   {}
+func (ResumeAsked) isObservation()      {}
 
 func (Finished) isOutcome()    {}
 func (Crashed) isOutcome()     {}

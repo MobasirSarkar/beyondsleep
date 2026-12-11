@@ -5,6 +5,9 @@ import (
 )
 
 func Decide(in Input) (Decision, error) {
+	if asked, isAsked := in.Observation.(ResumeAsked); isAsked {
+		return resume(asked, in)
+	}
 	switch in.Deadline.Check(in.Now).(type) {
 	case mission.DeadlineMissing:
 		return Decision{}, &MissingDeadlineError{State: in.State}
@@ -54,7 +57,7 @@ func decideQueued(in Input) (Decision, error) {
 		return move(in, playing, StartPlayer{Session: observed.Session}), nil
 	case SlotsFull:
 		return stay(in), nil
-	case PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost:
+	case PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost, ResumeAsked:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -69,7 +72,7 @@ func decidePlaying(state Playing, in Input) (Decision, error) {
 	case PlayerLost:
 		resume := ResumePlayer{Session: state.Session, Message: EngineRestarted{}}
 		return move(in, Playing{Session: state.Session, Since: in.Now}, resume), nil
-	case SlotOpen, SlotsFull, CIPending, CIRed, CIGreen, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost:
+	case SlotOpen, SlotsFull, CIPending, CIRed, CIGreen, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost, ResumeAsked:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -109,7 +112,7 @@ func decideWaitingCI(state WaitingCI, in Input) (Decision, error) {
 	case CIGreen:
 		checkpoint := Checkpoint{Session: state.Session, PR: state.PR, Head: observed.Head}
 		return move(in, checkpoint, StartCheckpoint{PR: state.PR, Head: observed.Head}), nil
-	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost:
+	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost, ResumeAsked:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -125,7 +128,7 @@ func decideCheckpoint(state Checkpoint, in Input) (Decision, error) {
 		return afterCheckpointFailed(state, observed, in)
 	case CheckpointLost:
 		return move(in, state, StartCheckpoint{PR: state.PR, Head: state.Head}), nil
-	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen:
+	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, ResumeAsked:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -140,6 +143,36 @@ func afterCheckpointFailed(state Checkpoint, failed CheckpointFailed, in Input) 
 		return decision, nil
 	case mission.OutOfLives:
 		return move(in, Failed{PR: state.PR, Unmet: failed.Goals.Unmet()}), nil
+	}
+	return Decision{}, unexpected(in)
+}
+
+// Resuming spends a life like any retry, so a mission that keeps breaking still ends.
+func resume(asked ResumeAsked, in Input) (Decision, error) {
+	stuck, isStuck := in.State.(Stuck)
+	if !isStuck {
+		return Decision{}, &NotResumableError{Why: "only a stuck mission can resume"}
+	}
+	switch in.Deadline.Check(in.Now).(type) {
+	case mission.DeadlineMissing:
+		return Decision{}, &MissingDeadlineError{State: in.State}
+	case mission.DeadlinePassed:
+		return Decision{}, &NotResumableError{Why: "the deadline has passed"}
+	case mission.DeadlineAhead:
+	}
+	switch stuck.Reason.(type) {
+	case StuckDeadline:
+		return Decision{}, &NotResumableError{Why: "the deadline has passed"}
+	case StuckNoPullRequest, StuckCrashed, StuckBudgetSpent, StuckBugReported:
+	}
+	switch use := in.Lives.Use().(type) {
+	case mission.LivesLeft:
+		message := ResumePlayer{Session: asked.Session, Message: SetupFixed{Note: asked.Note}}
+		decision := move(in, Playing{Session: asked.Session, Since: in.Now}, message)
+		decision.Lives = use.Lives
+		return decision, nil
+	case mission.OutOfLives:
+		return Decision{}, &NotResumableError{Why: "no lives are left"}
 	}
 	return Decision{}, unexpected(in)
 }

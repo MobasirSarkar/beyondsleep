@@ -20,8 +20,9 @@ import (
 
 var errTooManyConnections = errors.New("serve: too many connections from one caller")
 
-func (startRequest) isSocketRequest() {}
-func (bugRequest) isSocketRequest()   {}
+func (startRequest) isSocketRequest()  {}
+func (bugRequest) isSocketRequest()    {}
+func (resumeRequest) isSocketRequest() {}
 
 func (s *Server) ServeSocket(ctx context.Context) error {
 	home, err := sandbox.Self()
@@ -155,6 +156,11 @@ func (s *Server) answer(ctx context.Context, conn *net.UnixConn, who caller) Res
 			return failure("this command only works inside a running player")
 		}
 		return s.reportBug(ctx, r, player)
+	case resumeRequest:
+		if _, owner := who.(ownerCaller); !owner {
+			return failure("players cannot resume missions")
+		}
+		return s.askResume(ctx, r)
 	}
 	return failure("unknown request")
 }
@@ -173,6 +179,16 @@ func parseRequest(raw Request) (socketRequest, error) {
 			return nil, errors.New("describe the problem in a few words")
 		}
 		return bugRequest{token: ParseRunToken(raw.Token), problem: problem}, nil
+	case KindResume:
+		slug, err := mission.ParseSlug(raw.Slug)
+		if err != nil {
+			return nil, err
+		}
+		note, err := mission.ParseText(raw.Note)
+		if err != nil || note.String() == "" {
+			return nil, errors.New("say what was fixed in a few words")
+		}
+		return resumeRequest{slug: slug, note: note}, nil
 	}
 	return nil, fmt.Errorf("unknown request kind %q", raw.Kind)
 }

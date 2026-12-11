@@ -9,3 +9,4 @@ func (StopCheckpoint) isAction()  {}
 func (CIFailed) isResumeMessage()        {}
 func (CheckpointUnmet) isResumeMessage() {}
 func (EngineRestarted) isResumeMessage() {}
+func (SetupFixed) isResumeMessage()      {}
