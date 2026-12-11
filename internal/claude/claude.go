@@ -88,12 +88,9 @@ func readResult(stdout io.Reader) (Result, error) {
 	reader := bufio.NewReaderSize(stdout, readBufferBytes)
 	found := Result{Exit: Crashed{Detail: "claude printed no result"}, Cost: UnknownCost{}, Output: NoOutput{}}
 	line := make([]byte, 0, readBufferBytes)
-	kind, overflow := "", false
+	overflow := false
 	for {
 		chunk, err := reader.ReadSlice('\n')
-		if kind == "" && len(line) == 0 {
-			kind = eventType(chunk)
-		}
 		if len(line)+len(chunk) <= maxLineBytes {
 			line = append(line, chunk...)
 		} else {
@@ -102,7 +99,7 @@ func readResult(stdout io.Reader) (Result, error) {
 		if errors.Is(err, bufio.ErrBufferFull) {
 			continue
 		}
-		if kind == resultType {
+		if eventType(line) == resultType {
 			if overflow {
 				return found, &RunError{Stage: "read result", Err: fmt.Errorf("result line is over %d bytes", maxLineBytes)}
 			}
@@ -112,7 +109,7 @@ func readResult(stdout io.Reader) (Result, error) {
 			}
 			found = parsed
 		}
-		line, kind, overflow = line[:0], "", false
+		line, overflow = line[:0], false
 		if errors.Is(err, io.EOF) {
 			return found, nil
 		}

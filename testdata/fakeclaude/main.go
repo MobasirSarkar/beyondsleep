@@ -21,6 +21,8 @@ func main() {
 	case mode == "chatty":
 		fmt.Println(`{"type":"assistant","message":{"content":[{"type":"text","text":"Reading the plan"},{"type":"tool_use","name":"Bash","input":{"command":"mix test\nsecond line"}}]}}`)
 		fmt.Println(`{"type":"result","subtype":"success","is_error":false,"total_cost_usd":1.255}`)
+	case mode == "type-last":
+		fmt.Println(`{"duration_api_ms":3957,"stop_reason":"end_turn","is_error":false,"total_cost_usd":1.255,"subtype":"success","nested":{"type":"result"},"type":"result"}`)
 	case mode == "budget":
 		fmt.Println(`{"type":"result","subtype":"error_max_budget_usd","is_error":true,"total_cost_usd":20.01}`)
 	case mode == "crash":

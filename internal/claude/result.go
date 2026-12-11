@@ -28,20 +28,30 @@ func parseResultLine(line []byte) (Result, error) {
 	return Result{Exit: exitFor(parsed), Cost: costFor(parsed.TotalCost), Output: outputFor(parsed.Structured)}, nil
 }
 
-func eventType(head []byte) string {
-	decoder := jsontext.NewDecoder(bytes.NewReader(head))
+// Claude Code does not keep "type" first, so every top-level key is checked.
+// A line cut at the size limit still yields the keys before the cut.
+func eventType(line []byte) string {
+	decoder := jsontext.NewDecoder(bytes.NewReader(line))
 	if token, err := decoder.ReadToken(); err != nil || token.Kind() != '{' {
 		return ""
 	}
-	key, err := decoder.ReadToken()
-	if err != nil || key.String() != "type" {
-		return ""
+	for {
+		key, err := decoder.ReadToken()
+		if err != nil || key.Kind() != '"' {
+			return ""
+		}
+		if key.String() != "type" {
+			if decoder.SkipValue() != nil {
+				return ""
+			}
+			continue
+		}
+		value, err := decoder.ReadToken()
+		if err != nil || value.Kind() != '"' {
+			return ""
+		}
+		return value.String()
 	}
-	value, err := decoder.ReadToken()
-	if err != nil || value.Kind() != '"' {
-		return ""
-	}
-	return value.String()
 }
 
 func exitFor(parsed resultLine) Exit {
