@@ -10,6 +10,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 	"github.com/MobasirSarkar/beyondsleep/pkg/dirusers"
+	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
 // The serve loop owns running players, so a resume is handed to it. If the loop
@@ -49,17 +50,28 @@ func (s *Server) resume(ctx context.Context, request resumeRequest) Response {
 	if refusal, busy := s.folderInUse(request); busy {
 		return refusal
 	}
+	total, raised, err := budgetFor(current, request.budget)
+	if err != nil {
+		return failure(err.Error())
+	}
+	spent, err := s.deps.Store.MissionSpend(ctx, current.ID)
+	if err != nil {
+		s.deps.Logger.Error("resume: read spend", "mission", request.slug.String(), "err", err)
+		return failure("could not read what the mission has spent")
+	}
 	now := time.Now()
-	asked := engine.ResumeAsked{Session: session.Session, Note: request.note}
-	decision, err := engine.Decide(engine.Input{State: current.State, Lives: current.LivesLeft, Deadline: current.File.Deadline, Observation: asked, Now: now})
+	asked := engine.ResumeAsked{Session: session.Session, Note: request.note, Budget: total}
+	left := total.Minus(spent)
+	decision, err := engine.Decide(engine.Input{State: current.State, Lives: current.LivesLeft, Deadline: current.File.Deadline, Left: left, Observation: asked, Now: now})
 	if refused, isRefused := errors.AsType[*engine.NotResumableError](err); isRefused {
 		return failure("cannot resume: " + refused.Why)
 	}
 	if err != nil {
 		return failure(err.Error())
 	}
-	next := step{mission: current, decision: decision}
+	next := step{mission: current, left: left, decision: decision}
 	next.batch.Changes = []sqlite.Change{{Mission: current.ID, Expected: current.Version, State: decision.State, LivesLeft: decision.Lives, Cause: asked, At: now}}
+	next.batch.NewBudgets = raised
 	if next, err = s.prepareActions(next, now); err != nil {
 		return failure(err.Error())
 	}
@@ -67,7 +79,20 @@ func (s *Server) resume(ctx context.Context, request resumeRequest) Response {
 		s.deps.Logger.Error("resume: commit", "mission", request.slug.String(), "err", err)
 		return failure("could not record the resume; check the mission and try again")
 	}
-	return Response{Status: StatusOK, Message: fmt.Sprintf("resumed %s; %s lives left", request.slug, decision.Lives)}
+	return Response{Status: StatusOK, Message: fmt.Sprintf("resumed %s; %s lives and $%s of $%s left", request.slug, decision.Lives, left, total)}
+}
+
+func budgetFor(current sqlite.Mission, change budgetChange) (money.USD, []sqlite.NewBudget, error) {
+	switch c := change.(type) {
+	case keepBudget:
+		return current.File.Budget, nil, nil
+	case raiseBudget:
+		if !current.File.Budget.Less(c.total) {
+			return money.USD{}, nil, fmt.Errorf("--budget must be more than the current $%s", current.File.Budget)
+		}
+		return c.total, []sqlite.NewBudget{{Mission: current.ID, Budget: c.total}}, nil
+	}
+	return money.USD{}, nil, fmt.Errorf("serve: unknown budget change %T", change)
 }
 
 // Two players in one worktree would overwrite each other's work, and a session

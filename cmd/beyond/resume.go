@@ -11,7 +11,10 @@ import (
 )
 
 func resumeCommand(ctx context.Context, args []string, out io.Writer) error {
-	flags, err := parseFlags(commandResume, args, func(*flag.FlagSet) {})
+	var budget string
+	flags, err := parseFlags(commandResume, args, func(set *flag.FlagSet) {
+		set.StringVar(&budget, "budget", "", "new total budget in USD")
+	})
 	if err != nil {
 		return err
 	}
@@ -23,7 +26,7 @@ func resumeCommand(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	note := strings.Join(flags.Args()[1:], " ")
-	response, err := serve.Send(ctx, socket, serve.Request{Kind: serve.KindResume, Slug: flags.Arg(0), Note: note})
+	response, err := serve.Send(ctx, socket, serve.Request{Kind: serve.KindResume, Slug: flags.Arg(0), Note: note, Budget: budget})
 	if err != nil {
 		return err
 	}

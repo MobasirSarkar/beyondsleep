@@ -35,6 +35,29 @@ func stopAtDeadline(in Input) (Decision, error) {
 }
 
 func decideByState(in Input) (Decision, error) {
+	decision, err := decideState(in)
+	if err != nil || !startsRun(decision) || !budgetSpent(in) {
+		return decision, err
+	}
+	return move(in, Stuck{Reason: StuckBudgetSpent{}}), nil
+}
+
+func startsRun(decision Decision) bool {
+	for _, action := range decision.Actions {
+		switch action.(type) {
+		case StartPlayer, ResumePlayer, StartCheckpoint:
+			return true
+		case StopPlayer, StopCheckpoint:
+		}
+	}
+	return false
+}
+
+func budgetSpent(in Input) bool {
+	return in.Left.Cents() < minRunCents
+}
+
+func decideState(in Input) (Decision, error) {
 	switch state := in.State.(type) {
 	case Queued:
 		return decideQueued(in)
@@ -164,6 +187,9 @@ func resume(asked ResumeAsked, in Input) (Decision, error) {
 	case StuckDeadline:
 		return Decision{}, &NotResumableError{Why: "the deadline has passed"}
 	case StuckNoPullRequest, StuckCrashed, StuckBudgetSpent, StuckBugReported:
+	}
+	if budgetSpent(in) {
+		return Decision{}, &NotResumableError{Why: "the mission's budget is spent; raise it with --budget"}
 	}
 	switch use := in.Lives.Use().(type) {
 	case mission.LivesLeft:

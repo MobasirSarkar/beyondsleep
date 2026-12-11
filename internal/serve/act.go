@@ -35,6 +35,7 @@ func (s *Server) prepareActions(next step, now time.Time) (step, error) {
 			return step{}, err
 		}
 		start.slot = slot
+		start.budget = next.left
 		next.starts = append(next.starts, *start)
 		next.batch.RunStarts = append(next.batch.RunStarts, sqlite.RunStart{
 			Run: start.run, Mission: next.mission.ID, Session: start.session, Kind: start.kind, Slot: slot, At: now,
@@ -135,10 +136,10 @@ func (s *Server) prepare(ctx context.Context, start pendingStart) (prepared, err
 func (s *Server) invocationFor(request invocationRequest) (claude.Invocation, error) {
 	start, target, worktree, base := request.start, request.target, request.worktree, request.base
 	env := []string{"BEYOND_SOCKET=" + s.deps.SocketPath, "BEYOND_RUN_TOKEN=" + start.token.String()}
-	budget := start.mission.File.Budget
+	budget := start.budget
 	switch w := start.work.(type) {
 	case newPlay:
-		text, err := prompt.Play(prompt.PlayRequest{File: start.mission.File, Branch: worktree.Branch, Base: base, Zone: s.deps.Config.Zone})
+		text, err := prompt.Play(prompt.PlayRequest{File: start.mission.File, Branch: worktree.Branch, Base: base, Zone: s.deps.Config.Zone, Left: budget})
 		if err != nil {
 			return claude.Invocation{}, err
 		}
@@ -148,7 +149,7 @@ func (s *Server) invocationFor(request invocationRequest) (claude.Invocation, er
 		}
 		return claude.PlayInvocation(claude.PlayRequest{Session: start.session, Start: claude.NewSession{}, Dir: worktree.Dir, Prompt: text, Budget: budget, Env: env, Packs: packs})
 	case resumePlay:
-		text, err := prompt.Resume(w.message)
+		text, err := prompt.Resume(prompt.ResumeRequest{Message: w.message, Left: budget})
 		if err != nil {
 			return claude.Invocation{}, err
 		}

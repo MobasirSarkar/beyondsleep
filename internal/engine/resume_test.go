@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
@@ -52,5 +53,47 @@ func TestResumeRefuses(t *testing.T) {
 				t.Fatalf("got %s, %v; want *engine.NotResumableError", summary(decision), err)
 			}
 		})
+	}
+}
+
+func TestASpentBudgetStopsEveryNewRun(t *testing.T) {
+	starts := map[string]engine.Input{
+		"first player": input(engine.Queued{Since: now}, engine.SlotOpen{Session: session}),
+		"CI red":       input(engine.WaitingCI{Session: session, PR: pr, Head: headA}, engine.CIRed{Head: headA, Log: engine.NewCILog("FAIL")}),
+		"CI green":     input(engine.WaitingCI{Session: session, PR: pr, Head: headA}, engine.CIGreen{Head: headB}),
+		"player lost":  input(engine.Playing{Session: session, Since: now}, engine.PlayerLost{}),
+	}
+	for name, in := range starts {
+		t.Run(name, func(t *testing.T) {
+			in.Left = mustUSD("0.99")
+			decision, err := engine.Decide(in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			stuck, isStuck := decision.State.(engine.Stuck)
+			if _, spent := stuck.Reason.(engine.StuckBudgetSpent); !isStuck || !spent || len(decision.Actions) != 0 {
+				t.Fatalf("got %s, want Stuck on budget with no actions", summary(decision))
+			}
+			if decision.Lives != in.Lives {
+				t.Error("a spent budget must not cost a life")
+			}
+		})
+	}
+	waiting := input(engine.WaitingCI{Session: session, PR: pr, Head: headA}, engine.CIPending{})
+	waiting.Left = mustUSD("0")
+	if decision, err := engine.Decide(waiting); err != nil || summary(decision) != "WaitingCI []" {
+		t.Fatalf("waiting costs nothing and must go on: %s, %v", summary(decision), err)
+	}
+}
+
+func TestResumeNeedsBudgetLeft(t *testing.T) {
+	in := input(engine.Stuck{Reason: engine.StuckBudgetSpent{}}, engine.ResumeAsked{Session: session})
+	in.Left = mustUSD("0.50")
+	if _, err := engine.Decide(in); err == nil || !strings.Contains(err.Error(), "--budget") {
+		t.Fatalf("got %v, want a refusal that names --budget", err)
+	}
+	in.Left = mustUSD("1")
+	if decision, err := engine.Decide(in); err != nil || summary(decision) != "Playing [ResumePlayer]" {
+		t.Fatalf("got %s, %v", summary(decision), err)
 	}
 }

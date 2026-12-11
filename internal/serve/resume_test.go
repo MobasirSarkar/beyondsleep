@@ -34,7 +34,7 @@ func resumeOf(t *testing.T, slug, note string) resumeRequest {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return resumeRequest{slug: parsed, note: text(t, note)}
+	return resumeRequest{slug: parsed, note: text(t, note), budget: keepBudget{}}
 }
 
 func TestResumeReplaysTheSameSessionWithTheNote(t *testing.T) {
