@@ -17,38 +17,33 @@ func (WatchingIn) isWatching()  {}
 
 func (noView) isView()   {}
 func (liveView) isView() {}
+func (logView) isView()  {}
 
-// A view only shows a player; when Orca fails, the player still runs.
+// A view only shows a player; when Orca fails, the player still runs and the
+// log is still written.
 func (s *Server) openView(ctx context.Context, start pendingStart, worktree gitwork.Worktree) view {
-	switch w := s.deps.Watching.(type) {
-	case WatchingIn:
-		shown, err := openLiveView(ctx, w, start, worktree)
-		if err != nil {
-			s.deps.Logger.Warn("player view", "mission", start.mission.File.Slug.String(), "err", err)
-			return noView{}
-		}
-		return shown
-	case NotWatching, nil:
+	watching, isWatching := s.deps.Watching.(WatchingIn)
+	if !isWatching {
+		return noView{}
 	}
-	return noView{}
-}
-
-func openLiveView(ctx context.Context, watching WatchingIn, start pendingStart, worktree gitwork.Worktree) (liveView, error) {
 	name := start.run.String() + logSuffix
 	log, err := watching.Runs.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, logMode)
 	if err != nil {
-		return liveView{}, err
+		s.deps.Logger.Warn("player view", "mission", start.mission.File.Slug.String(), "err", err)
+		return noView{}
 	}
+	path := filepath.Join(watching.Runs.Name(), name)
 	terminal, err := watching.Viewer.Open(ctx, orca.OpenRequest{
 		Clone:    worktree.Clone,
 		Worktree: worktree.Dir,
 		Title:    titleOf(start),
-		Log:      filepath.Join(watching.Runs.Name(), name),
+		Log:      path,
 	})
 	if err != nil {
-		return liveView{}, errors.Join(err, log.Close(), watching.Runs.Remove(name))
+		s.deps.Logger.Warn("player view", "mission", start.mission.File.Slug.String(), "err", err, "watch", "beyond watch "+path)
+		return logView{runs: watching.Runs, log: log, name: name}
 	}
-	return liveView{viewer: watching.Viewer, runs: watching.Runs, log: log, name: name, terminal: terminal}, nil
+	return liveView{viewer: watching.Viewer, runs: watching.Runs, log: log, name: name, terminal: terminal}
 }
 
 func titleOf(start pendingStart) string {
@@ -64,12 +59,20 @@ func mirrorOf(shown view) claude.Mirror {
 	switch v := shown.(type) {
 	case liveView:
 		return claude.MirrorTo{Writer: v.log}
+	case logView:
+		return claude.MirrorTo{Writer: v.log}
 	case noView:
 	}
 	return claude.NoMirror{}
 }
 
 func (s *Server) closeView(ctx context.Context, shown view) {
+	if logged, isLog := shown.(logView); isLog {
+		if err := errors.Join(logged.log.Close(), logged.runs.Remove(logged.name)); err != nil {
+			s.deps.Logger.Warn("player view", "err", err)
+		}
+		return
+	}
 	live, isLive := shown.(liveView)
 	if !isLive {
 		return

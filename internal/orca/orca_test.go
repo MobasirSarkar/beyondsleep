@@ -43,6 +43,7 @@ func TestOpenUsesARegisteredRepoAndCloseEndsTheTab(t *testing.T) {
 	}
 	want := []string{
 		"repo show --repo path:/state/beyond/repos/phoenix --json",
+		"worktree list --repo id:repo-1 --json",
 		"terminal create --worktree id:repo-1::/state/beyond/worktrees/digest --title Mission: digest --command /usr/local/bin/beyond watch /state/beyond/runs/0190.jsonl --json",
 		"terminal close --terminal term_abc-1 --json",
 	}
@@ -57,9 +58,10 @@ func TestOpenRegistersANewCloneWithItsWorktreesShown(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := calls(t, record)
-	if len(got) != 4 || got[1] != "repo add --path /state/beyond/repos/phoenix --json" ||
+	if len(got) != 5 || got[1] != "repo add --path /state/beyond/repos/phoenix --json" ||
 		got[2] != "repo set --repo id:repo-2 --external-worktree-visibility show --json" ||
-		!strings.HasPrefix(got[3], "terminal create --worktree id:repo-2::") {
+		got[3] != "worktree list --repo id:repo-2 --json" ||
+		!strings.HasPrefix(got[4], "terminal create --worktree id:repo-2::") {
 		t.Errorf("calls: %q", got)
 	}
 }
@@ -101,4 +103,12 @@ func withLog(log string) orca.OpenRequest {
 func isViewError(err error) bool {
 	_, typed := errors.AsType[*orca.ViewError](err)
 	return typed
+}
+
+func TestARefusalCarriesOrcasErrorCode(t *testing.T) {
+	v, _ := viewer(t, "busy")
+	_, err := v.Open(t.Context(), request)
+	if !isViewError(err) || !strings.Contains(err.Error(), "runtime_unavailable: Orca is restarting") {
+		t.Fatalf("got %v, want Orca's code and message", err)
+	}
 }

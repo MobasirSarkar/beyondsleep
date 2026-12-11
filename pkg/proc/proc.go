@@ -64,7 +64,7 @@ func Output(ctx context.Context, request Request) ([]byte, error) {
 	_, _ = io.Copy(io.Discard, stdout)
 	waitErr := cmd.Wait()
 	if err := errors.Join(readErr, waitErr); err != nil {
-		return nil, &ExitError{Binary: request.Binary, Args: request.Args, Stderr: strings.TrimSpace(stderr.String()), Err: err}
+		return nil, &ExitError{Binary: request.Binary, Args: request.Args, Stderr: strings.TrimSpace(stderr.String()), Stdout: output[:min(len(output), limit)], Err: err}
 	}
 	if len(output) > limit {
 		return nil, &TooLargeError{Binary: request.Binary, Limit: limit}

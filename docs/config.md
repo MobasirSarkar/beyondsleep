@@ -112,7 +112,7 @@ With `orca.cli` set, `serve` shows every running player in [Orca](https://github
 3. It opens a terminal tab, `Mission: <slug>` or `Checkpoint: <slug>`, that runs `beyond watch` on that log: each tool call, the player's text and the end.
 4. When the player ends, it closes the tab and deletes the log.
 
-Orca only shows the player. `serve` still owns it: sandbox, budget, stop and result work as without Orca. If Orca is down, the player runs anyway and `serve` logs a warning.
+Orca only shows the player. `serve` still owns it: sandbox, budget, stop and result work as without Orca. If Orca cannot open the tab, the player runs anyway. `serve` still writes the run log and logs a warning with Orca's error and the `beyond watch <log>` command to run by hand.
 
 ## Where state lives
 

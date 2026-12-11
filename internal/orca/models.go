@@ -33,6 +33,12 @@ type ViewError struct {
 type reply struct {
 	OK     bool        `json:"ok"`
 	Result replyResult `json:"result"`
+	Error  replyError  `json:"error"`
+}
+
+type replyError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
 }
 
 type replyResult struct {
