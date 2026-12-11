@@ -37,6 +37,8 @@ packs:
 theme:
   mission: Job
   boss: Sign-off
+orca:
+  cli: /home/arena/.config/orca/cli/bin/orca-ide
 `
 
 func TestParseFullConfig(t *testing.T) {
@@ -69,6 +71,9 @@ func TestParseFullConfig(t *testing.T) {
 	send, sends := parsed.RecapSend.(config.SendRecap)
 	if !sends || send.Command.Program() != "notify-send" || strings.Join(send.Command.Args(), "|") != "Beyond Sleep" {
 		t.Errorf("recap command: got %#v", parsed.RecapSend)
+	}
+	if orca, inOrca := parsed.Watch.(config.WatchInOrca); !inOrca || orca.CLI.String() != "/home/arena/.config/orca/cli/bin/orca-ide" {
+		t.Errorf("watch: got %#v, want the orca CLI", parsed.Watch)
 	}
 	if _, finishFast := parsed.Defaults.Pace.(mission.FinishFast); !finishFast {
 		t.Errorf("pace: got %#v, want FinishFast", parsed.Defaults.Pace)
@@ -105,6 +110,9 @@ func TestParseMinimalConfigUsesDefaults(t *testing.T) {
 	if _, local := parsed.RecapSend.(config.KeepRecapLocal); !local {
 		t.Errorf("recap send: got %#v, want KeepRecapLocal", parsed.RecapSend)
 	}
+	if _, off := parsed.Watch.(config.NoWatch); !off {
+		t.Errorf("watch: got %#v, want NoWatch", parsed.Watch)
+	}
 	if _, isDefault := parsed.Repos.Sorted()[0].Base.(repo.DefaultBranch); !isDefault {
 		t.Errorf("repo base: want DefaultBranch")
 	}
@@ -138,6 +146,10 @@ func TestParseRejects(t *testing.T) {
 		"bad theme key":        repos + "theme:\n  villain: Boss\n",
 		"github flag":          "repos:\n  - name: api\n    github: --upload-pack/x\n",
 		"invalid utf8":         repos + "theme: \"\xff\"\n",
+		"orca without cli":     repos + "orca: {}\n",
+		"orca relative cli":    repos + "orca:\n  cli: orca-ide\n",
+		"orca unclean cli":     repos + "orca:\n  cli: /usr/../bin/orca\n",
+		"orca unknown key":     repos + "orca:\n  cli: /usr/bin/orca\n  shell: bash\n",
 		"too large":            repos + "# " + strings.Repeat("x", config.MaxFileSize) + "\n",
 	}
 	for name, raw := range cases {

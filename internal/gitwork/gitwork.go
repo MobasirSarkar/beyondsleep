@@ -56,7 +56,7 @@ func (w *Workspace) Prepare(ctx context.Context, request WorktreeRequest) (Workt
 	}
 	dir := filepath.Join(w.root, worktreesFolder, request.Mission.String())
 	if exists(dir) {
-		return Worktree{Dir: dir, Branch: branch}, nil
+		return Worktree{Dir: dir, Clone: clone, Branch: branch}, nil
 	}
 	if err := w.run(ctx, clone, "fetch", "--quiet", "origin", "--", request.Base.String()); err != nil {
 		return Worktree{}, err
@@ -64,7 +64,7 @@ func (w *Workspace) Prepare(ctx context.Context, request WorktreeRequest) (Workt
 	if err := w.run(ctx, clone, "worktree", "add", "-B", branch.String(), "--", dir, "origin/"+request.Base.String()); err != nil {
 		return Worktree{}, err
 	}
-	return Worktree{Dir: dir, Branch: branch}, nil
+	return Worktree{Dir: dir, Clone: clone, Branch: branch}, nil
 }
 
 func (w *Workspace) lockFor(name repo.Name) *sync.Mutex {

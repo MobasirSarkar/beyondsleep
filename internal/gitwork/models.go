@@ -32,6 +32,7 @@ type WorktreeRequest struct {
 
 type Worktree struct {
 	Dir    string
+	Clone  string
 	Branch repo.Branch
 }
 

@@ -3,6 +3,7 @@ package serve
 import (
 	"context"
 	"log/slog"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -14,10 +15,17 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
 	"github.com/MobasirSarkar/beyondsleep/internal/intake"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/internal/orca"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
+)
+
+const (
+	viewCloseWait = 10 * time.Second
+	logMode       = 0o600
+	logSuffix     = ".jsonl"
 )
 
 const (
@@ -96,6 +104,46 @@ type MissionSource interface {
 	Read(ctx context.Context, entry intake.Entry) ([]byte, error)
 }
 
+type Viewer interface {
+	Open(ctx context.Context, request orca.OpenRequest) (orca.Terminal, error)
+	Close(ctx context.Context, terminal orca.Terminal) error
+}
+
+//sumtype:decl
+type Watching interface{ isWatching() }
+
+type NotWatching struct{}
+
+type WatchingIn struct {
+	Viewer Viewer
+	Runs   *os.Root
+}
+
+//sumtype:decl
+type view interface{ isView() }
+
+type noView struct{}
+
+type liveView struct {
+	viewer   Viewer
+	runs     *os.Root
+	log      *os.File
+	name     string
+	terminal orca.Terminal
+}
+
+type invocationRequest struct {
+	start    pendingStart
+	target   config.Repo
+	worktree gitwork.Worktree
+	base     repo.Branch
+}
+
+type prepared struct {
+	invocation claude.Invocation
+	worktree   gitwork.Worktree
+}
+
 type Worktrees interface {
 	Prepare(ctx context.Context, request gitwork.WorktreeRequest) (gitwork.Worktree, error)
 }
@@ -109,6 +157,7 @@ type Dependencies struct {
 	Missions   MissionSource
 	SocketPath string
 	Packs      func() (claude.Packs, error)
+	Watching   Watching
 	Logger     *slog.Logger
 }
 

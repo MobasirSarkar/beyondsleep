@@ -8,6 +8,9 @@ import (
 	"unicode"
 )
 
+func (NoWatch) isWatch()     {}
+func (WatchInOrca) isWatch() {}
+
 func (KeepRecapLocal) isRecapSend() {}
 func (SendRecap) isRecapSend()      {}
 
@@ -72,6 +75,17 @@ func (c Command) Program() string {
 
 func (c Command) Args() []string {
 	return append([]string(nil), c.args...)
+}
+
+func ParseProgram(raw string) (Program, error) {
+	if !filepath.IsAbs(raw) || filepath.Clean(raw) != raw || len(raw) > maxProgramLength || strings.IndexFunc(raw, unicode.IsControl) >= 0 {
+		return Program{}, &ParseError{Input: raw, Reason: "use the absolute path of a program"}
+	}
+	return Program{path: raw}, nil
+}
+
+func (p Program) String() string {
+	return p.path
 }
 
 func isFileNameChar(char rune) bool {

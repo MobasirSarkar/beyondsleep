@@ -96,11 +96,14 @@ func (s *Server) launch(ctx context.Context, start pendingStart) {
 }
 
 func (s *Server) play(ctx context.Context, start pendingStart) claude.Result {
-	invocation, err := s.invocationFor(ctx, start)
+	ready, err := s.prepare(ctx, start)
 	if err != nil {
 		return claude.Result{Exit: claude.Crashed{Detail: err.Error()}, Cost: claude.UnknownCost{}, Output: claude.NoOutput{}}
 	}
-	result, err := s.deps.Players.Run(ctx, invocation, func(namespace sandbox.Namespace) {
+	shown := s.openView(ctx, start, ready.worktree)
+	defer s.closeView(ctx, shown)
+	ready.invocation.Mirror = mirrorOf(shown)
+	result, err := s.deps.Players.Run(ctx, ready.invocation, func(namespace sandbox.Namespace) {
 		s.tokens.add(start.token, runRef{Mission: start.mission.ID, Run: start.run, Namespace: namespace})
 	})
 	if err != nil {
@@ -109,19 +112,28 @@ func (s *Server) play(ctx context.Context, start pendingStart) claude.Result {
 	return result
 }
 
-func (s *Server) invocationFor(ctx context.Context, start pendingStart) (claude.Invocation, error) {
+func (s *Server) prepare(ctx context.Context, start pendingStart) (prepared, error) {
 	target, err := s.repoOf(start.mission)
 	if err != nil {
-		return claude.Invocation{}, err
+		return prepared{}, err
 	}
 	base, err := s.baseOf(ctx, start.mission.File, target)
 	if err != nil {
-		return claude.Invocation{}, err
+		return prepared{}, err
 	}
 	worktree, err := s.deps.Worktrees.Prepare(ctx, gitwork.WorktreeRequest{Repo: target.Name, FullName: target.FullName, Base: base, Mission: start.mission.File.Slug})
 	if err != nil {
-		return claude.Invocation{}, err
+		return prepared{}, err
 	}
+	invocation, err := s.invocationFor(invocationRequest{start: start, target: target, worktree: worktree, base: base})
+	if err != nil {
+		return prepared{}, err
+	}
+	return prepared{invocation: invocation, worktree: worktree}, nil
+}
+
+func (s *Server) invocationFor(request invocationRequest) (claude.Invocation, error) {
+	start, target, worktree, base := request.start, request.target, request.worktree, request.base
 	env := []string{"BEYOND_SOCKET=" + s.deps.SocketPath, "BEYOND_RUN_TOKEN=" + start.token.String()}
 	budget := start.mission.File.Budget
 	switch w := start.work.(type) {

@@ -25,6 +25,7 @@ const (
 	maxFileNameLength   = 100
 	maxCommandArgs      = 32
 	maxCommandArgLength = 1024
+	maxProgramLength    = 4096
 )
 
 type Config struct {
@@ -38,6 +39,7 @@ type Config struct {
 	Repos      Repos
 	Packs      []PackDir
 	Theme      theme.Theme
+	Watch      Watch
 }
 
 type FileError struct {
@@ -82,6 +84,15 @@ type RecapSend interface{ isRecapSend() }
 type KeepRecapLocal struct{}
 
 type SendRecap struct{ Command Command }
+
+//sumtype:decl
+type Watch interface{ isWatch() }
+
+type NoWatch struct{}
+
+type WatchInOrca struct{ CLI Program }
+
+type Program struct{ path string }
 
 type ParseError struct {
 	Input  string

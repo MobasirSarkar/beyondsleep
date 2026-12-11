@@ -33,7 +33,7 @@ func PlayInvocation(request PlayRequest) (Invocation, error) {
 		args = append(args, "--append-system-prompt-file", guidance.Path)
 	case NoGuidance, nil:
 	}
-	return Invocation{Dir: request.Dir, Args: args, Prompt: request.Prompt, Env: request.Env}, nil
+	return Invocation{Dir: request.Dir, Args: args, Prompt: request.Prompt, Env: request.Env, Mirror: NoMirror{}}, nil
 }
 
 func CheckpointInvocation(request CheckpointRequest) Invocation {
@@ -47,7 +47,7 @@ func CheckpointInvocation(request CheckpointRequest) Invocation {
 	for _, rule := range checkpointBash {
 		args = append(args, "--allowedTools", rule)
 	}
-	return Invocation{Dir: request.Dir, Args: args, Prompt: request.Prompt}
+	return Invocation{Dir: request.Dir, Args: args, Prompt: request.Prompt, Mirror: NoMirror{}}
 }
 
 func sessionFlag(start SessionStart) (string, error) {

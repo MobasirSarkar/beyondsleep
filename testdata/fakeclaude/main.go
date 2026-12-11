@@ -18,6 +18,9 @@ func main() {
 	switch mode := os.Getenv("FAKECLAUDE_MODE"); {
 	case mode == "success":
 		fmt.Println(`{"type":"result","subtype":"success","is_error":false,"total_cost_usd":1.255,"result":"done"}`)
+	case mode == "chatty":
+		fmt.Println(`{"type":"assistant","message":{"content":[{"type":"text","text":"Reading the plan"},{"type":"tool_use","name":"Bash","input":{"command":"mix test\nsecond line"}}]}}`)
+		fmt.Println(`{"type":"result","subtype":"success","is_error":false,"total_cost_usd":1.255}`)
 	case mode == "budget":
 		fmt.Println(`{"type":"result","subtype":"error_max_budget_usd","is_error":true,"total_cost_usd":20.01}`)
 	case mode == "crash":
