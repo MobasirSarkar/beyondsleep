@@ -5,8 +5,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/claude"
+	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
 	"github.com/MobasirSarkar/beyondsleep/internal/orca"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
@@ -44,6 +46,18 @@ func (s *Server) openView(ctx context.Context, start pendingStart, worktree gitw
 		return logView{runs: watching.Runs, log: log, name: name}
 	}
 	return liveView{viewer: watching.Viewer, runs: watching.Runs, log: log, name: name, terminal: terminal}
+}
+
+// A new mission's worktree did not exist when its tick showed the row, so the
+// Playing row is shown once Orca has opened the player's tab in it.
+func (s *Server) showPlayingRow(ctx context.Context, start pendingStart, shown view) {
+	if _, isLive := shown.(liveView); !isLive {
+		return
+	}
+	if _, isPlay := start.kind.(sqlite.PlayRun); !isPlay {
+		return
+	}
+	s.showRow(ctx, rowSource{mission: start.mission, state: engine.Playing{Session: start.session, Since: time.Now()}, lives: start.mission.LivesLeft})
 }
 
 func titleOf(start pendingStart) string {

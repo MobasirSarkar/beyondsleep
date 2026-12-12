@@ -1,8 +1,23 @@
 package orca
 
-import "regexp"
+import (
+	"errors"
+	"regexp"
+	"time"
+
+	"github.com/MobasirSarkar/beyondsleep/internal/repo"
+)
 
 const outputLimit = 1 << 20
+
+// Orca lists a worktree made by plain git only after its next scan: up to 4 s
+// on a laptop and 20-30 s on the arena. Listing does not force a scan.
+const (
+	listEvery = 2 * time.Second
+	listWait  = time.Minute
+)
+
+var ErrWorktreeNotListed = errors.New("orca has not listed the worktree yet")
 
 var (
 	safeWord   = regexp.MustCompile(`^[A-Za-z0-9/._-]+$`)
@@ -25,6 +40,41 @@ type OpenRequest struct {
 
 type Terminal struct{ handle string }
 
+type RowRequest struct {
+	Clone     string
+	Worktree  string
+	Name      string
+	Note      string
+	Status    Status
+	PR        PRLink
+	Attention Attention
+}
+
+type Status struct{ id string }
+
+var (
+	Todo       = Status{id: "todo"}
+	InProgress = Status{id: "in-progress"}
+	InReview   = Status{id: "in-review"}
+)
+
+//sumtype:decl
+type PRLink interface{ isPRLink() }
+
+type LinkPR struct{ PR repo.PRNumber }
+
+// KeepPR leaves the row's PR link as it is, so a resumed player keeps its badge.
+type KeepPR struct{}
+
+//sumtype:decl
+type Attention interface{ isAttention() }
+
+// NeedsOwner marks the row unread, so the owner sees the mission waits on them.
+type NeedsOwner struct{}
+
+// NoAttention leaves the unread mark alone; only the owner clears it.
+type NoAttention struct{}
+
 type ViewError struct {
 	Step string
 	Err  error
@@ -42,8 +92,13 @@ type replyError struct {
 }
 
 type replyResult struct {
-	Repo     replyRepo     `json:"repo"`
-	Terminal replyTerminal `json:"terminal"`
+	Repo      replyRepo       `json:"repo"`
+	Terminal  replyTerminal   `json:"terminal"`
+	Worktrees []replyWorktree `json:"worktrees"`
+}
+
+type replyWorktree struct {
+	Path string `json:"path"`
 }
 
 type replyRepo struct {

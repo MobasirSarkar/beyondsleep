@@ -121,6 +121,9 @@ func (s *Server) commit(ctx context.Context, next step) error {
 	for _, start := range next.starts {
 		s.launch(ctx, start)
 	}
+	if len(next.batch.Changes) > 0 {
+		s.showRow(ctx, rowSource{mission: next.mission, state: next.decision.State, lives: next.decision.Lives})
+	}
 	return nil
 }
 

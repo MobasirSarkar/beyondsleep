@@ -26,6 +26,7 @@ import (
 
 const (
 	viewCloseWait = 10 * time.Second
+	rowWait       = 10 * time.Second
 	logMode       = 0o600
 	logSuffix     = ".jsonl"
 )
@@ -117,6 +118,7 @@ type MissionSource interface {
 type Viewer interface {
 	Open(ctx context.Context, request orca.OpenRequest) (orca.Terminal, error)
 	Close(ctx context.Context, terminal orca.Terminal) error
+	Describe(ctx context.Context, row orca.RowRequest) error
 }
 
 //sumtype:decl
@@ -149,6 +151,22 @@ type logView struct {
 	name string
 }
 
+type rowSource struct {
+	mission sqlite.Mission
+	state   engine.State
+	lives   mission.Lives
+}
+
+type rowPaths struct {
+	clone    string
+	worktree string
+}
+
+type rowFacts struct {
+	spent money.USD
+	zone  *time.Location
+}
+
 type invocationRequest struct {
 	start    pendingStart
 	target   config.Repo
@@ -164,6 +182,7 @@ type prepared struct {
 type Worktrees interface {
 	Prepare(ctx context.Context, request gitwork.WorktreeRequest) (gitwork.Worktree, error)
 	Dir(slug mission.Slug) string
+	Clone(name repo.Name) string
 }
 
 type Folders interface {

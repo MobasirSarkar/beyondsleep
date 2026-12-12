@@ -50,7 +50,7 @@ func (w *Workspace) Prepare(ctx context.Context, request WorktreeRequest) (Workt
 	lock := w.lockFor(request.Repo)
 	lock.Lock()
 	defer lock.Unlock()
-	clone := filepath.Join(w.root, reposFolder, request.Repo.String())
+	clone := w.Clone(request.Repo)
 	if err := w.ensureClone(ctx, clone, request.FullName); err != nil {
 		return Worktree{}, err
 	}
@@ -69,6 +69,10 @@ func (w *Workspace) Prepare(ctx context.Context, request WorktreeRequest) (Workt
 
 func (w *Workspace) Dir(slug mission.Slug) string {
 	return filepath.Join(w.root, worktreesFolder, slug.String())
+}
+
+func (w *Workspace) Clone(name repo.Name) string {
+	return filepath.Join(w.root, reposFolder, name.String())
 }
 
 func (w *Workspace) lockFor(name repo.Name) *sync.Mutex {

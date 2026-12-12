@@ -103,6 +103,7 @@ func (s *Server) play(ctx context.Context, start pendingStart) claude.Result {
 	}
 	shown := s.openView(ctx, start, ready.worktree)
 	defer s.closeView(ctx, shown)
+	s.showPlayingRow(ctx, start, shown)
 	ready.invocation.Mirror = mirrorOf(shown)
 	result, err := s.deps.Players.Run(ctx, ready.invocation, func(namespace sandbox.Namespace) {
 		s.tokens.add(start.token, runRef{Mission: start.mission.ID, Run: start.run, Namespace: namespace})

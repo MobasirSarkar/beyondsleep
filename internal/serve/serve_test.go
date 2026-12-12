@@ -410,6 +410,10 @@ func (f fakeWorktrees) Dir(mission.Slug) string {
 	return f.dir
 }
 
+func (f fakeWorktrees) Clone(repo.Name) string {
+	return "/state/repos/api"
+}
+
 func (f fakeWorktrees) Prepare(_ context.Context, request gitwork.WorktreeRequest) (gitwork.Worktree, error) {
 	branch, err := gitwork.BranchFor(request.Mission)
 	return gitwork.Worktree{Dir: f.dir, Branch: branch}, err
