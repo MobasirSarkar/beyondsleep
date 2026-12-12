@@ -32,6 +32,16 @@ const (
 )
 
 const (
+	// beyond player in a new tab asks for its invocation within this time, or the run crashed.
+	playerStartWait = 2 * time.Minute
+	// A prompt sent into a tab stays under this; a longer one goes to messageFile.
+	maxSentBytes = 16 << 10
+	messageFile  = ".beyond-message.md"
+	// One wake is enough: the run rereads the whole pane state each time it wakes.
+	wakeBuffer = 1
+)
+
+const (
 	tickEvery        = 30 * time.Second
 	finishedBuffer   = 64
 	shutdownDeadline = 2 * time.Minute
@@ -53,6 +63,13 @@ const (
 	KindDone   = "done"
 	StatusOK   = "ok"
 	StatusErr  = "error"
+
+	KindPlayerStart   = "player-start"
+	KindPlayerRunning = "player-running"
+	KindTurnEnded     = "turn-ended"
+	KindCost          = "cost"
+	KindTabClosed     = "tab-closed"
+	KindPlayerQuit    = "player-quit"
 
 	MaxMessageBytes = 256 << 10
 	Deadline        = 10 * time.Second
@@ -84,7 +101,10 @@ type checkpointRun struct {
 //sumtype:decl
 type caller interface{ isCaller() }
 
-type ownerCaller struct{}
+type ownerCaller struct {
+	pid       int
+	namespace sandbox.Namespace
+}
 
 type playerCaller struct{ namespace sandbox.Namespace }
 
@@ -117,6 +137,7 @@ type MissionSource interface {
 
 type Viewer interface {
 	Open(ctx context.Context, request orca.OpenRequest) (orca.Terminal, error)
+	Send(ctx context.Context, terminal orca.Terminal, text string) error
 	Close(ctx context.Context, terminal orca.Terminal) error
 	Describe(ctx context.Context, row orca.RowRequest) error
 }
@@ -127,8 +148,74 @@ type Watching interface{ isWatching() }
 type NotWatching struct{}
 
 type WatchingIn struct {
-	Viewer Viewer
-	Runs   *os.Root
+	Viewer  Viewer
+	Runs    *os.Root
+	Players PlayerView
+}
+
+//sumtype:decl
+type PlayerView interface{ isPlayerView() }
+
+// PlayersInLog runs players headless and shows their run log in the tab.
+type PlayersInLog struct{}
+
+// PlayersInTab runs Claude Code itself in the tab through `beyond player`.
+// Beyond is the absolute path of the beyond binary.
+type PlayersInTab struct{ Beyond string }
+
+type tabPlayers struct {
+	viewer Viewer
+	beyond string
+}
+
+// pane is a player's Claude Code in an Orca tab. It lives across runs: a
+// resumed mission gets its next prompt in the same tab.
+type pane struct {
+	mission    id.Mission
+	token      RunToken
+	invocation claude.Invocation
+	terminal   orca.Terminal
+	state      atomic.Pointer[paneStatus]
+	costCents  atomic.Int64
+	turns      atomic.Int64
+	wake       chan struct{}
+}
+
+type paneStatus struct{ state paneState }
+
+//sumtype:decl
+type paneState interface{ isPaneState() }
+
+// paneWaiting: the tab is open and beyond player has not asked for its invocation.
+type paneWaiting struct{}
+
+type paneClaimed struct{}
+
+type paneRunning struct {
+	process   *os.Process
+	namespace sandbox.Namespace
+}
+
+type paneClosed struct{}
+
+type paneQuit struct{ detail string }
+
+type paneBook struct {
+	current atomic.Pointer[map[RunToken]*pane]
+}
+
+type paneResume struct {
+	pane    *pane
+	message engine.ResumeMessage
+}
+
+type paneTurn struct {
+	pane     *pane
+	run      id.Run
+	budget   money.USD
+	baseline int64
+	turns    int64
+	viewer   Viewer
 }
 
 //sumtype:decl
@@ -177,6 +264,7 @@ type invocationRequest struct {
 type prepared struct {
 	invocation claude.Invocation
 	worktree   gitwork.Worktree
+	request    invocationRequest
 }
 
 type Worktrees interface {
@@ -206,6 +294,7 @@ type Dependencies struct {
 type Server struct {
 	deps     Dependencies
 	tokens   *tokenBook
+	panes    *paneBook
 	running  map[id.Mission]activeRun
 	finished chan finishedRun
 	asks     chan ownerAsk
@@ -246,6 +335,27 @@ type resumeRequest struct {
 	slug   mission.Slug
 	note   mission.Text
 	budget budgetChange
+}
+
+type playerStartRequest struct{ token RunToken }
+
+type playerRunningRequest struct {
+	token RunToken
+	pid   int
+}
+
+type turnEndedRequest struct{ token RunToken }
+
+type costRequest struct {
+	token RunToken
+	cost  money.USD
+}
+
+type tabClosedRequest struct{ token RunToken }
+
+type playerQuitRequest struct {
+	token  RunToken
+	detail mission.Text
 }
 
 //sumtype:decl
@@ -312,11 +422,18 @@ type Request struct {
 	Note    string `json:"note,omitzero"`
 	Budget  string `json:"budget,omitzero"`
 	PR      int64  `json:"pr,omitzero"`
+	PID     int64  `json:"pid,omitzero"`
+	Cost    string `json:"cost,omitzero"`
 }
 
+// Response answers a socket request. Dir, Args and Env answer player-start:
+// how beyond player starts Claude.
 type Response struct {
-	Status  string `json:"status"`
-	Message string `json:"message"`
+	Status  string   `json:"status"`
+	Message string   `json:"message"`
+	Dir     string   `json:"dir,omitzero"`
+	Args    []string `json:"args,omitzero"`
+	Env     []string `json:"env,omitzero"`
 }
 
 type RemoteError struct{ Message string }

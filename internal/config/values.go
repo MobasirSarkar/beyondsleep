@@ -11,6 +11,9 @@ import (
 func (NoWatch) isWatch()     {}
 func (WatchInOrca) isWatch() {}
 
+func (PlayersInLog) isPlayerView() {}
+func (PlayersInTab) isPlayerView() {}
+
 func (KeepRecapLocal) isRecapSend() {}
 func (SendRecap) isRecapSend()      {}
 
@@ -86,6 +89,16 @@ func ParseProgram(raw string) (Program, error) {
 
 func (p Program) String() string {
 	return p.path
+}
+
+func ParsePlayerView(raw string) (PlayerView, error) {
+	switch raw {
+	case "log":
+		return PlayersInLog{}, nil
+	case "tab":
+		return PlayersInTab{}, nil
+	}
+	return nil, &ParseError{Input: raw, Reason: "orca.players is tab or log"}
 }
 
 func isFileNameChar(char rune) bool {

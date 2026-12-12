@@ -18,6 +18,7 @@ const (
 	defaultBudget     = "20"
 	defaultPace       = "use the time"
 	defaultLives      = "2"
+	defaultPlayerView = "log"
 )
 
 const (
@@ -90,7 +91,21 @@ type Watch interface{ isWatch() }
 
 type NoWatch struct{}
 
-type WatchInOrca struct{ CLI Program }
+type WatchInOrca struct {
+	CLI     Program
+	Players PlayerView
+}
+
+// PlayerView says what an Orca tab shows for a player.
+//
+//sumtype:decl
+type PlayerView interface{ isPlayerView() }
+
+// PlayersInLog runs Claude headless and shows its run log in the tab.
+type PlayersInLog struct{}
+
+// PlayersInTab runs Claude Code itself in the tab.
+type PlayersInTab struct{}
 
 type Program struct{ path string }
 

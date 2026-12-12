@@ -18,6 +18,12 @@ var allowedEnv = []string{
 	"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "SSH_AUTH_SOCK",
 }
 
+// Orca's Claude Code hooks report to the tab through these, so its agent status works.
+var orcaTabEnv = []string{
+	"ORCA_AGENT_HOOK_PORT", "ORCA_AGENT_HOOK_TOKEN", "ORCA_AGENT_HOOK_ENDPOINT", "ORCA_AGENT_HOOK_ENV", "ORCA_AGENT_HOOK_VERSION",
+	"ORCA_PANE_KEY", "ORCA_TAB_ID", "ORCA_WORKTREE_ID",
+}
+
 func (e *ExitError) Error() string {
 	return fmt.Sprintf("%s %s: %v: %s", e.Binary, strings.Join(e.Args, " "), e.Err, e.Stderr)
 }
@@ -33,6 +39,18 @@ func (e *ExitError) Unwrap() error {
 func AllowedEnv(lookup func(string) (string, bool)) []string {
 	env := make([]string, 0, len(allowedEnv))
 	for _, key := range allowedEnv {
+		if value, present := lookup(key); present {
+			env = append(env, key+"="+value)
+		}
+	}
+	return env
+}
+
+// TabEnv is the allow-list for a player that runs in an Orca tab: the usual
+// list plus the variables Orca set in that tab.
+func TabEnv(lookup func(string) (string, bool)) []string {
+	env := AllowedEnv(lookup)
+	for _, key := range orcaTabEnv {
 		if value, present := lookup(key); present {
 			env = append(env, key+"="+value)
 		}

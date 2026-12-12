@@ -25,14 +25,7 @@ func PlayInvocation(request PlayRequest) (Invocation, error) {
 	args := []string{"--print", flag, request.Session.String()}
 	args = append(args, commonFlags(request.Budget)...)
 	args = append(args, "--permission-mode", "bypassPermissions", "--permission-prompts", "none")
-	for _, dir := range request.Packs.PluginDirs {
-		args = append(args, "--plugin-dir", dir)
-	}
-	switch guidance := request.Packs.Guidance.(type) {
-	case GuidanceFile:
-		args = append(args, "--append-system-prompt-file", guidance.Path)
-	case NoGuidance, nil:
-	}
+	args = append(args, packFlags(request.Packs)...)
 	return Invocation{Dir: request.Dir, Args: args, Prompt: request.Prompt, Env: request.Env, Mirror: NoMirror{}}, nil
 }
 
@@ -48,6 +41,19 @@ func CheckpointInvocation(request CheckpointRequest) Invocation {
 		args = append(args, "--allowedTools", rule)
 	}
 	return Invocation{Dir: request.Dir, Args: args, Prompt: request.Prompt, Mirror: NoMirror{}}
+}
+
+func packFlags(packs Packs) []string {
+	var args []string
+	for _, dir := range packs.PluginDirs {
+		args = append(args, "--plugin-dir", dir)
+	}
+	switch guidance := packs.Guidance.(type) {
+	case GuidanceFile:
+		args = append(args, "--append-system-prompt-file", guidance.Path)
+	case NoGuidance, nil:
+	}
+	return args
 }
 
 func sessionFlag(start SessionStart) (string, error) {

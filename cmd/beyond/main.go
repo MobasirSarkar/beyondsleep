@@ -55,6 +55,12 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return boardCommand(ctx, rest, out)
 	case commandWatch:
 		return watchCommand(ctx, rest, out)
+	case commandPlayer:
+		return playerCommand(ctx, rest)
+	case commandTurnEnded:
+		return turnEndedCommand(ctx, rest)
+	case commandStatusLine:
+		return statusLineCommand(ctx, rest, out)
 	}
 	return &UsageError{Message: fmt.Sprintf("unknown command %q", command)}
 }

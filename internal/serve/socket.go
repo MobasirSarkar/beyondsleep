@@ -27,6 +27,13 @@ func (bugRequest) isSocketRequest()    {}
 func (resumeRequest) isSocketRequest() {}
 func (doneRequest) isSocketRequest()   {}
 
+func (playerStartRequest) isSocketRequest()   {}
+func (playerRunningRequest) isSocketRequest() {}
+func (turnEndedRequest) isSocketRequest()     {}
+func (costRequest) isSocketRequest()          {}
+func (tabClosedRequest) isSocketRequest()     {}
+func (playerQuitRequest) isSocketRequest()    {}
+
 func (resumeRequest) isOwnerRequest() {}
 func (doneRequest) isOwnerRequest()   {}
 
@@ -153,6 +160,10 @@ func (s *Server) answer(ctx context.Context, conn *net.UnixConn, who caller) Res
 	if err != nil {
 		return failure(err.Error())
 	}
+	return s.route(ctx, request, who)
+}
+
+func (s *Server) route(ctx context.Context, request socketRequest, who caller) Response {
 	switch r := request.(type) {
 	case startRequest:
 		if _, owner := who.(ownerCaller); !owner {
@@ -175,6 +186,18 @@ func (s *Server) answer(ctx context.Context, conn *net.UnixConn, who caller) Res
 			return failure("players cannot mark missions done")
 		}
 		return s.askLoop(ctx, r)
+	case playerStartRequest, playerRunningRequest, tabClosedRequest, playerQuitRequest:
+		owner, isOwner := who.(ownerCaller)
+		if !isOwner {
+			return failure("only beyond player in an Orca tab sends this")
+		}
+		return s.fromTab(r, owner)
+	case turnEndedRequest, costRequest:
+		player, isPlayer := who.(playerCaller)
+		if !isPlayer {
+			return failure("this command only works inside a running player")
+		}
+		return s.fromPlayer(r, player)
 	}
 	return failure("unknown request")
 }
@@ -221,6 +244,8 @@ func parseRequest(raw Request) (socketRequest, error) {
 			return nil, errors.New("say why the mission is done in a few words")
 		}
 		return doneRequest{slug: slug, pr: pr, note: note}, nil
+	case KindPlayerStart, KindPlayerRunning, KindTurnEnded, KindCost, KindTabClosed, KindPlayerQuit:
+		return parsePaneRequest(raw)
 	}
 	return nil, fmt.Errorf("unknown request kind %q", raw.Kind)
 }

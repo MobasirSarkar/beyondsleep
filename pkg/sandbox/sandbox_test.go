@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -133,4 +134,47 @@ func anySleep300() bool {
 		}
 	}
 	return false
+}
+
+func TestPaneChildKeepsItsParentsGroupAndGetsItsOwnNamespace(t *testing.T) {
+	cmd := exec.CommandContext(t.Context(), "sleep", "5")
+	cmd.SysProcAttr = sandbox.PaneAttr()
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
+	group, err := syscall.Getpgid(cmd.Process.Pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if group != syscall.Getpgrp() {
+		t.Errorf("group %d, want the parent's %d so the terminal reaches it", group, syscall.Getpgrp())
+	}
+	self, err := sandbox.Self()
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := sandbox.Of(cmd.Process.Pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if child == self {
+		t.Fatal("child shares the parent namespace")
+	}
+}
+
+func TestParentIsTheProcessThatStartedIt(t *testing.T) {
+	cmd := exec.CommandContext(t.Context(), "sleep", "5")
+	cmd.SysProcAttr = sandbox.PaneAttr()
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
+	parent, err := sandbox.Parent(cmd.Process.Pid)
+	if err != nil || parent != os.Getpid() {
+		t.Fatalf("got %d, %v; want %d", parent, err, os.Getpid())
+	}
+	if _, err := sandbox.Parent(-1); err == nil {
+		t.Error("a missing process has no parent")
+	}
 }

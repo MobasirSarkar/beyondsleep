@@ -35,7 +35,7 @@ func identify(conn *net.UnixConn, home sandbox.Namespace) (caller, sandbox.Names
 		return nil, sandbox.Namespace{}, err
 	}
 	if namespace == home {
-		return ownerCaller{}, namespace, nil
+		return ownerCaller{pid: int(credential.Pid), namespace: namespace}, namespace, nil
 	}
 	return playerCaller{namespace: namespace}, namespace, nil
 }

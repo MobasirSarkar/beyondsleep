@@ -14,7 +14,7 @@ import (
 var (
 	nightKeys    = []string{"start", "recap"}
 	recapKeys    = []string{"file", "command"}
-	orcaKeys     = []string{"cli"}
+	orcaKeys     = []string{"cli", "players"}
 	defaultsKeys = []string{"by", "max_budget_usd", "pace", "lives"}
 	repoKeys     = []string{"name", "github", "base"}
 )
@@ -217,7 +217,11 @@ func readWatch(field yamlnode.Field) (Watch, error) {
 	if err != nil {
 		return nil, err
 	}
-	return WatchInOrca{CLI: cli}, nil
+	players, err := textOr(fields.Field("players"), defaultPlayerView, "orca.players", ParsePlayerView)
+	if err != nil {
+		return nil, err
+	}
+	return WatchInOrca{CLI: cli, Players: players}, nil
 }
 
 func readTheme(field yamlnode.Field) (theme.Theme, error) {

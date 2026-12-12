@@ -74,6 +74,8 @@ func TestParseFullConfig(t *testing.T) {
 	}
 	if orca, inOrca := parsed.Watch.(config.WatchInOrca); !inOrca || orca.CLI.String() != "/home/arena/.config/orca/cli/bin/orca-ide" {
 		t.Errorf("watch: got %#v, want the orca CLI", parsed.Watch)
+	} else if _, inLog := orca.Players.(config.PlayersInLog); !inLog {
+		t.Errorf("orca.players: got %#v, want log by default", orca.Players)
 	}
 	if _, finishFast := parsed.Defaults.Pace.(mission.FinishFast); !finishFast {
 		t.Errorf("pace: got %#v, want FinishFast", parsed.Defaults.Pace)
@@ -84,6 +86,20 @@ func TestParseFullConfig(t *testing.T) {
 	}
 	if named, isNamed := api.Base.(repo.NamedBranch); !isNamed || named.Branch.String() != "develop" {
 		t.Errorf("api base: got %#v, want develop", api.Base)
+	}
+}
+
+func TestOrcaPlayersInTab(t *testing.T) {
+	parsed, err := config.Parse([]byte("repos:\n  - name: api\n    github: o/api\norca:\n  cli: /usr/bin/orca\n  players: tab\n"), systemZone(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	orca, inOrca := parsed.Watch.(config.WatchInOrca)
+	if !inOrca {
+		t.Fatalf("watch: got %#v", parsed.Watch)
+	}
+	if _, inTab := orca.Players.(config.PlayersInTab); !inTab {
+		t.Errorf("orca.players: got %#v, want tab", orca.Players)
 	}
 }
 
@@ -150,6 +166,7 @@ func TestParseRejects(t *testing.T) {
 		"orca relative cli":    repos + "orca:\n  cli: orca-ide\n",
 		"orca unclean cli":     repos + "orca:\n  cli: /usr/../bin/orca\n",
 		"orca unknown key":     repos + "orca:\n  cli: /usr/bin/orca\n  shell: bash\n",
+		"orca unknown players": repos + "orca:\n  cli: /usr/bin/orca\n  players: window\n",
 		"too large":            repos + "# " + strings.Repeat("x", config.MaxFileSize) + "\n",
 	}
 	for name, raw := range cases {

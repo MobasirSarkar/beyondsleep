@@ -13,6 +13,7 @@ func (Finished) isExit()    {}
 func (BudgetSpent) isExit() {}
 func (Crashed) isExit()     {}
 func (Stopped) isExit()     {}
+func (TabClosed) isExit()   {}
 
 func (KnownCost) isCost()   {}
 func (UnknownCost) isCost() {}

@@ -27,6 +27,9 @@ func main() {
 			return
 		}
 		fmt.Println(`{"ok":true,"result":{"worktrees":[{"path":"/state/other"}]}}`)
+	case strings.HasPrefix(args, "terminal send") && mode == "refuse":
+		fmt.Println(`{"ok":false,"error":{"code":"terminal_not_found","message":"terminal_not_found"}}`)
+		os.Exit(1)
 	case strings.HasPrefix(args, "worktree set") && mode == "refuse":
 		fmt.Println(`{"ok":false,"error":{"code":"selector_not_found","message":"selector_not_found"}}`)
 		os.Exit(1)

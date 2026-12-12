@@ -39,7 +39,7 @@ func (s *Server) openView(ctx context.Context, start pendingStart, worktree gitw
 		Clone:    worktree.Clone,
 		Worktree: worktree.Dir,
 		Title:    titleOf(start),
-		Log:      path,
+		Command:  orca.WatchLog{Path: path},
 	})
 	if err != nil {
 		s.deps.Logger.Warn("player view", "mission", start.mission.File.Slug.String(), "err", err, "watch", "beyond watch "+path)
@@ -50,10 +50,7 @@ func (s *Server) openView(ctx context.Context, start pendingStart, worktree gitw
 
 // A new mission's worktree did not exist when its tick showed the row, so the
 // Playing row is shown once Orca has opened the player's tab in it.
-func (s *Server) showPlayingRow(ctx context.Context, start pendingStart, shown view) {
-	if _, isLive := shown.(liveView); !isLive {
-		return
-	}
+func (s *Server) showPlayingRow(ctx context.Context, start pendingStart) {
 	if _, isPlay := start.kind.(sqlite.PlayRun); !isPlay {
 		return
 	}
