@@ -7,7 +7,7 @@ import (
 )
 
 var checkpointBash = []string{
-	"Bash(gh pr view *)", "Bash(gh pr diff *)", "Bash(gh pr checks *)",
+	"Bash(gh pr view *)", "Bash(gh pr diff *)", "Bash(gh pr checks *)", "Bash(gh run view *)", "Bash(gh run list *)",
 	"Bash(git log *)", "Bash(git diff *)", "Bash(git show *)",
 }
 

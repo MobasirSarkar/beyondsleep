@@ -32,3 +32,12 @@ func TestResumeRejectsAMissingMessage(t *testing.T) {
 		t.Fatal("want an error")
 	}
 }
+
+func TestCheckpointAsksForPlainCommands(t *testing.T) {
+	text := prompt.Checkpoint(prompt.CheckpointRequest{})
+	for _, want := range []string{"no cd", "unverified"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("checkpoint prompt lacks %q:\n%s", want, text)
+		}
+	}
+}

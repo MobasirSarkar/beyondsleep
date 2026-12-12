@@ -42,6 +42,9 @@ func judge(lines []verdictLine, doneWhen mission.DoneWhen) (Verdict, error) {
 			return nil, &VerdictError{Reason: fmt.Sprintf("line %d judged twice", line.Index)}
 		}
 		seen[line.Index] = struct{}{}
+		if line.Verdict == "unverified" {
+			return nil, &VerdictError{Reason: fmt.Sprintf("line %d could not be checked: %s", line.Index, line.Evidence)}
+		}
 		result, err := goalResult(line.Verdict)
 		if err != nil {
 			return nil, err

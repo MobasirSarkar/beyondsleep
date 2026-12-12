@@ -167,7 +167,7 @@ func TestPlayInvocationRejectsAMissingSessionStart(t *testing.T) {
 func TestCheckpointInvocationIsReadOnly(t *testing.T) {
 	invocation := claude.CheckpointInvocation(claude.CheckpointRequest{Session: id.New[id.Session](), Budget: budget(t)})
 	joined := strings.Join(invocation.Args, " ")
-	for _, want := range []string{"--permission-mode dontAsk", "--tools Read,Grep,Glob,Bash", "--json-schema", "--allowedTools Bash(gh pr diff *)"} {
+	for _, want := range []string{"--permission-mode dontAsk", "--tools Read,Grep,Glob,Bash", "--json-schema", "--allowedTools Bash(gh pr diff *)", "--allowedTools Bash(gh run view *)"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in %s", want, joined)
 		}
@@ -211,6 +211,7 @@ func TestVerdict(t *testing.T) {
 		`{"lines":[{"index":0,"verdict":"met","evidence":"x"},{"index":5,"verdict":"met","evidence":"x"}]}`,
 		`{"lines":[{"index":0,"verdict":"yes","evidence":"x"},{"index":1,"verdict":"met","evidence":"x"}]}`,
 		`{"lines":[],"extra":true}`,
+		`{"lines":[{"index":0,"verdict":"met","evidence":"x"},{"index":1,"verdict":"unverified","evidence":"gh pr checks denied"}]}`,
 	}
 	for _, raw := range rejected {
 		if _, err := claude.ParseVerdict(claude.StructuredOutput{JSON: []byte(raw)}, doneWhen); err == nil {
