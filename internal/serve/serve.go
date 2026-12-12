@@ -12,6 +12,7 @@ func New(deps Dependencies) *Server {
 	return &Server{
 		deps:     deps,
 		tokens:   newTokenBook(),
+		panes:    newPaneBook(),
 		running:  map[id.Mission]activeRun{},
 		finished: make(chan finishedRun, finishedBuffer),
 		asks:     make(chan ownerAsk),
@@ -48,5 +49,6 @@ func (s *Server) shutdown(ctx context.Context) error {
 	flush, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownDeadline)
 	defer cancel()
 	s.recordEndedRuns(flush, ended)
+	s.closeAllPanes(flush)
 	return nil
 }

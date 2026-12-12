@@ -1,15 +1,23 @@
 package main
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
+	"slices"
 	"strings"
+	"syscall"
 	"time"
 )
 
 func main() {
+	if settings, inTab := flagValue("--settings"); inTab {
+		playInTab(settings)
+		return
+	}
 	prompt, _ := io.ReadAll(os.Stdin)
 	if record := os.Getenv("FAKECLAUDE_RECORD"); record != "" {
 		_ = os.WriteFile(record, []byte(strings.Join(os.Args[1:], "\n")+"\n--stdin--\n"+string(prompt)+"\n--env--\n"+strings.Join(os.Environ(), "\n")), 0o600)
@@ -47,4 +55,48 @@ func main() {
 		_ = child.Start()
 		time.Sleep(300 * time.Second)
 	}
+}
+
+// playInTab acts like interactive Claude Code: it runs its status line with a
+// cost, and for a resumed session also its Stop hook, the way Claude runs
+// them, then waits until the tab closes.
+func playInTab(raw string) {
+	var settings struct {
+		StatusLine struct {
+			Command string `json:"command"`
+		} `json:"statusLine"`
+		Hooks struct {
+			Stop []struct {
+				Hooks []struct {
+					Command string `json:"command"`
+				} `json:"hooks"`
+			} `json:"Stop"`
+		} `json:"hooks"`
+	}
+	if err := json.Unmarshal([]byte(raw), &settings); err != nil {
+		os.Exit(4)
+	}
+	closing := make(chan os.Signal, 1)
+	signal.Notify(closing, syscall.SIGTERM)
+	hook(settings.StatusLine.Command, `{"session_id":"x","cost":{"total_cost_usd":0.75}}`)
+	if _, resumed := flagValue("--resume"); resumed {
+		hook(settings.Hooks.Stop[0].Hooks[0].Command, `{"hook_event_name":"Stop"}`)
+	}
+	<-closing
+}
+
+func hook(command, input string) {
+	run := exec.Command("sh", "-c", command)
+	run.Stdin = strings.NewReader(input)
+	run.Stdout = os.Stdout
+	run.Stderr = os.Stderr
+	_ = run.Run()
+}
+
+func flagValue(name string) (string, bool) {
+	at := slices.Index(os.Args, name)
+	if at < 0 || at+1 >= len(os.Args) {
+		return "", false
+	}
+	return os.Args[at+1], true
 }

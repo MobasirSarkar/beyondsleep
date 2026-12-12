@@ -10,6 +10,9 @@ import (
 
 const outputLimit = 1 << 20
 
+// Orca waits this long for a running agent to take a sent prompt.
+const submitWaitSeconds = "10"
+
 // Orca lists a worktree made by plain git only after its next scan: up to 4 s
 // on a laptop and 20-30 s on the arena. Listing does not force a scan.
 const (
@@ -35,7 +38,21 @@ type OpenRequest struct {
 	Clone    string
 	Worktree string
 	Title    string
-	Log      string
+	Command  TabCommand
+}
+
+// TabCommand is the beyond command an Orca tab runs.
+//
+//sumtype:decl
+type TabCommand interface{ isTabCommand() }
+
+// WatchLog prints a headless player's run log.
+type WatchLog struct{ Path string }
+
+// RunPlayer runs Claude Code itself in the tab, for the run that holds Token.
+type RunPlayer struct {
+	Socket string
+	Token  string
 }
 
 type Terminal struct{ handle string }

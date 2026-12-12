@@ -26,8 +26,12 @@ func (s *Server) tick(ctx context.Context) {
 	missions := list.Missions
 	ended := maps.Clone(completed)
 	free := s.deps.Config.Players.Count() - len(s.running)
+	keep := map[id.Mission]struct{}{}
 	for _, current := range missions {
 		delete(ended, current.ID)
+		if keepsPane(current.State) {
+			keep[current.ID] = struct{}{}
+		}
 		next, err := s.plan(ctx, current, completed, &free)
 		if err != nil {
 			s.deps.Logger.Error("plan mission", "mission", current.File.Slug.String(), "err", err)
@@ -36,6 +40,7 @@ func (s *Server) tick(ctx context.Context) {
 		s.apply(ctx, next)
 	}
 	s.endStoppedRuns(ctx, ended)
+	s.sweepPanes(ctx, keep)
 }
 
 // A player stopped because its mission ended (a deadline, or done by hand)

@@ -120,8 +120,17 @@ func watchingFor(choice config.Watch, folder string, env []string) (serve.Watchi
 		if err != nil {
 			return nil, nil, errors.Join(err, runs.Close())
 		}
-		return serve.WatchingIn{Viewer: orca.NewViewer(c.CLI.String(), beyond, env), Runs: runs}, runs, nil
+		return serve.WatchingIn{Viewer: orca.NewViewer(c.CLI.String(), beyond, env), Runs: runs, Players: playerView(c.Players, beyond)}, runs, nil
 	case config.NoWatch:
 	}
 	return serve.NotWatching{}, runs, nil
+}
+
+func playerView(choice config.PlayerView, beyond string) serve.PlayerView {
+	switch choice.(type) {
+	case config.PlayersInTab:
+		return serve.PlayersInTab{Beyond: beyond}
+	case config.PlayersInLog:
+	}
+	return serve.PlayersInLog{}
 }

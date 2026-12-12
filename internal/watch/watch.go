@@ -98,7 +98,7 @@ func ending(result claude.Result) string {
 		return "finished · " + cost
 	case claude.BudgetSpent:
 		return "budget spent · " + cost
-	case claude.Stopped:
+	case claude.Stopped, claude.TabClosed:
 		return "stopped · " + cost
 	case claude.Crashed:
 		return "crashed: " + safetext.Clip(safetext.Printable(e.Detail), textLineBytes) + " · " + cost

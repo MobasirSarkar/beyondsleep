@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/pkg/proc"
@@ -14,6 +15,9 @@ import (
 
 func (LinkPR) isPRLink() {}
 func (KeepPR) isPRLink() {}
+
+func (WatchLog) isTabCommand()  {}
+func (RunPlayer) isTabCommand() {}
 
 func (NeedsOwner) isAttention()  {}
 func (NoAttention) isAttention() {}
@@ -31,10 +35,11 @@ func NewViewer(cli, beyond string, env []string) *Viewer {
 }
 
 func (v *Viewer) Open(ctx context.Context, request OpenRequest) (Terminal, error) {
+	command := append([]string{v.beyond}, commandWords(request.Command)...)
 	// Orca types --command into a login shell, so every word must need no quoting.
-	for _, word := range []string{v.beyond, request.Log, request.Clone, request.Worktree} {
+	for _, word := range append([]string{request.Clone, request.Worktree}, command...) {
 		if !safeWord.MatchString(word) {
-			return Terminal{}, &ViewError{Step: "check paths", Err: fmt.Errorf("unsafe path %q", word)}
+			return Terminal{}, &ViewError{Step: "check paths", Err: fmt.Errorf("unsafe word %q", word)}
 		}
 	}
 	repoID, err := v.repo(ctx, request.Clone)
@@ -47,7 +52,7 @@ func (v *Viewer) Open(ctx context.Context, request OpenRequest) (Terminal, error
 	created, err := v.call(ctx, "create terminal", "terminal", "create",
 		"--worktree", "id:"+repoID+"::"+request.Worktree,
 		"--title", request.Title,
-		"--command", v.beyond+" watch "+request.Log)
+		"--command", strings.Join(command, " "))
 	if err != nil {
 		return Terminal{}, err
 	}
@@ -55,6 +60,12 @@ func (v *Viewer) Open(ctx context.Context, request OpenRequest) (Terminal, error
 		return Terminal{}, &ViewError{Step: "create terminal", Err: fmt.Errorf("unexpected handle %q", created.Terminal.Handle)}
 	}
 	return Terminal{handle: created.Terminal.Handle}, nil
+}
+
+// Send types text into the tab's running agent as one prompt and submits it.
+func (v *Viewer) Send(ctx context.Context, terminal Terminal, text string) error {
+	_, err := v.call(ctx, "send prompt", "terminal", "send", "--terminal", terminal.handle, "--text="+text, "--enter", "--wait-submit", submitWaitSeconds)
+	return err
 }
 
 func (v *Viewer) Close(ctx context.Context, terminal Terminal) error {
@@ -87,6 +98,16 @@ func (v *Viewer) Describe(ctx context.Context, request RowRequest) error {
 	}
 	_, err = v.call(ctx, "set row", args...)
 	return err
+}
+
+func commandWords(command TabCommand) []string {
+	switch c := command.(type) {
+	case WatchLog:
+		return []string{"watch", c.Path}
+	case RunPlayer:
+		return []string{"player", "--socket", c.Socket, c.Token}
+	}
+	return []string{"watch"}
 }
 
 func (s Status) String() string {

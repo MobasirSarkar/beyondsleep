@@ -3,11 +3,13 @@
 package sandbox
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"strconv"
+	"strings"
 	"syscall"
 )
 
@@ -30,6 +32,15 @@ func Attr() *syscall.SysProcAttr {
 	}
 }
 
+// PaneAttr is Attr for a player that runs in a terminal. A process in its own
+// process group is not the terminal's foreground group and cannot read the
+// keyboard, so it stays in its parent's group; Pdeathsig still ends it with its parent.
+func PaneAttr() *syscall.SysProcAttr {
+	attr := Attr()
+	attr.Setpgid = false
+	return attr
+}
+
 func Check(ctx context.Context) error {
 	cmd := exec.CommandContext(ctx, probeBinary)
 	cmd.Env = []string{}
@@ -50,6 +61,25 @@ func Of(pid int) (Namespace, error) {
 		return Namespace{}, fmt.Errorf("sandbox: namespace of %d: no inode", pid)
 	}
 	return Namespace{inode: stat.Ino}, nil
+}
+
+// Parent is the process id of pid's parent, as this process's namespace sees it.
+func Parent(pid int) (int, error) {
+	stat, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		return 0, fmt.Errorf("sandbox: parent of %d: %w", pid, err)
+	}
+	// The command name in parentheses may hold spaces and ")", so fields count from the last ")".
+	end := bytes.LastIndexByte(stat, ')')
+	fields := strings.Fields(string(stat[end+1:]))
+	if end < 0 || len(fields) < 2 {
+		return 0, fmt.Errorf("sandbox: parent of %d: unreadable stat", pid)
+	}
+	parent, err := strconv.Atoi(fields[1])
+	if err != nil {
+		return 0, fmt.Errorf("sandbox: parent of %d: %w", pid, err)
+	}
+	return parent, nil
 }
 
 func Self() (Namespace, error) {

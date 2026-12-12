@@ -72,6 +72,18 @@ func TestEnvIsOnlyTheAllowList(t *testing.T) {
 	}
 }
 
+func TestTabEnvAddsOnlyOrcaHookVariables(t *testing.T) {
+	values := map[string]string{"HOME": "/home/u", "ORCA_AGENT_HOOK_PORT": "4100", "ORCA_PANE_KEY": "pane-1", "ORCA_SECRET": "x", "GITHUB_TOKEN": "secret"}
+	lookup := func(key string) (string, bool) { value, present := values[key]; return value, present }
+	got := strings.Join(proc.TabEnv(lookup), " ")
+	if got != "HOME=/home/u ORCA_AGENT_HOOK_PORT=4100 ORCA_PANE_KEY=pane-1" {
+		t.Fatalf("got %s", got)
+	}
+	if strings.Contains(strings.Join(proc.AllowedEnv(lookup), " "), "ORCA_") {
+		t.Error("headless players and tools never get Orca's variables")
+	}
+}
+
 func TestFailureKeepsStdout(t *testing.T) {
 	_, err := proc.Output(t.Context(), shell(`echo SECRET_OUT | tr A-Z a-z; exit 1`))
 	failed, isExit := errors.AsType[*proc.ExitError](err)

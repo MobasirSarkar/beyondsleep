@@ -45,6 +45,10 @@ func (s *Server) observePlayer(ctx context.Context, current sqlite.Mission, comp
 	if !ended {
 		return engine.PlayerLost{}, nil
 	}
+	// A tab closed by hand stopped the player; it is resumed like a lost one, not counted as a crash.
+	if _, closed := done.result.Exit.(claude.TabClosed); closed {
+		return engine.PlayerLost{}, nil
+	}
 	outcome, err := s.outcomeOf(ctx, done)
 	if err != nil {
 		return nil, err
@@ -69,7 +73,7 @@ func (s *Server) outcomeOf(ctx context.Context, done finishedRun) (engine.Outcom
 		return engine.Finished{}, nil
 	case claude.BudgetSpent:
 		return engine.BudgetSpent{}, nil
-	case claude.Crashed, claude.Stopped:
+	case claude.Crashed, claude.Stopped, claude.TabClosed:
 		return engine.Crashed{}, nil
 	}
 	return nil, fmt.Errorf("serve: unknown exit %T", done.result.Exit)

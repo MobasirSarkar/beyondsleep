@@ -18,16 +18,51 @@ type fakeViewer struct {
 	lock      sync.Mutex
 	fail      error
 	failRows  error
+	failSend  error
 	opened    []orca.OpenRequest
 	closed    int
 	described []orca.RowRequest
+	sent      []string
+	// onOpen and onSend act as the tab: they run beyond player's and Claude's side.
+	onOpen func(orca.OpenRequest)
+	onSend func(string)
 }
 
 func (f *fakeViewer) Open(_ context.Context, request orca.OpenRequest) (orca.Terminal, error) {
 	f.lock.Lock()
-	defer f.lock.Unlock()
 	f.opened = append(f.opened, request)
-	return orca.Terminal{}, f.fail
+	act, fail := f.onOpen, f.fail
+	f.lock.Unlock()
+	if act != nil && fail == nil {
+		act(request)
+	}
+	return orca.Terminal{}, fail
+}
+
+func (f *fakeViewer) Send(_ context.Context, _ orca.Terminal, text string) error {
+	f.lock.Lock()
+	f.sent = append(f.sent, text)
+	act, fail := f.onSend, f.failSend
+	f.lock.Unlock()
+	if act != nil && fail == nil {
+		act(text)
+	}
+	return fail
+}
+
+func (f *fakeViewer) counts() (int, int) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	return len(f.opened), f.closed
+}
+
+func logOf(t *testing.T, request orca.OpenRequest) string {
+	t.Helper()
+	watched, isLog := request.Command.(orca.WatchLog)
+	if !isLog {
+		t.Fatalf("command: got %#v, want a run log", request.Command)
+	}
+	return watched.Path
 }
 
 func (f *fakeViewer) Close(context.Context, orca.Terminal) error {
@@ -58,7 +93,7 @@ func watchedHarness(t *testing.T, viewer *fakeViewer) (*harness, *os.Root) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = runs.Close() })
-	h.server.deps.Watching = WatchingIn{Viewer: viewer, Runs: runs}
+	h.server.deps.Watching = WatchingIn{Viewer: viewer, Runs: runs, Players: PlayersInLog{}}
 	return h, runs
 }
 
@@ -74,7 +109,7 @@ func TestARunningPlayerIsShownAndItsLogMirrored(t *testing.T) {
 			return finished(invocation)
 		}
 		_, _ = io.WriteString(mirror.Writer, `{"type":"system"}`+"\n")
-		raw, err := os.ReadFile(viewer.opened[0].Log)
+		raw, err := os.ReadFile(logOf(t, viewer.opened[0]))
 		if err != nil {
 			t.Error(err)
 		}
@@ -87,13 +122,13 @@ func TestARunningPlayerIsShownAndItsLogMirrored(t *testing.T) {
 		t.Fatalf("opened %d, closed %d; want one of each", len(viewer.opened), viewer.closed)
 	}
 	request := viewer.opened[0]
-	if request.Title != "Mission: digest" || request.Worktree != h.players.calls()[0].Dir || !strings.HasPrefix(request.Log, runs.Name()) {
+	if request.Title != "Mission: digest" || request.Worktree != h.players.calls()[0].Dir || !strings.HasPrefix(logOf(t, request), runs.Name()) {
 		t.Errorf("open request: %#v", request)
 	}
 	if seen != `{"type":"system"}`+"\n" {
 		t.Errorf("the log must hold the stream while the player runs: %q", seen)
 	}
-	if _, err := os.Stat(request.Log); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(logOf(t, request)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the log must go when the player ends: %v", err)
 	}
 }
@@ -110,7 +145,7 @@ func TestAFailedViewStillPlaysAndKeepsTheLog(t *testing.T) {
 			return finished(invocation)
 		}
 		_, _ = io.WriteString(mirror.Writer, `{"type":"system"}`+"\n")
-		raw, err := os.ReadFile(viewer.opened[0].Log)
+		raw, err := os.ReadFile(logOf(t, viewer.opened[0]))
 		if err != nil {
 			t.Error(err)
 		}
@@ -123,7 +158,7 @@ func TestAFailedViewStillPlaysAndKeepsTheLog(t *testing.T) {
 		t.Errorf("the log must hold the stream so beyond watch works by hand: %q", seen)
 	}
 	logs := h.logs.String()
-	if viewer.closed != 0 || !strings.Contains(logs, "orca is down") || !strings.Contains(logs, "beyond watch "+viewer.opened[0].Log) {
+	if viewer.closed != 0 || !strings.Contains(logs, "orca is down") || !strings.Contains(logs, "beyond watch "+logOf(t, viewer.opened[0])) {
 		t.Errorf("closed %d; log %q; want the error and the watch command", viewer.closed, logs)
 	}
 	if entries, _ := os.ReadDir(runs.Name()); len(entries) != 0 {

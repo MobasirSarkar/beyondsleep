@@ -25,6 +25,13 @@ const (
 	commandWatch  = "watch"
 	commandResume = "resume"
 	commandDone   = "done"
+
+	commandPlayer     = "player"
+	commandTurnEnded  = "turn-ended"
+	commandStatusLine = "status-line"
+
+	hookInputBytes  = 64 << 10
+	quitDetailBytes = 2 << 10
 )
 
 const usageText = `
@@ -39,6 +46,9 @@ usage:
   beyond done --pr <n> <mission> <why>    mark a mission won by a PR you merged by hand
   beyond bug <problem>                    report a broken setup (players only)
   beyond watch <run log>                  print a running player's log (Orca tabs run this)
+  beyond player --socket <path> <token>   run a player's Claude Code (Orca tabs run this)
+  beyond turn-ended                       tell serve a turn ended (the player's Stop hook)
+  beyond status-line                      report the player's cost (its status line)
   beyond board [--config board.yaml]      open the Mission Board (laptop)
          [--listen 127.0.0.1:7777]
 `

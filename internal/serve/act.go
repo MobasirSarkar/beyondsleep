@@ -99,17 +99,26 @@ func (s *Server) launch(ctx context.Context, start pendingStart) {
 func (s *Server) play(ctx context.Context, start pendingStart) claude.Result {
 	ready, err := s.prepare(ctx, start)
 	if err != nil {
-		return claude.Result{Exit: claude.Crashed{Detail: err.Error()}, Cost: claude.UnknownCost{}, Output: claude.NoOutput{}}
+		return crashed(err)
 	}
+	if tab, inTab := s.tabFor(start); inTab {
+		return s.playInTab(ctx, start, ready, tab)
+	}
+	return s.playHeadless(ctx, start, ready)
+}
+
+func (s *Server) playHeadless(ctx context.Context, start pendingStart, ready prepared) claude.Result {
 	shown := s.openView(ctx, start, ready.worktree)
 	defer s.closeView(ctx, shown)
-	s.showPlayingRow(ctx, start, shown)
+	if _, isLive := shown.(liveView); isLive {
+		s.showPlayingRow(ctx, start)
+	}
 	ready.invocation.Mirror = mirrorOf(shown)
 	result, err := s.deps.Players.Run(ctx, ready.invocation, func(namespace sandbox.Namespace) {
 		s.tokens.add(start.token, runRef{Mission: start.mission.ID, Run: start.run, Namespace: namespace})
 	})
 	if err != nil {
-		return claude.Result{Exit: claude.Crashed{Detail: err.Error()}, Cost: claude.UnknownCost{}, Output: claude.NoOutput{}}
+		return crashed(err)
 	}
 	return result
 }
@@ -127,43 +136,57 @@ func (s *Server) prepare(ctx context.Context, start pendingStart) (prepared, err
 	if err != nil {
 		return prepared{}, err
 	}
-	invocation, err := s.invocationFor(invocationRequest{start: start, target: target, worktree: worktree, base: base})
+	request := invocationRequest{start: start, target: target, worktree: worktree, base: base}
+	invocation, err := s.invocationFor(request)
 	if err != nil {
 		return prepared{}, err
 	}
-	return prepared{invocation: invocation, worktree: worktree}, nil
+	return prepared{invocation: invocation, worktree: worktree, request: request}, nil
 }
 
 func (s *Server) invocationFor(request invocationRequest) (claude.Invocation, error) {
-	start, target, worktree, base := request.start, request.target, request.worktree, request.base
-	env := []string{"BEYOND_SOCKET=" + s.deps.SocketPath, "BEYOND_RUN_TOKEN=" + start.token.String()}
-	budget := start.budget
+	start, target, worktree := request.start, request.target, request.worktree
 	switch w := start.work.(type) {
-	case newPlay:
-		text, err := prompt.Play(prompt.PlayRequest{File: start.mission.File, Branch: worktree.Branch, Base: base, Zone: s.deps.Config.Zone, Left: budget})
+	case newPlay, resumePlay:
+		play, err := s.playRequestFor(request)
 		if err != nil {
 			return claude.Invocation{}, err
 		}
-		packs, err := s.deps.Packs()
-		if err != nil {
-			return claude.Invocation{}, err
-		}
-		return claude.PlayInvocation(claude.PlayRequest{Session: start.session, Start: claude.NewSession{}, Dir: worktree.Dir, Prompt: text, Budget: budget, Env: env, Packs: packs})
-	case resumePlay:
-		text, err := prompt.Resume(prompt.ResumeRequest{Message: w.message, Left: budget})
-		if err != nil {
-			return claude.Invocation{}, err
-		}
-		packs, err := s.deps.Packs()
-		if err != nil {
-			return claude.Invocation{}, err
-		}
-		return claude.PlayInvocation(claude.PlayRequest{Session: start.session, Start: claude.ResumeSession{}, Dir: worktree.Dir, Prompt: text, Budget: budget, Env: env, Packs: packs})
+		return claude.PlayInvocation(play)
 	case checkpointRun:
 		text := prompt.Checkpoint(prompt.CheckpointRequest{File: start.mission.File, FullName: target.FullName, PR: w.pr, Head: w.head})
-		return claude.CheckpointInvocation(claude.CheckpointRequest{Session: start.session, Dir: worktree.Dir, Prompt: text, Budget: budget}), nil
+		return claude.CheckpointInvocation(claude.CheckpointRequest{Session: start.session, Dir: worktree.Dir, Prompt: text, Budget: start.budget}), nil
 	}
 	return claude.Invocation{}, fmt.Errorf("serve: unknown work %T", start.work)
+}
+
+func (s *Server) playRequestFor(request invocationRequest) (claude.PlayRequest, error) {
+	start, worktree, base := request.start, request.worktree, request.base
+	env := []string{"BEYOND_SOCKET=" + s.deps.SocketPath, "BEYOND_RUN_TOKEN=" + start.token.String()}
+	budget := start.budget
+	var text string
+	var begin claude.SessionStart
+	switch w := start.work.(type) {
+	case newPlay:
+		played, err := prompt.Play(prompt.PlayRequest{File: start.mission.File, Branch: worktree.Branch, Base: base, Zone: s.deps.Config.Zone, Left: budget})
+		if err != nil {
+			return claude.PlayRequest{}, err
+		}
+		text, begin = played, claude.NewSession{}
+	case resumePlay:
+		resumed, err := prompt.Resume(prompt.ResumeRequest{Message: w.message, Left: budget})
+		if err != nil {
+			return claude.PlayRequest{}, err
+		}
+		text, begin = resumed, claude.ResumeSession{}
+	case checkpointRun:
+		return claude.PlayRequest{}, fmt.Errorf("serve: a final check is not a play run")
+	}
+	packs, err := s.deps.Packs()
+	if err != nil {
+		return claude.PlayRequest{}, err
+	}
+	return claude.PlayRequest{Session: start.session, Start: begin, Dir: worktree.Dir, Prompt: text, Budget: budget, Env: env, Packs: packs}, nil
 }
 
 func (s *Server) repoOf(current sqlite.Mission) (config.Repo, error) {
@@ -199,7 +222,7 @@ func exitOf(exit claude.Exit) sqlite.RunExit {
 		return sqlite.ExitFinished{}
 	case claude.BudgetSpent:
 		return sqlite.ExitBudgetSpent{}
-	case claude.Stopped:
+	case claude.Stopped, claude.TabClosed:
 		return sqlite.ExitStopped{}
 	case claude.Crashed:
 		return sqlite.ExitCrashed{}

@@ -2,7 +2,10 @@ package claude
 
 import (
 	"encoding/json/jsontext"
+	"errors"
 	"io"
+	"os"
+	"regexp"
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
@@ -13,13 +16,23 @@ import (
 const checkpointSchema = `{"type":"object","properties":{"lines":{"type":"array","items":{"type":"object","properties":{"index":{"type":"integer"},"verdict":{"type":"string","enum":["met","unmet","unverified"]},"evidence":{"type":"string"}},"required":["index","verdict","evidence"]}}},"required":["lines"]}`
 
 const (
-	stopGrace       = 30 * time.Second
+	stopGrace = 30 * time.Second
+	// A closed tab has no screen left to save, so Claude gets a short grace.
+	tabStopGrace    = 5 * time.Second
 	maxLineBytes    = 4 << 20
 	readBufferBytes = 64 << 10
 	resultType      = "result"
 	stderrTailBytes = 8 << 10
 	toolDetailBytes = 160
 )
+
+const statusLineBytes = 64 << 10
+
+var ErrNoCost = errors.New("claude: the status line carries no cost")
+
+// Claude Code runs hook and status line commands in a shell, so the beyond path
+// must need no quoting.
+var shellSafePath = regexp.MustCompile(`^/[A-Za-z0-9/._-]+$`)
 
 //sumtype:decl
 type SessionStart interface{ isSessionStart() }
@@ -49,6 +62,66 @@ type PlayRequest struct {
 	Env     []string
 	Packs   Packs
 }
+
+// PaneRequest is a PlayRequest for Claude Code running in a terminal tab.
+// Beyond is the absolute path of the beyond binary, which its hooks run.
+type PaneRequest struct {
+	Session id.Session
+	Start   SessionStart
+	Dir     string
+	Prompt  string
+	Env     []string
+	Packs   Packs
+	Beyond  string
+}
+
+type paneSettings struct {
+	StatusLine paneCommand `json:"statusLine"`
+	Hooks      paneHooks   `json:"hooks"`
+}
+
+type paneHooks struct {
+	Stop []paneHookGroup `json:"Stop"`
+}
+
+type paneHookGroup struct {
+	Hooks []paneCommand `json:"hooks"`
+}
+
+type paneCommand struct {
+	Type    string `json:"type"`
+	Command string `json:"command"`
+}
+
+type statusLine struct {
+	Cost statusCost `json:"cost"`
+}
+
+type statusCost struct {
+	Total jsontext.Value `json:"total_cost_usd"`
+}
+
+// TabRequest runs Claude Code on the terminal beyond player was given.
+// Started gets Claude's process id; an error from it stops Claude.
+type TabRequest struct {
+	Binary  string
+	Dir     string
+	Args    []string
+	Env     []string
+	Stdin   *os.File
+	Stdout  *os.File
+	Stderr  *os.File
+	Started func(pid int) error
+}
+
+//sumtype:decl
+type TabEnd interface{ isTabEnd() }
+
+// ClosedByOwner means the tab was closed while Claude ran in it.
+type ClosedByOwner struct{}
+
+// QuitByItself means Claude ended on its own: /exit, or a crash.
+type QuitByItself struct{ Detail string }
 
 type CheckpointRequest struct {
 	Session id.Session
@@ -103,6 +176,9 @@ type BudgetSpent struct{}
 type Crashed struct{ Detail string }
 
 type Stopped struct{}
+
+// TabClosed means the owner closed the Orca tab the player ran in.
+type TabClosed struct{}
 
 //sumtype:decl
 type Cost interface{ isCost() }

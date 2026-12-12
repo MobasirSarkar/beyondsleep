@@ -17,7 +17,7 @@ var request = orca.OpenRequest{
 	Clone:    "/state/beyond/repos/phoenix",
 	Worktree: "/state/beyond/worktrees/digest",
 	Title:    "Mission: digest",
-	Log:      "/state/beyond/runs/0190.jsonl",
+	Command:  orca.WatchLog{Path: "/state/beyond/runs/0190.jsonl"},
 }
 
 func viewer(t *testing.T, mode string) (*orca.Viewer, string) {
@@ -95,6 +95,54 @@ func TestOpenRefuses(t *testing.T) {
 	}
 }
 
+func TestAPlayerTabRunsBeyondPlayerAndTakesPrompts(t *testing.T) {
+	v, record := viewer(t, "registered")
+	player := request
+	player.Command = orca.RunPlayer{Socket: "/state/beyond/beyond.sock", Token: "ABC234"}
+	terminal, err := v.Open(t.Context(), player)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Send(t.Context(), terminal, "--- FAIL: TestDigest\nfix it"); err != nil {
+		t.Fatal(err)
+	}
+	got := calls(t, record)
+	if len(got) != 5 || !strings.HasSuffix(got[2], "--command /usr/local/bin/beyond player --socket /state/beyond/beyond.sock ABC234 --json") {
+		t.Fatalf("calls: %q", got)
+	}
+	raw, err := os.ReadFile(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "terminal send --terminal term_abc-1 --text=--- FAIL: TestDigest\nfix it --enter --wait-submit 10 --json") {
+		t.Errorf("a prompt that starts with a dash must stay one value: %s", raw)
+	}
+}
+
+func TestAPlayerTokenThatNeedsQuotingNeverReachesOrca(t *testing.T) {
+	v, record := viewer(t, "registered")
+	player := request
+	player.Command = orca.RunPlayer{Socket: "/state/beyond/beyond.sock", Token: "x; reboot"}
+	if _, err := v.Open(t.Context(), player); !isViewError(err) {
+		t.Fatalf("got %v, want *orca.ViewError", err)
+	}
+	if got := calls(t, record); len(got) != 1 || got[0] != "" {
+		t.Errorf("orca was called: %q", got)
+	}
+}
+
+func TestASendRefusalIsAViewError(t *testing.T) {
+	v, _ := viewer(t, "registered")
+	terminal, err := v.Open(t.Context(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone, _ := viewer(t, "refuse")
+	if err := gone.Send(t.Context(), terminal, "continue"); !isViewError(err) {
+		t.Fatalf("got %v, want *orca.ViewError", err)
+	}
+}
+
 func TestUnsafePathsNeverReachOrca(t *testing.T) {
 	v, record := viewer(t, "registered")
 	_, _ = v.Open(t.Context(), withLog("$(reboot)"))
@@ -105,7 +153,7 @@ func TestUnsafePathsNeverReachOrca(t *testing.T) {
 
 func withLog(log string) orca.OpenRequest {
 	changed := request
-	changed.Log = log
+	changed.Command = orca.WatchLog{Path: log}
 	return changed
 }
 
