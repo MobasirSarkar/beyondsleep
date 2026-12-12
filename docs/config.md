@@ -37,7 +37,7 @@ theme: missions
 
 orca:
   cli: /home/arena/.config/orca/cli/bin/orca-ide
-  players: log
+  players: tab
 ```
 
 ## Fields
