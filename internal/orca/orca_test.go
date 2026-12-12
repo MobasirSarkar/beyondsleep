@@ -6,8 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/orca"
+	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 )
 
 var request = orca.OpenRequest{
@@ -19,8 +22,14 @@ var request = orca.OpenRequest{
 
 func viewer(t *testing.T, mode string) (*orca.Viewer, string) {
 	t.Helper()
+	return viewerListing(t, mode, "1")
+}
+
+func viewerListing(t *testing.T, mode, after string) (*orca.Viewer, string) {
+	t.Helper()
 	record := filepath.Join(t.TempDir(), "calls")
-	return orca.NewViewer(fakeOrca, "/usr/local/bin/beyond", []string{"FAKEORCA_MODE=" + mode, "FAKEORCA_RECORD=" + record}), record
+	env := []string{"FAKEORCA_MODE=" + mode, "FAKEORCA_RECORD=" + record, "FAKEORCA_WORKTREE=" + request.Worktree, "FAKEORCA_LIST_AFTER=" + after}
+	return orca.NewViewer(fakeOrca, "/usr/local/bin/beyond", env), record
 }
 
 func calls(t *testing.T, record string) []string {
@@ -111,4 +120,86 @@ func TestARefusalCarriesOrcasErrorCode(t *testing.T) {
 	if !isViewError(err) || !strings.Contains(err.Error(), "runtime_unavailable: Orca is restarting") {
 		t.Fatalf("got %v, want Orca's code and message", err)
 	}
+}
+
+func TestOpenWaitsUntilOrcaListsTheWorktree(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		v, record := viewerListing(t, "registered", "3")
+		began := time.Now()
+		if _, err := v.Open(t.Context(), request); err != nil {
+			t.Fatal(err)
+		}
+		got := calls(t, record)
+		if lists := count(got, "worktree list"); lists != 3 || !strings.HasPrefix(got[len(got)-1], "terminal create") {
+			t.Errorf("calls: %q; want three lists, then the tab", got)
+		}
+		if waited := time.Since(began); waited != 4*time.Second {
+			t.Errorf("waited %v, want two 2 s polls", waited)
+		}
+	})
+}
+
+func TestOpenGivesUpWhenOrcaNeverListsTheWorktree(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		v, record := viewerListing(t, "registered", "never")
+		began := time.Now()
+		_, err := v.Open(t.Context(), request)
+		if !errors.Is(err, orca.ErrWorktreeNotListed) || !isViewError(err) {
+			t.Fatalf("got %v, want ErrWorktreeNotListed", err)
+		}
+		got := calls(t, record)
+		if count(got, "terminal create") != 0 || time.Since(began) != time.Minute {
+			t.Errorf("calls %q after %v; want no tab after a minute", got, time.Since(began))
+		}
+	})
+}
+
+func TestDescribeSetsTheRow(t *testing.T) {
+	pr, err := repo.ParsePRNumber(41)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]struct {
+		row  orca.RowRequest
+		want string
+	}{
+		"needs the owner": {
+			orca.RowRequest{Name: "Mission: digest", Note: "Won · PR green", Status: orca.InReview, PR: orca.LinkPR{PR: pr}, Attention: orca.NeedsOwner{}},
+			"worktree set --worktree id:repo-1::/state/beyond/worktrees/digest --display-name=Mission: digest --comment=Won · PR green --workspace-status=in-review --pr=41 --unread --json",
+		},
+		"keeps the PR and the mark": {
+			orca.RowRequest{Name: "Mission: digest", Note: "-x", Status: orca.InProgress, PR: orca.KeepPR{}, Attention: orca.NoAttention{}},
+			"worktree set --worktree id:repo-1::/state/beyond/worktrees/digest --display-name=Mission: digest --comment=-x --workspace-status=in-progress --json",
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			v, record := viewer(t, "registered")
+			c.row.Clone, c.row.Worktree = request.Clone, request.Worktree
+			if err := v.Describe(t.Context(), c.row); err != nil {
+				t.Fatal(err)
+			}
+			if got := calls(t, record); len(got) != 2 || got[1] != c.want {
+				t.Errorf("calls:\n%s\nwant the second:\n%s", strings.Join(got, "\n"), c.want)
+			}
+		})
+	}
+}
+
+func TestDescribeReportsARefusal(t *testing.T) {
+	v, _ := viewer(t, "refuse")
+	row := orca.RowRequest{Clone: request.Clone, Worktree: request.Worktree, Status: orca.Todo, PR: orca.KeepPR{}, Attention: orca.NoAttention{}}
+	if err := v.Describe(t.Context(), row); !isViewError(err) || !strings.Contains(err.Error(), "selector_not_found") {
+		t.Fatalf("got %v, want Orca's refusal", err)
+	}
+}
+
+func count(lines []string, prefix string) int {
+	found := 0
+	for _, line := range lines {
+		if strings.HasPrefix(line, prefix) {
+			found++
+		}
+	}
+	return found
 }

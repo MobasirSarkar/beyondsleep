@@ -5,9 +5,18 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"path/filepath"
+	"slices"
+	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/pkg/proc"
 )
+
+func (LinkPR) isPRLink() {}
+func (KeepPR) isPRLink() {}
+
+func (NeedsOwner) isAttention()  {}
+func (NoAttention) isAttention() {}
 
 func (e *ViewError) Error() string {
 	return fmt.Sprintf("orca: %s: %v", e.Step, e.Err)
@@ -32,9 +41,7 @@ func (v *Viewer) Open(ctx context.Context, request OpenRequest) (Terminal, error
 	if err != nil {
 		return Terminal{}, err
 	}
-	// Orca finds a new git worktree only when it next lists the repo's worktrees;
-	// until then the selector below answers selector_not_found.
-	if _, err := v.call(ctx, "list worktrees", "worktree", "list", "--repo", "id:"+repoID); err != nil {
+	if err := v.waitListed(ctx, repoID, request.Worktree); err != nil {
 		return Terminal{}, err
 	}
 	created, err := v.call(ctx, "create terminal", "terminal", "create",
@@ -55,6 +62,37 @@ func (v *Viewer) Close(ctx context.Context, terminal Terminal) error {
 	return err
 }
 
+// Describe sets the worktree's row in Orca's sidebar. Values go after "=", so
+// a note that starts with "-" is never read as a flag.
+func (v *Viewer) Describe(ctx context.Context, request RowRequest) error {
+	repoID, err := v.repo(ctx, request.Clone)
+	if err != nil {
+		return err
+	}
+	args := []string{"worktree", "set",
+		"--worktree", "id:" + repoID + "::" + request.Worktree,
+		"--display-name=" + request.Name,
+		"--comment=" + request.Note,
+		"--workspace-status=" + request.Status.id,
+	}
+	switch link := request.PR.(type) {
+	case LinkPR:
+		args = append(args, "--pr="+link.PR.String())
+	case KeepPR:
+	}
+	switch request.Attention.(type) {
+	case NeedsOwner:
+		args = append(args, "--unread")
+	case NoAttention:
+	}
+	_, err = v.call(ctx, "set row", args...)
+	return err
+}
+
+func (s Status) String() string {
+	return s.id
+}
+
 // A clone registered with its non-Orca worktrees shown makes every mission worktree an Orca workspace.
 func (v *Viewer) repo(ctx context.Context, clone string) (string, error) {
 	shown, showErr := v.call(ctx, "find repo", "repo", "show", "--repo", "path:"+clone)
@@ -73,6 +111,28 @@ func (v *Viewer) repo(ctx context.Context, clone string) (string, error) {
 		return "", err
 	}
 	return repoID, nil
+}
+
+// A worktree made by git, not Orca, gets selector_not_found until Orca lists it.
+func (v *Viewer) waitListed(ctx context.Context, repoID, worktree string) error {
+	deadline := time.Now().Add(listWait)
+	for {
+		listed, err := v.call(ctx, "list worktrees", "worktree", "list", "--repo", "id:"+repoID)
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(listed.Worktrees, func(row replyWorktree) bool { return filepath.Clean(row.Path) == filepath.Clean(worktree) }) {
+			return nil
+		}
+		if !time.Now().Before(deadline) {
+			return &ViewError{Step: "wait for worktree", Err: ErrWorktreeNotListed}
+		}
+		select {
+		case <-ctx.Done():
+			return &ViewError{Step: "wait for worktree", Err: ctx.Err()}
+		case <-time.After(listEvery):
+		}
+	}
 }
 
 func checkedRepoID(result replyResult) (string, error) {

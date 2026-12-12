@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -18,6 +19,15 @@ func main() {
 	mode := os.Getenv("FAKEORCA_MODE")
 	switch {
 	case strings.HasPrefix(args, "terminal create") && !listed():
+		fmt.Println(`{"ok":false,"error":{"code":"selector_not_found","message":"selector_not_found"}}`)
+		os.Exit(1)
+	case strings.HasPrefix(args, "worktree list"):
+		if listed() {
+			fmt.Printf(`{"ok":true,"result":{"worktrees":[{"path":"/state/other"},{"path":%q}]}}`+"\n", os.Getenv("FAKEORCA_WORKTREE"))
+			return
+		}
+		fmt.Println(`{"ok":true,"result":{"worktrees":[{"path":"/state/other"}]}}`)
+	case strings.HasPrefix(args, "worktree set") && mode == "refuse":
 		fmt.Println(`{"ok":false,"error":{"code":"selector_not_found","message":"selector_not_found"}}`)
 		os.Exit(1)
 	case strings.HasPrefix(args, "repo show"):
@@ -45,8 +55,16 @@ func main() {
 	}
 }
 
-// Like Orca, a worktree is known only once the repo's worktrees were listed.
+// Like Orca after a plain git worktree add, the worktree shows up only from
+// the FAKEORCA_LIST_AFTER-th list on; "never" keeps it hidden.
 func listed() bool {
+	after, err := strconv.Atoi(os.Getenv("FAKEORCA_LIST_AFTER"))
+	if os.Getenv("FAKEORCA_LIST_AFTER") == "never" {
+		return false
+	}
+	if err != nil {
+		after = 1
+	}
 	raw, err := os.ReadFile(os.Getenv("FAKEORCA_RECORD"))
-	return err == nil && strings.Contains(string(raw), "worktree list")
+	return err == nil && strings.Count(string(raw), "worktree list") >= after
 }

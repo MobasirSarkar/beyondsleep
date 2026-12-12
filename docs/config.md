@@ -109,10 +109,26 @@ With `orca.cli` set, `serve` shows every running player in [Orca](https://github
 
 1. It registers the repo clone in Orca once, with its non-Orca worktrees shown, so each mission worktree is an Orca workspace.
 2. It tees the player's stream-json to `runs/<run id>.jsonl` in the state folder.
-3. It opens a terminal tab, `Mission: <slug>` or `Checkpoint: <slug>`, that runs `beyond watch` on that log: each tool call, the player's text and the end.
+3. It waits until Orca lists the new worktree, then opens a terminal tab, `Mission: <slug>` or `Checkpoint: <slug>`, that runs `beyond watch` on that log: each tool call, the player's text and the end. Orca finds a worktree made by `git` only on its next scan, so `serve` asks every 2 seconds for up to a minute.
 4. When the player ends, it closes the tab and deletes the log.
 
 Orca only shows the player. `serve` still owns it: sandbox, budget, stop and result work as without Orca. If Orca cannot open the tab, the player runs anyway. `serve` still writes the run log and logs a warning with Orca's error and the `beyond watch <log>` command to run by hand.
+
+### Mission rows
+
+Each time a mission changes state, `serve` sets its worktree's row in Orca's sidebar with `orca worktree set`. The row is named `Mission: <slug>`. A mission that has no worktree yet has no row.
+
+| State | Orca status | Row note | PR badge | Unread |
+|---|---|---|---|---|
+| `Queued` | `todo` | Queued, starts when a player slot is free | kept | |
+| `Playing` | `in-progress` | Playing · spend so far | kept | |
+| `WaitingCI` | `in-progress` | Waiting for CI | set | |
+| `Checkpoint` | `in-review` | Final check · lives left | set | |
+| `Won` | `in-review` | Won · PR green | set | yes |
+| `Failed` | `in-review` | Failed · the unmet done-when lines | set | yes |
+| `Stuck` | `todo` | Stuck · the reason | kept | yes |
+
+`serve` only sets the unread mark; opening the row in Orca clears it. If Orca refuses a row, `serve` logs a warning and the mission goes on.
 
 ## Where state lives
 

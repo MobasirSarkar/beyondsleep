@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -14,10 +15,12 @@ import (
 )
 
 type fakeViewer struct {
-	lock   sync.Mutex
-	fail   error
-	opened []orca.OpenRequest
-	closed int
+	lock      sync.Mutex
+	fail      error
+	failRows  error
+	opened    []orca.OpenRequest
+	closed    int
+	described []orca.RowRequest
 }
 
 func (f *fakeViewer) Open(_ context.Context, request orca.OpenRequest) (orca.Terminal, error) {
@@ -32,6 +35,19 @@ func (f *fakeViewer) Close(context.Context, orca.Terminal) error {
 	defer f.lock.Unlock()
 	f.closed++
 	return nil
+}
+
+func (f *fakeViewer) Describe(_ context.Context, row orca.RowRequest) error {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.described = append(f.described, row)
+	return f.failRows
+}
+
+func (f *fakeViewer) rows() []orca.RowRequest {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	return slices.Clone(f.described)
 }
 
 func watchedHarness(t *testing.T, viewer *fakeViewer) (*harness, *os.Root) {
