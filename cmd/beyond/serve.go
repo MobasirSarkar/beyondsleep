@@ -16,6 +16,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/github"
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
 	"github.com/MobasirSarkar/beyondsleep/internal/intake"
+	"github.com/MobasirSarkar/beyondsleep/internal/notify"
 	"github.com/MobasirSarkar/beyondsleep/internal/orca"
 	"github.com/MobasirSarkar/beyondsleep/internal/pack"
 	"github.com/MobasirSarkar/beyondsleep/internal/serve"
@@ -76,6 +77,7 @@ func serveCommand(ctx context.Context, args []string) error {
 		SocketPath: filepath.Join(folder, socketName),
 		Packs:      packs.Load,
 		Watching:   watching,
+		Notifying:  notifyingFor(settings.Notify, env),
 		Logger:     slog.New(slog.NewTextHandler(os.Stderr, nil)),
 	})
 	return runServer(ctx, store, server)
@@ -133,4 +135,14 @@ func playerView(choice config.PlayerView, beyond string) serve.PlayerView {
 	case config.PlayersInLog:
 	}
 	return serve.PlayersInLog{}
+}
+
+func notifyingFor(setting config.Notify, env []string) serve.Notifying {
+	switch n := setting.(type) {
+	case config.NoNotify:
+		return serve.NotNotifying{}
+	case config.NotifyWith:
+		return serve.NotifyingWith{Notifier: notify.New(n.Command, env)}
+	}
+	return serve.NotNotifying{}
 }

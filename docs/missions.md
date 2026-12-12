@@ -62,7 +62,7 @@ The mission id is the file name without `.md`.
 | `## Done when` | yes | A bullet list. The checkpoint tests each line. Write lines a reviewer can check from the pull request, CI and the repo. |
 | `## Context` | no | Facts the player cannot find in the repo: where things live, decisions already made, links. |
 
-Other sections pass to the player unchanged.
+Other sections, such as `## Anti-patterns`, pass to the player and the checkpoint unchanged.
 
 ## Lifecycle
 
@@ -74,7 +74,9 @@ stateDiagram-v2
   waiting_ci --> playing: CI red, resume with the log
   waiting_ci --> checkpoint: CI green
   checkpoint --> playing: a line not met, one life used
+  checkpoint --> waiting_ci: the head moved or CI is no longer green
   checkpoint --> failed: no lives left
+  failed --> playing: beyond resume --lives
   checkpoint --> won: every line met
   won --> boss: boss list not empty
   won --> [*]: boss list empty
@@ -90,7 +92,7 @@ stateDiagram-v2
 | `queued` | Waiting for a free player slot |
 | `playing` | A Claude session is working |
 | `waiting_ci` | The session ended its turn; the engine waits for CI. No tokens are used. |
-| `checkpoint` | A separate read-only session tests each done-when line against the pull request |
+| `checkpoint` | A separate read-only session tests each done-when line against the pull request. It gets the whole mission file. Each tick checks that the head it judges is still the pull request's and still green; if not, the check stops and the mission waits for CI again, without using a life. |
 | `won` | Every line met and CI green |
 | `boss` | A boss-level step waits for you |
 | `shipped` | Every boss-level step approved and run |
@@ -107,6 +109,8 @@ beyond resume <mission> "<what you fixed>"
 
 The same Claude session continues in the same worktree, with your note. It spends one life. A mission stuck on its deadline, or with no lives left, cannot resume.
 
+A failed mission has no lives left, so it needs more: `beyond resume --lives 1 <mission> "<note>"` sets the lives left, which must be more than now, and the resume uses one. The player gets the unmet lines with your note. Use it when the checkpoint was wrong or the work needs one more round.
+
 A mission stuck on its budget needs more: `beyond resume --budget 60 <mission> "<note>"` sets a new total, which must be more than the current one. The flag goes before the mission name.
 
 ## Marking a mission done by hand
@@ -117,10 +121,10 @@ When a mission's work lands without Beyond, for example you finished it yourself
 beyond done --pr 470 phoenix-tests-1-design "finished by hand and merged"
 ```
 
-Beyond checks on GitHub that the pull request is merged and comes from the mission's branch, `beyond/<mission>`. Then it stops any running player or checkpoint and sets the mission to `won` with that pull request. Lives, budget and the deadline do not matter. A mission that already ended cannot be marked done.
+Beyond checks on GitHub that the pull request is merged and comes from the mission's branch, `beyond/<mission>`. Then it stops any running player or checkpoint and sets the mission to `won` with that pull request. Lives, budget and the deadline do not matter. This also closes a `failed` or `stuck` mission whose pull request you merged anyway. A mission already `won` cannot be marked done again.
 
 Never resume a player's Claude session by hand. Beyond cannot see that session, so the board keeps saying stuck. `beyond resume` refuses while any process other than a shell works in the mission worktree, and names it.
 
 ## What the player receives
 
-The engine builds the prompt from the file: the title, the why, the done-when list, the context, the deadline and the pace. It adds no process rules. Rules come from [packs](packs.md).
+The engine builds the prompt from the file: the title, the why, the done-when list, the context, the deadline and the pace. It adds one rule: never end a turn while background work runs, because Beyond reads the end of a turn as the end of the work. Other rules come from [packs](packs.md).

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
+	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 	"github.com/MobasirSarkar/beyondsleep/pkg/dirusers"
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
@@ -64,6 +65,10 @@ func (s *Server) resume(ctx context.Context, request resumeRequest) Response {
 	if err != nil {
 		return failure(err.Error())
 	}
+	lives, err := livesFor(current, request.lives)
+	if err != nil {
+		return failure(err.Error())
+	}
 	spent, err := s.deps.Store.MissionSpend(ctx, current.ID)
 	if err != nil {
 		s.deps.Logger.Error("resume: read spend", "mission", request.slug.String(), "err", err)
@@ -72,7 +77,7 @@ func (s *Server) resume(ctx context.Context, request resumeRequest) Response {
 	now := time.Now()
 	asked := engine.ResumeAsked{Session: session.Session, Note: request.note, Budget: total}
 	left := total.Minus(spent)
-	decision, err := engine.Decide(engine.Input{State: current.State, Lives: current.LivesLeft, Deadline: current.File.Deadline, Left: left, Observation: asked, Now: now})
+	decision, err := engine.Decide(engine.Input{State: current.State, Lives: lives, Deadline: current.File.Deadline, Left: left, Observation: asked, Now: now})
 	if refused, isRefused := errors.AsType[*engine.NotResumableError](err); isRefused {
 		return failure("cannot resume: " + refused.Why)
 	}
@@ -103,6 +108,19 @@ func budgetFor(current sqlite.Mission, change budgetChange) (money.USD, []sqlite
 		return c.total, []sqlite.NewBudget{{Mission: current.ID, Budget: c.total}}, nil
 	}
 	return money.USD{}, nil, fmt.Errorf("serve: unknown budget change %T", change)
+}
+
+func livesFor(current sqlite.Mission, change livesChange) (mission.Lives, error) {
+	switch c := change.(type) {
+	case keepLives:
+		return current.LivesLeft, nil
+	case setLives:
+		if c.lives.Int64() <= current.LivesLeft.Int64() {
+			return mission.Lives{}, fmt.Errorf("--lives must be more than the %s left", current.LivesLeft)
+		}
+		return c.lives, nil
+	}
+	return mission.Lives{}, fmt.Errorf("serve: unknown lives change %T", change)
 }
 
 // Two players in one worktree would overwrite each other's work, and a session

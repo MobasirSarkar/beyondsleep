@@ -64,6 +64,9 @@ func TestEveryStateAndObservationPair(t *testing.T) {
 		"Checkpoint+CheckpointFailed": "Playing [ResumePlayer]",
 		"Playing+PlayerLost":          "Playing [ResumePlayer]",
 		"Checkpoint+CheckpointLost":   "Checkpoint [StartCheckpoint]",
+		"Checkpoint+CIPending":        "WaitingCI [StopCheckpoint]",
+		"Checkpoint+CIRed":            "WaitingCI [StopCheckpoint]",
+		"Checkpoint+CIGreen":          "WaitingCI [StopCheckpoint]",
 	}
 
 	for _, state := range states {
@@ -312,4 +315,22 @@ func mustUSD(raw string) money.USD {
 		panic(err)
 	}
 	return usd
+}
+
+func TestCheckpointHoldsOnlyWhileItsHeadStaysGreen(t *testing.T) {
+	checking := engine.Checkpoint{Session: session, PR: pr, Head: headA}
+	same, err := engine.Decide(input(checking, engine.CIGreen{Head: headA}))
+	if err != nil || summary(same) != "Checkpoint []" {
+		t.Fatalf("same green head: got %s, %v", summary(same), err)
+	}
+	moved, err := engine.Decide(input(checking, engine.CIGreen{Head: headB}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (engine.WaitingCI{Session: session, PR: pr, Head: headB}); moved.State != want {
+		t.Fatalf("moved head: got %#v, want %#v", moved.State, want)
+	}
+	if moved.Lives != mustLives(2) {
+		t.Errorf("a moved head must not cost a life: lives %v", moved.Lives)
+	}
 }

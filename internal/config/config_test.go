@@ -39,6 +39,7 @@ theme:
   boss: Sign-off
 orca:
   cli: /home/arena/.config/orca/cli/bin/orca-ide
+notify: [python3, setup/beyond-notify.py]
 `
 
 func TestParseFullConfig(t *testing.T) {
@@ -71,6 +72,9 @@ func TestParseFullConfig(t *testing.T) {
 	send, sends := parsed.RecapSend.(config.SendRecap)
 	if !sends || send.Command.Program() != "notify-send" || strings.Join(send.Command.Args(), "|") != "Beyond Sleep" {
 		t.Errorf("recap command: got %#v", parsed.RecapSend)
+	}
+	if notify, notifies := parsed.Notify.(config.NotifyWith); !notifies || notify.Command.Program() != "python3" || strings.Join(notify.Command.Args(), "|") != "setup/beyond-notify.py" {
+		t.Errorf("notify: got %#v", parsed.Notify)
 	}
 	if orca, inOrca := parsed.Watch.(config.WatchInOrca); !inOrca || orca.CLI.String() != "/home/arena/.config/orca/cli/bin/orca-ide" {
 		t.Errorf("watch: got %#v, want the orca CLI", parsed.Watch)

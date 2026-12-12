@@ -127,7 +127,11 @@ func (s *Server) commit(ctx context.Context, next step) error {
 		s.launch(ctx, start)
 	}
 	if len(next.batch.Changes) > 0 {
-		s.showRow(ctx, rowSource{mission: next.mission, state: next.decision.State, lives: next.decision.Lives})
+		source := rowSource{mission: next.mission, state: next.decision.State, lives: next.decision.Lives}
+		s.showRow(ctx, source)
+		if !sameState(next.mission.State, next.decision.State) {
+			s.notify(ctx, source)
+		}
 	}
 	return nil
 }

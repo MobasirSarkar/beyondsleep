@@ -41,12 +41,15 @@ func TestResumeRefuses(t *testing.T) {
 	late.Now = deadline.Time().Add(1)
 	noLives := input(engine.Stuck{Reason: engine.StuckCrashed{}}, asked)
 	noLives.Lives = mustLives(0)
+	failedNoLives := input(engine.Failed{PR: pr, Unmet: unmet}, asked)
+	failedNoLives.Lives = mustLives(0)
 	cases := map[string]engine.Input{
 		"not stuck":         input(engine.Playing{Session: session, Since: now}, asked),
 		"won":               input(engine.Won{PR: pr, Head: headA}, asked),
 		"stuck on deadline": input(engine.Stuck{Reason: engine.StuckDeadline{At: now}}, asked),
 		"deadline passed":   late,
 		"no lives left":     noLives,
+		"failed, no lives":  failedNoLives,
 	}
 	for name, in := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -111,6 +114,7 @@ func TestDoneEndsAnyLiveMissionWithoutALife(t *testing.T) {
 		"waiting":    {engine.WaitingCI{Session: session, PR: pr, Head: headA}, "Won []"},
 		"checkpoint": {engine.Checkpoint{Session: session, PR: pr, Head: headA}, "Won [StopCheckpoint]"},
 		"stuck":      {engine.Stuck{Reason: engine.StuckDeadline{At: now}}, "Won []"},
+		"failed":     {engine.Failed{PR: pr, Unmet: unmet}, "Won []"},
 	}
 	for name, tc := range cases {
 		in := input(tc.state, asked)
@@ -121,9 +125,32 @@ func TestDoneEndsAnyLiveMissionWithoutALife(t *testing.T) {
 			t.Errorf("%s: got %s, %v; want %s with lives kept", name, summary(decision), err, tc.want)
 		}
 	}
-	for _, ended := range []engine.State{engine.Won{PR: pr, Head: headA}, engine.Failed{PR: pr}} {
-		if _, err := engine.Decide(input(ended, asked)); !strings.Contains(fmt.Sprint(err), "already ended") {
-			t.Errorf("%T: got %v, want already ended", ended, err)
-		}
+	if _, err := engine.Decide(input(engine.Won{PR: pr, Head: headA}, asked)); !strings.Contains(fmt.Sprint(err), "already ended") {
+		t.Errorf("won: got %v, want already ended", err)
+	}
+}
+
+func TestResumeRetriesAFailedMissionWithTheLivesGiven(t *testing.T) {
+	note, err := mission.ParseText("the checker judged a stale head")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := input(engine.Failed{PR: pr, Unmet: unmet}, engine.ResumeAsked{Session: session, Note: note})
+	in.Lives = mustLives(1)
+	decision, err := engine.Decide(in)
+	if err != nil || summary(decision) != "Playing [ResumePlayer]" {
+		t.Fatalf("got %s, %v", summary(decision), err)
+	}
+	resume := decision.Actions[0].(engine.ResumePlayer)
+	retry, isRetry := resume.Message.(engine.RetryUnmet)
+	if !isRetry || retry.Note != note || len(retry.Unmet) != 1 || retry.Unmet[0] != unmet[0] {
+		t.Errorf("resume message %#v", resume.Message)
+	}
+	if decision.Lives != mustLives(0) {
+		t.Errorf("lives %v, want 0 after using the one given", decision.Lives)
+	}
+	in.Lives = mustLives(0)
+	if _, err := engine.Decide(in); !strings.Contains(fmt.Sprint(err), "--lives") {
+		t.Errorf("got %v, want a refusal that names --lives", err)
 	}
 }

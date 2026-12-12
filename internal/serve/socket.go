@@ -40,6 +40,9 @@ func (doneRequest) isOwnerRequest()   {}
 func (keepBudget) isBudgetChange()  {}
 func (raiseBudget) isBudgetChange() {}
 
+func (keepLives) isLivesChange() {}
+func (setLives) isLivesChange()  {}
+
 func (s *Server) ServeSocket(ctx context.Context) error {
 	home, err := sandbox.Self()
 	if err != nil {
@@ -229,7 +232,11 @@ func parseRequest(raw Request) (socketRequest, error) {
 		if err != nil {
 			return nil, err
 		}
-		return resumeRequest{slug: slug, note: note, budget: budget}, nil
+		lives, err := parseLivesChange(raw.Lives)
+		if err != nil {
+			return nil, err
+		}
+		return resumeRequest{slug: slug, note: note, budget: budget, lives: lives}, nil
 	case KindDone:
 		slug, err := mission.ParseSlug(raw.Slug)
 		if err != nil {
@@ -259,6 +266,17 @@ func parseBudgetChange(raw string) (budgetChange, error) {
 		return nil, err
 	}
 	return raiseBudget{total: total}, nil
+}
+
+func parseLivesChange(raw string) (livesChange, error) {
+	if raw == "" {
+		return keepLives{}, nil
+	}
+	lives, err := mission.ParseLivesText(raw)
+	if err != nil {
+		return nil, err
+	}
+	return setLives{lives: lives}, nil
 }
 
 func (s *Server) start(ctx context.Context, request startRequest) Response {

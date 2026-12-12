@@ -2,6 +2,7 @@ package engine
 
 import (
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 )
 
 func Decide(in Input) (Decision, error) {
@@ -154,10 +155,25 @@ func decideCheckpoint(state Checkpoint, in Input) (Decision, error) {
 		return afterCheckpointFailed(state, observed, in)
 	case CheckpointLost:
 		return move(in, state, StartCheckpoint{PR: state.PR, Head: state.Head}), nil
-	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, ResumeAsked, DoneAsked:
+	case CIPending:
+		return backToCI(state, state.Head, in), nil
+	case CIRed:
+		return backToCI(state, observed.Head, in), nil
+	case CIGreen:
+		if observed.Head == state.Head {
+			return stay(in), nil
+		}
+		return backToCI(state, observed.Head, in), nil
+	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, ResumeAsked, DoneAsked:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
+}
+
+// A verdict counts only for a head that is green, so a push or a late CI run
+// during the check sends the mission back to wait for CI, without using a life.
+func backToCI(state Checkpoint, head repo.CommitSHA, in Input) Decision {
+	return move(in, WaitingCI{Session: state.Session, PR: state.PR, Head: head}, StopCheckpoint{})
 }
 
 func afterCheckpointFailed(state Checkpoint, failed CheckpointFailed, in Input) (Decision, error) {
@@ -175,9 +191,9 @@ func afterCheckpointFailed(state Checkpoint, failed CheckpointFailed, in Input) 
 
 // Resuming spends a life like any retry, so a mission that keeps breaking still ends.
 func resume(asked ResumeAsked, in Input) (Decision, error) {
-	stuck, isStuck := in.State.(Stuck)
-	if !isStuck {
-		return Decision{}, &NotResumableError{Why: "only a stuck mission can resume"}
+	message, err := resumeMessage(asked, in.State)
+	if err != nil {
+		return Decision{}, err
 	}
 	switch in.Deadline.Check(in.Now).(type) {
 	case mission.DeadlineMissing:
@@ -186,37 +202,47 @@ func resume(asked ResumeAsked, in Input) (Decision, error) {
 		return Decision{}, &NotResumableError{Why: "the deadline has passed"}
 	case mission.DeadlineAhead:
 	}
-	switch stuck.Reason.(type) {
-	case StuckDeadline:
-		return Decision{}, &NotResumableError{Why: "the deadline has passed"}
-	case StuckNoPullRequest, StuckCrashed, StuckBudgetSpent, StuckBugReported:
-	}
 	if budgetSpent(in) {
 		return Decision{}, &NotResumableError{Why: "the mission's budget is spent; raise it with --budget"}
 	}
 	switch use := in.Lives.Use().(type) {
 	case mission.LivesLeft:
-		message := ResumePlayer{Session: asked.Session, Message: SetupFixed{Note: asked.Note}}
-		decision := move(in, Playing{Session: asked.Session, Since: in.Now}, message)
+		decision := move(in, Playing{Session: asked.Session, Since: in.Now}, ResumePlayer{Session: asked.Session, Message: message})
 		decision.Lives = use.Lives
 		return decision, nil
 	case mission.OutOfLives:
-		return Decision{}, &NotResumableError{Why: "no lives are left"}
+		return Decision{}, &NotResumableError{Why: "no lives are left; add them with --lives"}
 	}
 	return Decision{}, unexpected(in)
+}
+
+func resumeMessage(asked ResumeAsked, state State) (ResumeMessage, error) {
+	switch s := state.(type) {
+	case Stuck:
+		switch s.Reason.(type) {
+		case StuckDeadline:
+			return nil, &NotResumableError{Why: "the deadline has passed"}
+		case StuckNoPullRequest, StuckCrashed, StuckBudgetSpent, StuckBugReported:
+		}
+		return SetupFixed{Note: asked.Note}, nil
+	case Failed:
+		return RetryUnmet{Note: asked.Note, Unmet: s.Unmet}, nil
+	case Queued, Playing, WaitingCI, Checkpoint, Won:
+	}
+	return nil, &NotResumableError{Why: "only a stuck or failed mission can resume"}
 }
 
 // The owner's word ends the mission whatever its deadline, lives or budget.
 func done(asked DoneAsked, in Input) (Decision, error) {
 	won := Won{PR: asked.PR, Head: asked.Head}
 	switch state := in.State.(type) {
-	case Queued, WaitingCI, Stuck:
+	case Queued, WaitingCI, Stuck, Failed:
 		return move(in, won), nil
 	case Playing:
 		return move(in, won, StopPlayer{Session: state.Session}), nil
 	case Checkpoint:
 		return move(in, won, StopCheckpoint{}), nil
-	case Won, Failed:
+	case Won:
 		return Decision{}, &NotDoneError{Why: "the mission has already ended"}
 	}
 	return Decision{}, &UnknownStateError{State: in.State}
