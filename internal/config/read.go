@@ -83,6 +83,24 @@ func readRecapCommand(field yamlnode.Field) (RecapSend, error) {
 	return nil, unreadable("recap.command")
 }
 
+func readNotify(field yamlnode.Field) (Notify, error) {
+	switch value := field.(type) {
+	case yamlnode.Missing:
+		return NoNotify{}, nil
+	case yamlnode.Present:
+		args, err := textList(value.Node)
+		if err != nil {
+			return nil, err
+		}
+		command, err := ParseCommand(args)
+		if err != nil {
+			return nil, &FileError{Part: value.Node.Path(), Err: err}
+		}
+		return NotifyWith{Command: command}, nil
+	}
+	return nil, unreadable("notify")
+}
+
 func MissionDefaults() (mission.Defaults, error) {
 	return readDefaults(yamlnode.Missing{})
 }

@@ -114,6 +114,32 @@ func TestFullLifecycleEndsInWon(t *testing.T) {
 	}
 }
 
+func TestAVerdictOnAMovedHeadIsDroppedWithoutALife(t *testing.T) {
+	h := newHarness(t, 2)
+	h.addMission(t, "digest")
+	stale := verdict(`[{"index":0,"verdict":"unmet","evidence":"not at this head"},{"index":1,"verdict":"unmet","evidence":"CI running"}]`)
+	passed := verdict(`[{"index":0,"verdict":"met","evidence":"sent"},{"index":1,"verdict":"met","evidence":"green"}]`)
+	h.players.next = []func(claude.Invocation) claude.Result{finished, stale, passed}
+	h.ci.pullRequest = engine.PullRequestOpened{PR: mustPR(t, 5), Head: sha("a")}
+
+	h.step(t, "Playing")
+	h.step(t, "WaitingCI")
+	h.ci.checks = github.CIPassed{Head: sha("a")}
+	h.step(t, "Checkpoint")
+	h.ci.checks = github.CIPending{Head: sha("c")}
+	h.step(t, "WaitingCI")
+	if lives := h.mission(t, "digest").LivesLeft.String(); lives != "2" {
+		t.Fatalf("a moved head cost a life: %s left", lives)
+	}
+	h.ci.checks = github.CIPassed{Head: sha("c")}
+	h.step(t, "Checkpoint")
+	h.step(t, "Won")
+	calls := h.players.calls()
+	if len(calls) != 3 || !strings.Contains(calls[2].Prompt, strings.Repeat("c", 40)) {
+		t.Fatalf("the second check must judge the new head: %d runs", len(calls))
+	}
+}
+
 func TestHistoryKeepsWhyEachChangeHappened(t *testing.T) {
 	h := newHarness(t, 2)
 	h.addMission(t, "history")

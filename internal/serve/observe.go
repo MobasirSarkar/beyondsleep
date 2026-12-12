@@ -9,6 +9,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/github"
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
+	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
@@ -22,7 +23,7 @@ func (s *Server) observe(ctx context.Context, current sqlite.Mission, completed 
 	case engine.WaitingCI:
 		return s.observeCI(ctx, current)
 	case engine.Checkpoint:
-		return s.observeCheckpoint(current, completed), nil
+		return s.observeCheckpoint(ctx, current, completed)
 	case engine.Won, engine.Failed, engine.Stuck:
 		return nil, fmt.Errorf("serve: mission %s is finished and has nothing to observe", current.File.Slug)
 	}
@@ -92,12 +93,12 @@ func (s *Server) pullRequestOf(ctx context.Context, current sqlite.Mission) (eng
 }
 
 func (s *Server) observeCI(ctx context.Context, current sqlite.Mission) (engine.Observation, error) {
-	waiting := current.State.(engine.WaitingCI)
-	target, err := s.repoOf(current)
-	if err != nil {
-		return nil, err
+	// A checker stopped by a moved head still holds the mission's open run until it exits.
+	if _, active := s.running[current.ID]; active {
+		return engine.CIPending{}, nil
 	}
-	status, err := s.deps.CI.Checks(ctx, target.FullName, waiting.PR)
+	waiting := current.State.(engine.WaitingCI)
+	status, err := s.checksOf(ctx, current, waiting.PR)
 	if err != nil {
 		return nil, err
 	}
@@ -110,6 +111,14 @@ func (s *Server) observeCI(ctx context.Context, current sqlite.Mission) (engine.
 		return engine.CIRed{Head: ci.Head, Checks: failedChecks(ci), Log: engine.NewCILog(s.failedLog(ctx, current, ci))}, nil
 	}
 	return nil, fmt.Errorf("serve: unknown CI status %T", status)
+}
+
+func (s *Server) checksOf(ctx context.Context, current sqlite.Mission, pr repo.PRNumber) (github.CIStatus, error) {
+	target, err := s.repoOf(current)
+	if err != nil {
+		return nil, err
+	}
+	return s.deps.CI.Checks(ctx, target.FullName, pr)
 }
 
 func (s *Server) failedLog(ctx context.Context, current sqlite.Mission, failed github.CIFailed) string {
@@ -133,7 +142,28 @@ func (s *Server) failedLog(ctx context.Context, current sqlite.Mission, failed g
 	return "Failed checks: " + strings.Join(names, ", ")
 }
 
-func (s *Server) observeCheckpoint(current sqlite.Mission, completed map[id.Mission]finishedRun) engine.Observation {
+// The checker judges one head. Each tick first checks that this head is still
+// the pull request's and still green, so no verdict counts for a stale head.
+func (s *Server) observeCheckpoint(ctx context.Context, current sqlite.Mission, completed map[id.Mission]finishedRun) (engine.Observation, error) {
+	checking := current.State.(engine.Checkpoint)
+	status, err := s.checksOf(ctx, current, checking.PR)
+	if err != nil {
+		return nil, err
+	}
+	switch ci := status.(type) {
+	case github.CIPending:
+		return engine.CIPending{}, nil
+	case github.CIFailed:
+		return engine.CIRed{Head: ci.Head, Checks: failedChecks(ci), Log: engine.NewCILog("")}, nil
+	case github.CIPassed:
+		if ci.Head != checking.Head {
+			return engine.CIGreen{Head: ci.Head}, nil
+		}
+	}
+	return s.checkerOutcome(current, completed), nil
+}
+
+func (s *Server) checkerOutcome(current sqlite.Mission, completed map[id.Mission]finishedRun) engine.Observation {
 	if _, active := s.running[current.ID]; active {
 		return engine.CheckpointActive{}
 	}

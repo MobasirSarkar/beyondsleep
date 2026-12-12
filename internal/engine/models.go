@@ -46,6 +46,12 @@ type EngineRestarted struct{}
 
 type SetupFixed struct{ Note mission.Text }
 
+// RetryUnmet resumes a failed mission the owner gave more lives.
+type RetryUnmet struct {
+	Note  mission.Text
+	Unmet mission.DoneWhen
+}
+
 type FailedChecks []CheckName
 
 type CheckName struct{ text string }

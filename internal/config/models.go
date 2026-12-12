@@ -41,6 +41,7 @@ type Config struct {
 	Packs      []PackDir
 	Theme      theme.Theme
 	Watch      Watch
+	Notify     Notify
 }
 
 type FileError struct {
@@ -85,6 +86,14 @@ type RecapSend interface{ isRecapSend() }
 type KeepRecapLocal struct{}
 
 type SendRecap struct{ Command Command }
+
+//sumtype:decl
+type Notify interface{ isNotify() }
+
+type NoNotify struct{}
+
+// NotifyWith runs Command on each mission state change.
+type NotifyWith struct{ Command Command }
 
 //sumtype:decl
 type Watch interface{ isWatch() }

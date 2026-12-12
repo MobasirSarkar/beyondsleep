@@ -15,6 +15,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/gitwork"
 	"github.com/MobasirSarkar/beyondsleep/internal/intake"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/internal/notify"
 	"github.com/MobasirSarkar/beyondsleep/internal/orca"
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
@@ -141,6 +142,17 @@ type Viewer interface {
 	Close(ctx context.Context, terminal orca.Terminal) error
 	Describe(ctx context.Context, row orca.RowRequest) error
 }
+
+type Notifier interface {
+	Send(ctx context.Context, notice notify.Notice) error
+}
+
+//sumtype:decl
+type Notifying interface{ isNotifying() }
+
+type NotNotifying struct{}
+
+type NotifyingWith struct{ Notifier Notifier }
 
 //sumtype:decl
 type Watching interface{ isWatching() }
@@ -288,6 +300,7 @@ type Dependencies struct {
 	SocketPath string
 	Packs      func() (claude.Packs, error)
 	Watching   Watching
+	Notifying  Notifying
 	Logger     *slog.Logger
 }
 
@@ -335,6 +348,7 @@ type resumeRequest struct {
 	slug   mission.Slug
 	note   mission.Text
 	budget budgetChange
+	lives  livesChange
 }
 
 type playerStartRequest struct{ token RunToken }
@@ -364,6 +378,14 @@ type budgetChange interface{ isBudgetChange() }
 type keepBudget struct{}
 
 type raiseBudget struct{ total money.USD }
+
+//sumtype:decl
+type livesChange interface{ isLivesChange() }
+
+type keepLives struct{}
+
+// setLives gives a mission this many lives left, before the resume uses one.
+type setLives struct{ lives mission.Lives }
 
 // Requests that change a mission's state go through the serve loop.
 //
@@ -421,6 +443,7 @@ type Request struct {
 	Problem string `json:"problem,omitzero"`
 	Note    string `json:"note,omitzero"`
 	Budget  string `json:"budget,omitzero"`
+	Lives   string `json:"lives,omitzero"`
 	PR      int64  `json:"pr,omitzero"`
 	PID     int64  `json:"pid,omitzero"`
 	Cost    string `json:"cost,omitzero"`

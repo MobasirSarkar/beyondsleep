@@ -56,6 +56,7 @@ orca:
 | `packs` | none | Pack folders inside the base repo. See [packs](packs.md). |
 | `theme` | `missions` | Display words. See [theme](#theme). |
 | `orca.cli` | none | Absolute path of the Orca CLI on the arena. When set, each running player shows live in Orca. See [watching players](#watching-players). |
+| `notify` | none | Optional argument list run on each mission state change, with three more arguments: the mission, the new state (`queued`, `playing`, `waiting_ci`, `checkpoint`, `won`, `failed` or `stuck`) and a one-line note. It runs in the base repo folder, gets 10 seconds, and a failure is only logged. Never a shell string. |
 | `orca.players` | `tab` | What a player's Orca tab shows: `tab`, Claude Code itself, or `log`, the headless player's run log. See [watching players](#watching-players). |
 
 ## Defaults

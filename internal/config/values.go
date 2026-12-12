@@ -17,6 +17,9 @@ func (PlayersInTab) isPlayerView() {}
 func (KeepRecapLocal) isRecapSend() {}
 func (SendRecap) isRecapSend()      {}
 
+func (NoNotify) isNotify()   {}
+func (NotifyWith) isNotify() {}
+
 func (e *ParseError) Error() string {
 	return fmt.Sprintf("%q: %s", e.Input, e.Reason)
 }

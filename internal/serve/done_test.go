@@ -92,3 +92,15 @@ func TestDoneRefusesWhatItCannotProve(t *testing.T) {
 		t.Fatalf("got %+v", response)
 	}
 }
+
+func TestDoneWinsAFailedMissionWhoseWorkMerged(t *testing.T) {
+	h := newHarness(t, 1)
+	failedAtTheCheckpoint(t, h, "digest")
+	h.ci.prState = merged(t, "beyond/digest")
+	if response := h.server.done(t.Context(), doneOf(t, "digest", 501)); response.Status != StatusOK {
+		t.Fatalf("got %+v", response)
+	}
+	if won, isWon := h.mission(t, "digest").State.(engine.Won); !isWon || won.PR.String() != "501" {
+		t.Fatalf("got %#v, want Won with #501", h.mission(t, "digest").State)
+	}
+}
