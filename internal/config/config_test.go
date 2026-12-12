@@ -74,8 +74,8 @@ func TestParseFullConfig(t *testing.T) {
 	}
 	if orca, inOrca := parsed.Watch.(config.WatchInOrca); !inOrca || orca.CLI.String() != "/home/arena/.config/orca/cli/bin/orca-ide" {
 		t.Errorf("watch: got %#v, want the orca CLI", parsed.Watch)
-	} else if _, inLog := orca.Players.(config.PlayersInLog); !inLog {
-		t.Errorf("orca.players: got %#v, want log by default", orca.Players)
+	} else if _, inTab := orca.Players.(config.PlayersInTab); !inTab {
+		t.Errorf("orca.players: got %#v, want tab by default", orca.Players)
 	}
 	if _, finishFast := parsed.Defaults.Pace.(mission.FinishFast); !finishFast {
 		t.Errorf("pace: got %#v, want FinishFast", parsed.Defaults.Pace)

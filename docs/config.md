@@ -56,7 +56,7 @@ orca:
 | `packs` | none | Pack folders inside the base repo. See [packs](packs.md). |
 | `theme` | `missions` | Display words. See [theme](#theme). |
 | `orca.cli` | none | Absolute path of the Orca CLI on the arena. When set, each running player shows live in Orca. See [watching players](#watching-players). |
-| `orca.players` | `log` | What a player's Orca tab shows: `log`, the headless player's run log, or `tab`, Claude Code itself. See [watching players](#watching-players). |
+| `orca.players` | `tab` | What a player's Orca tab shows: `tab`, Claude Code itself, or `log`, the headless player's run log. See [watching players](#watching-players). |
 
 ## Defaults
 
@@ -111,7 +111,7 @@ With `orca.cli` set, `serve` shows every running player in [Orca](https://github
 
 `orca.players` picks what the tab shows. Either way `serve` owns the player: sandbox, budget, stop and result work as without Orca, and the final check always runs headless with its log in a `Checkpoint: <slug>` tab, because it needs `--print`.
 
-| | `log` (default) | `tab` |
+| | `log` | `tab` (default) |
 |---|---|---|
 | Claude runs | headless, `claude --print` under `serve` | interactive, in the tab, under `beyond player` |
 | The tab shows | `beyond watch` on the run log: each tool call, the text and the end | Claude Code's own screen, with Orca's agent status and chat view |
