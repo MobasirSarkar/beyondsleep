@@ -172,7 +172,15 @@ func TestSocketSurvivesAConnectionFlood(t *testing.T) {
 	for _, conn := range held {
 		_ = conn.Close()
 	}
-	_, err := Send(t.Context(), socketPath, Request{Kind: KindBug, Token: "x", Problem: "p"})
+	// The server frees a flooded caller's slots only once it reads each closed connection.
+	var err error
+	for range 100 {
+		_, err = Send(t.Context(), socketPath, Request{Kind: KindBug, Token: "x", Problem: "p"})
+		if _, remote := errors.AsType[*RemoteError](err); remote {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 	if _, remote := errors.AsType[*RemoteError](err); !remote {
 		t.Fatalf("after %d connections the server did not answer: %v", len(held), err)
 	}
