@@ -10,7 +10,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
-const checkpointSchema = `{"type":"object","properties":{"lines":{"type":"array","items":{"type":"object","properties":{"index":{"type":"integer"},"verdict":{"type":"string","enum":["met","unmet"]},"evidence":{"type":"string"}},"required":["index","verdict","evidence"]}}},"required":["lines"]}`
+const checkpointSchema = `{"type":"object","properties":{"lines":{"type":"array","items":{"type":"object","properties":{"index":{"type":"integer"},"verdict":{"type":"string","enum":["met","unmet","unverified"]},"evidence":{"type":"string"}},"required":["index","verdict","evidence"]}}},"required":["lines"]}`
 
 const (
 	stopGrace       = 30 * time.Second

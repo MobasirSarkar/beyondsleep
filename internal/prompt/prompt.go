@@ -72,8 +72,10 @@ func resumeText(message engine.ResumeMessage) (string, error) {
 func Checkpoint(request CheckpointRequest) string {
 	var text strings.Builder
 	fmt.Fprintf(&text, "Check pull request #%s in %s at commit %s against the done-when list below.\n", request.PR, request.FullName, request.Head)
-	text.WriteString("Read it with gh pr view, gh pr diff and the repository. Change nothing.\n")
-	text.WriteString("For every line, answer by its index: met or unmet, with short evidence. Unmet unless the evidence is in the pull request or the repository.\n\n")
+	text.WriteString("Read it with gh pr view, gh pr diff, gh pr checks, gh run view and the repository. Change nothing.\n")
+	text.WriteString("You are already in the repository folder. Run each command on its own: no cd, no ;, && or pipes.\n")
+	text.WriteString("For every line, answer by its index: met or unmet, with short evidence. Unmet unless the evidence is in the pull request or the repository.\n")
+	text.WriteString("Answer unverified only when a command you needed was denied or failed; name it as the evidence.\n\n")
 	text.WriteString("Goal: " + request.File.Title.String() + "\n\nDone when:\n")
 	for index, line := range request.File.DoneWhen {
 		fmt.Fprintf(&text, "%d. %s\n", index, line)
