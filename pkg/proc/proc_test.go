@@ -72,6 +72,14 @@ func TestEnvIsOnlyTheAllowList(t *testing.T) {
 	}
 }
 
+func TestEnvKeepsTheClaudeConfigDir(t *testing.T) {
+	values := map[string]string{"CLAUDE_CONFIG_DIR": "/home/u/profile", "ANTHROPIC_API_KEY": "secret"}
+	env := proc.AllowedEnv(func(key string) (string, bool) { value, present := values[key]; return value, present })
+	if len(env) != 1 || env[0] != "CLAUDE_CONFIG_DIR=/home/u/profile" {
+		t.Fatalf("got %v", env)
+	}
+}
+
 func TestTabEnvAddsOnlyOrcaHookVariables(t *testing.T) {
 	values := map[string]string{"HOME": "/home/u", "ORCA_AGENT_HOOK_PORT": "4100", "ORCA_PANE_KEY": "pane-1", "ORCA_SECRET": "x", "GITHUB_TOKEN": "secret"}
 	lookup := func(key string) (string, bool) { value, present := values[key]; return value, present }
