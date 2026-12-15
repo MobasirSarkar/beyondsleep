@@ -77,23 +77,25 @@ func readDeadline(field yamlnode.Field, request ParseRequest) (Deadline, error) 
 	case yamlnode.Missing:
 		return NewDeadline(request.Defaults.By.Next(request.Now, request.Zone)), nil
 	case yamlnode.Present:
-		return parseText(value.Node, func(text string) (Deadline, error) { return resolveBy(text, request) })
+		return parseText(value.Node, func(text string) (Deadline, error) { return ResolveBy(text, request.Now, request.Zone) })
 	}
 	return Deadline{}, fieldError("by", fmt.Errorf("unreadable"))
 }
 
-func resolveBy(text string, request ParseRequest) (Deadline, error) {
+// ResolveBy reads a deadline as a mission's by: field gives it: HH:MM, the
+// next such time, or an RFC 3339 time within MaxHorizon.
+func ResolveBy(text string, now time.Time, zone clock.Zone) (Deadline, error) {
 	if timeOfDay, err := clock.ParseTimeOfDay(text); err == nil {
-		return NewDeadline(timeOfDay.Next(request.Now, request.Zone)), nil
+		return NewDeadline(timeOfDay.Next(now, zone)), nil
 	}
 	at, err := time.Parse(time.RFC3339, text)
 	if err != nil {
 		return Deadline{}, fmt.Errorf("%q: use HH:MM or an RFC 3339 time", text)
 	}
-	if !at.After(request.Now) {
+	if !at.After(now) {
 		return Deadline{}, fmt.Errorf("%q is in the past", text)
 	}
-	if at.After(request.Now.Add(MaxHorizon)) {
+	if at.After(now.Add(MaxHorizon)) {
 		return Deadline{}, fmt.Errorf("%q is more than %d days away", text, int(MaxHorizon.Hours()/24))
 	}
 	return NewDeadline(at), nil

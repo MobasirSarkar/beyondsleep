@@ -13,9 +13,11 @@ import (
 	"syscall"
 )
 
+// CLAUDE_CONFIG_DIR lets the arena pick which Claude Code login and settings players use.
 var allowedEnv = []string{
 	"HOME", "PATH", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR",
 	"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "SSH_AUTH_SOCK",
+	"CLAUDE_CONFIG_DIR",
 }
 
 // Orca's Claude Code hooks report to the tab through these, so its agent status works.

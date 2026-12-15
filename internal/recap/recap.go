@@ -17,8 +17,9 @@ func Write(out io.Writer, request Request) error {
 		{heading: request.Theme.Word(theme.Win).String()},
 		{heading: "Needs you"},
 		{heading: "Still going"},
+		{heading: "Closed"},
 	}
-	won, needsYou, going := groups[0], groups[1], groups[2]
+	won, needsYou, going, closed := groups[0], groups[1], groups[2], groups[3]
 	for _, current := range request.Missions {
 		line, err := describe(current, request)
 		if err != nil {
@@ -29,8 +30,10 @@ func Write(out io.Writer, request Request) error {
 			won.lines = append(won.lines, line)
 		case engine.Failed, engine.Stuck:
 			needsYou.lines = append(needsYou.lines, line)
-		case engine.Queued, engine.Playing, engine.WaitingCI, engine.Checkpoint:
+		case engine.Queued, engine.Playing, engine.WaitingCI, engine.Checkpoint, engine.Resting:
 			going.lines = append(going.lines, line)
+		case engine.Closed:
+			closed.lines = append(closed.lines, line)
 		}
 	}
 	var text strings.Builder
@@ -73,6 +76,10 @@ func describe(current sqlite.Mission, request Request) (string, error) {
 		return name + ": waiting for CI on " + link(state.PR), nil
 	case engine.Checkpoint:
 		return name + ": final check on " + link(state.PR), nil
+	case engine.Resting:
+		return name + ": every Claude account is at its usage limit; resumes by " + state.Until.In(request.Zone.Location()).Format("Mon 15:04"), nil
+	case engine.Closed:
+		return name + ": closed by the owner: " + state.Note.String(), nil
 	}
 	return "", fmt.Errorf("recap: unknown state %T", current.State)
 }

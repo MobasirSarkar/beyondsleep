@@ -145,6 +145,10 @@ func stateName(state engine.State) string {
 		return "failed"
 	case engine.Stuck:
 		return "stuck"
+	case engine.Resting:
+		return "resting"
+	case engine.Closed:
+		return "closed"
 	}
 	return "unknown"
 }

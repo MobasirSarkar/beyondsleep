@@ -76,15 +76,18 @@ stateDiagram-v2
   checkpoint --> playing: a line not met, one life used
   checkpoint --> waiting_ci: the head moved or CI is no longer green
   checkpoint --> failed: no lives left
-  failed --> playing: beyond resume --lives
+  failed --> playing: beyond resume
   checkpoint --> won: every line met
   won --> boss: boss list not empty
   won --> [*]: boss list empty
   boss --> shipped: you approve each step
   boss --> playing: you reject, with your reason
   playing --> stuck: bug report or deadline passed
-  stuck --> playing: beyond resume, one life used
+  stuck --> playing: beyond resume
+  playing --> resting: the account hit its usage limit
+  resting --> playing: an account has usage left
   shipped --> [*]
+  closed --> [*]
 ```
 
 | State | Meaning |
@@ -98,6 +101,8 @@ stateDiagram-v2
 | `shipped` | Every boss-level step approved and run |
 | `failed` | The checkpoint failed with no lives left. The recap lists the unmet lines. |
 | `stuck` | A bug report, a crash, a spent budget, no pull request, or the deadline passed. The recap says why. |
+| `resting` | The player's Claude account hit its usage limit. The mission resumes its session on its own, on another account with usage left or when the limit lifts. It uses no life. |
+| `closed` | You ended it with `beyond done` and no pull request. Any state but `closed` can close. |
 
 ## Resuming a stuck mission
 
@@ -107,21 +112,44 @@ Fix what stopped the player, then run this on the Arena:
 beyond resume <mission> "<what you fixed>"
 ```
 
-The same Claude session continues in the same worktree, with your note. It spends one life. A mission stuck on its deadline, or with no lives left, cannot resume.
+The same Claude session continues in the same worktree, with your note. A resume costs no life: lives count only the checkpoint's retries. It also wakes a `resting` mission before its account's limit lifts.
 
-A failed mission has no lives left, so it needs more: `beyond resume --lives 1 <mission> "<note>"` sets the lives left, which must be more than now, and the resume uses one. The player gets the unmet lines with your note. Use it when the checkpoint was wrong or the work needs one more round.
+A mission whose deadline has passed needs a new one: `beyond resume --by 18:00 <mission> "<note>"`. `--by` takes `HH:MM`, the next such time, or an RFC 3339 time.
+
+A failed mission resumes with the unmet lines and your note. It has no lives left, so its next unmet checkpoint fails it again. `--lives 2` gives it two more retries; the number must be more than now.
 
 A mission stuck on its budget needs more: `beyond resume --budget 60 <mission> "<note>"` sets a new total, which must be more than the current one. The flag goes before the mission name.
 
-## Marking a mission done by hand
+## Ending a mission by hand
 
-When a mission's work lands without Beyond, for example you finished it yourself and merged its pull request, close the mission:
+When a mission's work lands without Beyond, for example you finished it yourself and merged its pull request, mark it won:
 
 ```sh
 beyond done --pr 470 phoenix-tests-1-design "finished by hand and merged"
 ```
 
 Beyond checks on GitHub that the pull request is merged and comes from the mission's branch, `beyond/<mission>`. Then it stops any running player or checkpoint and sets the mission to `won` with that pull request. Lives, budget and the deadline do not matter. This also closes a `failed` or `stuck` mission whose pull request you merged anyway. A mission already `won` cannot be marked done again.
+
+When the work needs no pull request, or you drop it, leave out `--pr`:
+
+```sh
+beyond done phoenix-tests-1-design "folded into another mission"
+```
+
+The mission becomes `closed`, from any state. Beyond stops its player or checkpoint and keeps its branch.
+
+## Cleanup
+
+Every 10 minutes `serve` removes the worktrees of missions that ended for good:
+
+| Mission | Worktree | Local branch |
+|---|---|---|
+| `won`, pull request merged | Removed, even with changes left in it | Deleted |
+| `won`, pull request still open | Kept for your review | Kept |
+| `closed` | Removed when clean; kept if it has uncommitted changes | Kept |
+| `failed`, `stuck`, `resting` | Kept to resume | Kept |
+
+The pull request and the remote branch stay on GitHub. A removed worktree leaves Orca's sidebar on Orca's next scan. A player tab closes once its mission stops playing.
 
 Never resume a player's Claude session by hand. Beyond cannot see that session, so the board keeps saying stuck. `beyond resume` refuses while any process other than a shell works in the mission worktree, and names it.
 

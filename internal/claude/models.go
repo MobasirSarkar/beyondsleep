@@ -128,6 +128,7 @@ type CheckpointRequest struct {
 	Dir     string
 	Prompt  string
 	Budget  money.USD
+	Env     []string
 }
 
 type Runner struct {

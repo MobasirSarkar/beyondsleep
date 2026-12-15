@@ -155,6 +155,10 @@ func buildState(state engine.State, fullName string) (State, error) {
 		return failed, nil
 	case engine.Stuck:
 		return stuckState(s.Reason)
+	case engine.Resting:
+		return State{Name: "resting", Session: s.Session.String(), At: stamp(s.Until)}, nil
+	case engine.Closed:
+		return State{Name: "closed", Note: s.Note.String()}, nil
 	}
 	return State{}, fmt.Errorf("status: unknown state %T", state)
 }

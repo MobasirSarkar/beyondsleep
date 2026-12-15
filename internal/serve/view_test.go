@@ -3,6 +3,7 @@ package serve
 import (
 	"context"
 	"errors"
+	"github.com/MobasirSarkar/beyondsleep/internal/account"
 	"io"
 	"os"
 	"slices"
@@ -24,8 +25,15 @@ type fakeViewer struct {
 	described []orca.RowRequest
 	sent      []string
 	// onOpen and onSend act as the tab: they run beyond player's and Claude's side.
-	onOpen func(orca.OpenRequest)
-	onSend func(string)
+	onOpen   func(orca.OpenRequest)
+	onSend   func(string)
+	accounts account.List
+}
+
+func (f *fakeViewer) ClaudeAccounts(context.Context) (account.List, error) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	return f.accounts, nil
 }
 
 func (f *fakeViewer) Open(_ context.Context, request orca.OpenRequest) (orca.Terminal, error) {

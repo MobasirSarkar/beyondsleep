@@ -26,6 +26,7 @@ func (startRequest) isSocketRequest()  {}
 func (bugRequest) isSocketRequest()    {}
 func (resumeRequest) isSocketRequest() {}
 func (doneRequest) isSocketRequest()   {}
+func (closeRequest) isSocketRequest()  {}
 
 func (playerStartRequest) isSocketRequest()   {}
 func (playerRunningRequest) isSocketRequest() {}
@@ -36,9 +37,13 @@ func (playerQuitRequest) isSocketRequest()    {}
 
 func (resumeRequest) isOwnerRequest() {}
 func (doneRequest) isOwnerRequest()   {}
+func (closeRequest) isOwnerRequest()  {}
 
 func (keepBudget) isBudgetChange()  {}
 func (raiseBudget) isBudgetChange() {}
+
+func (keepDeadline) isDeadlineChange() {}
+func (moveDeadline) isDeadlineChange() {}
 
 func (keepLives) isLivesChange() {}
 func (setLives) isLivesChange()  {}
@@ -189,6 +194,11 @@ func (s *Server) route(ctx context.Context, request socketRequest, who caller) R
 			return failure("players cannot mark missions done")
 		}
 		return s.askLoop(ctx, r)
+	case closeRequest:
+		if _, owner := who.(ownerCaller); !owner {
+			return failure("players cannot close missions")
+		}
+		return s.askLoop(ctx, r)
 	case playerStartRequest, playerRunningRequest, tabClosedRequest, playerQuitRequest:
 		owner, isOwner := who.(ownerCaller)
 		if !isOwner {
@@ -236,19 +246,26 @@ func parseRequest(raw Request) (socketRequest, error) {
 		if err != nil {
 			return nil, err
 		}
-		return resumeRequest{slug: slug, note: note, budget: budget, lives: lives}, nil
+		var deadline deadlineChange = keepDeadline{}
+		if raw.By != "" {
+			deadline = moveDeadline{by: raw.By}
+		}
+		return resumeRequest{slug: slug, note: note, budget: budget, lives: lives, deadline: deadline}, nil
 	case KindDone:
 		slug, err := mission.ParseSlug(raw.Slug)
 		if err != nil {
 			return nil, err
 		}
-		pr, err := repo.ParsePRNumber(raw.PR)
-		if err != nil {
-			return nil, errors.New("give the merged pull request with --pr")
-		}
 		note, err := mission.ParseText(raw.Note)
 		if err != nil || note.String() == "" {
 			return nil, errors.New("say why the mission is done in a few words")
+		}
+		if raw.PR == 0 {
+			return closeRequest{slug: slug, note: note}, nil
+		}
+		pr, err := repo.ParsePRNumber(raw.PR)
+		if err != nil {
+			return nil, errors.New("give the merged pull request with --pr")
 		}
 		return doneRequest{slug: slug, pr: pr, note: note}, nil
 	case KindPlayerStart, KindPlayerRunning, KindTurnEnded, KindCost, KindTabClosed, KindPlayerQuit:

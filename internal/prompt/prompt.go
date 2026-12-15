@@ -66,7 +66,7 @@ func resumeText(message engine.ResumeMessage) (string, error) {
 			fenced("note", m.Note.String()) + "\nCheck the state of your branch and pull request, then continue the mission.\n", nil
 	case engine.RetryUnmet:
 		var text strings.Builder
-		text.WriteString("The final check found these done-when lines not met, and the mission ran out of lives. The owner gave it more lives. Their note:\n\n")
+		text.WriteString("The final check found these done-when lines not met, and the mission ran out of lives. The owner sent it back to work. Their note:\n\n")
 		text.WriteString(fenced("note", m.Note.String()))
 		text.WriteString("\nLines not met:\n")
 		for _, line := range m.Unmet {
@@ -74,6 +74,8 @@ func resumeText(message engine.ResumeMessage) (string, error) {
 		}
 		text.WriteString("Check the state of your branch and pull request, meet them and push.\n")
 		return text.String(), nil
+	case engine.UsageRestored:
+		return "Your run stopped because its Claude account hit its usage limit. It now runs on an account with usage left. Check the state of your branch and pull request, then continue.\n", nil
 	case engine.EngineRestarted:
 		return "The engine restarted while you were working. Check the state of your branch and pull request, then continue.\n", nil
 	}

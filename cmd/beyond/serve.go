@@ -65,6 +65,10 @@ func serveCommand(ctx context.Context, args []string) error {
 	if err != nil {
 		return errors.Join(err, store.Close())
 	}
+	claudeHome, err := claudeHome()
+	if err != nil {
+		return errors.Join(err, store.Close())
+	}
 	defer func() { _ = runs.Close() }()
 	server := serve.New(serve.Dependencies{
 		Config:     settings,
@@ -79,6 +83,7 @@ func serveCommand(ctx context.Context, args []string) error {
 		Watching:   watching,
 		Notifying:  notifyingFor(settings.Notify, env),
 		Logger:     slog.New(slog.NewTextHandler(os.Stderr, nil)),
+		ClaudeHome: claudeHome,
 	})
 	return runServer(ctx, store, server)
 }
@@ -145,4 +150,17 @@ func notifyingFor(setting config.Notify, env []string) serve.Notifying {
 		return serve.NotifyingWith{Notifier: notify.New(n.Command, env)}
 	}
 	return serve.NotNotifying{}
+}
+
+// claudeHome is where Claude keeps its login and transcripts when Orca
+// chooses no account: CLAUDE_CONFIG_DIR, else ~/.claude.
+func claudeHome() (string, error) {
+	if home := os.Getenv("CLAUDE_CONFIG_DIR"); home != "" {
+		return home, nil
+	}
+	user, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(user, ".claude"), nil
 }

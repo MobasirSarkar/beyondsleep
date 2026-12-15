@@ -40,3 +40,12 @@ type WorkspaceError struct {
 	Step string
 	Err  error
 }
+
+//sumtype:decl
+type Removal interface{ isRemoval() }
+
+// Landed work was merged, so nothing in the worktree is needed.
+type Landed struct{}
+
+// Dropped work was closed by the owner; its branch and any uncommitted changes stay.
+type Dropped struct{}

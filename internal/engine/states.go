@@ -7,3 +7,5 @@ func (Checkpoint) isState() {}
 func (Won) isState()        {}
 func (Failed) isState()     {}
 func (Stuck) isState()      {}
+func (Resting) isState()    {}
+func (Closed) isState()     {}

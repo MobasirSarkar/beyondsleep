@@ -2,6 +2,7 @@ package serve
 
 import (
 	"context"
+	"github.com/MobasirSarkar/beyondsleep/internal/account"
 	"log/slog"
 	"os"
 	"sync"
@@ -44,6 +45,9 @@ const (
 
 const (
 	tickEvery        = 30 * time.Second
+	accountsEvery    = 5 * time.Minute
+	usageCheckEvery  = time.Minute
+	cleanupEvery     = 10 * time.Minute
 	finishedBuffer   = 64
 	shutdownDeadline = 2 * time.Minute
 )
@@ -77,6 +81,7 @@ const (
 )
 
 type pendingStart struct {
+	account account.Choice
 	mission sqlite.Mission
 	run     id.Run
 	session id.Session
@@ -116,6 +121,8 @@ type Store interface {
 	MissionBySlug(ctx context.Context, slug mission.Slug) (sqlite.Mission, error)
 	LastPlaySession(ctx context.Context, missionID id.Mission) (sqlite.SessionLookup, error)
 	MissionSpend(ctx context.Context, missionID id.Mission) (money.USD, error)
+	EndedMissions(ctx context.Context) (sqlite.MissionList, error)
+	AccountRests(ctx context.Context) (account.Rests, error)
 	Commit(ctx context.Context, batch sqlite.Batch) error
 }
 
@@ -137,6 +144,7 @@ type MissionSource interface {
 }
 
 type Viewer interface {
+	ClaudeAccounts(ctx context.Context) (account.List, error)
 	Open(ctx context.Context, request orca.OpenRequest) (orca.Terminal, error)
 	Send(ctx context.Context, terminal orca.Terminal, text string) error
 	Close(ctx context.Context, terminal orca.Terminal) error
@@ -183,6 +191,7 @@ type tabPlayers struct {
 // pane is a player's Claude Code in an Orca tab. It lives across runs: a
 // resumed mission gets its next prompt in the same tab.
 type pane struct {
+	account    account.Choice
 	mission    id.Mission
 	token      RunToken
 	invocation claude.Invocation
@@ -222,6 +231,7 @@ type paneResume struct {
 }
 
 type paneTurn struct {
+	usage    usageCheck
 	pane     *pane
 	run      id.Run
 	budget   money.USD
@@ -281,6 +291,7 @@ type prepared struct {
 
 type Worktrees interface {
 	Prepare(ctx context.Context, request gitwork.WorktreeRequest) (gitwork.Worktree, error)
+	Remove(ctx context.Context, name repo.Name, slug mission.Slug, how gitwork.Removal) error
 	Dir(slug mission.Slug) string
 	Clone(name repo.Name) string
 }
@@ -302,6 +313,8 @@ type Dependencies struct {
 	Watching   Watching
 	Notifying  Notifying
 	Logger     *slog.Logger
+	// ClaudeHome is the config home Claude uses when Orca chooses no account.
+	ClaudeHome string
 }
 
 type Server struct {
@@ -314,6 +327,24 @@ type Server struct {
 	players  sync.WaitGroup
 	refused  map[intake.FileName]intake.BlobID
 	problem  string
+	accounts accountBook
+	cleaned  time.Time
+}
+
+// accountBook is the serve loop's view of the Claude accounts. Only the loop
+// reads or writes it.
+type accountBook struct {
+	list   account.List
+	listed time.Time
+	rests  account.Rests
+	logged string
+}
+
+// usageCheck finds a run's transcript, and counts only replies after began,
+// so an old limit in a resumed session is not read as a new one.
+type usageCheck struct {
+	path  string
+	began time.Time
 }
 
 type activeRun struct {
@@ -329,6 +360,8 @@ type finishedRun struct {
 	run     id.Run
 	kind    sqlite.RunKind
 	result  claude.Result
+	account account.Choice
+	usage   claude.Usage
 }
 
 //sumtype:decl
@@ -345,11 +378,21 @@ type bugRequest struct {
 }
 
 type resumeRequest struct {
-	slug   mission.Slug
-	note   mission.Text
-	budget budgetChange
-	lives  livesChange
+	slug     mission.Slug
+	note     mission.Text
+	budget   budgetChange
+	lives    livesChange
+	deadline deadlineChange
 }
+
+//sumtype:decl
+type deadlineChange interface{ isDeadlineChange() }
+
+type keepDeadline struct{}
+
+// moveDeadline holds the owner's --by text; it is read against the clock when
+// the resume runs.
+type moveDeadline struct{ by string }
 
 type playerStartRequest struct{ token RunToken }
 
@@ -403,6 +446,13 @@ type doneRequest struct {
 	note mission.Text
 }
 
+// closeRequest ends a mission with no pull request: the owner finished or
+// dropped the work by hand.
+type closeRequest struct {
+	slug mission.Slug
+	note mission.Text
+}
+
 type callerCounts struct {
 	lock   sync.Mutex
 	counts map[sandbox.Namespace]int
@@ -444,6 +494,7 @@ type Request struct {
 	Note    string `json:"note,omitzero"`
 	Budget  string `json:"budget,omitzero"`
 	Lives   string `json:"lives,omitzero"`
+	By      string `json:"by,omitzero"`
 	PR      int64  `json:"pr,omitzero"`
 	PID     int64  `json:"pid,omitzero"`
 	Cost    string `json:"cost,omitzero"`

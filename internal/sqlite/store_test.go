@@ -3,6 +3,7 @@ package sqlite_test
 import (
 	"context"
 	"errors"
+	"github.com/MobasirSarkar/beyondsleep/internal/account"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -100,6 +101,8 @@ func TestEveryStateRoundTrips(t *testing.T) {
 		engine.Stuck{Reason: engine.StuckBudgetSpent{}},
 		engine.Stuck{Reason: engine.StuckBugReported{Request: id.New[id.Request]()}},
 		engine.Stuck{Reason: engine.StuckDeadline{At: now}},
+		engine.Resting{Session: session, Until: now.Add(time.Hour)},
+		engine.Closed{Note: mustText(t, "finished by hand")},
 	}
 	store := openStore(t)
 	file := sampleFile(t, "round-trip")
@@ -446,4 +449,64 @@ func mustSlot(number int64) sqlite.PlayerSlot {
 		panic(err)
 	}
 	return slot
+}
+
+func mustText(t *testing.T, raw string) mission.Text {
+	t.Helper()
+	text, err := mission.ParseText(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return text
+}
+
+func TestNewCausesRoundTripInHistory(t *testing.T) {
+	store := openStore(t)
+	file := sampleFile(t, "causes")
+	missionID := id.New[id.Mission]()
+	store.commit(t, sqlite.Batch{NewMissions: []sqlite.NewMission{{ID: missionID, File: file, At: now}}})
+	causes := []engine.Observation{
+		engine.PlayerExited{Outcome: engine.UsageLimited{Until: now.Add(time.Hour)}, PullRequest: engine.NoPullRequest{}},
+		engine.StillResting{},
+		engine.RestOver{},
+		engine.CloseAsked{Note: mustText(t, "dropped")},
+	}
+	for _, cause := range causes {
+		current := store.mission(t, file.Slug)
+		store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: current.Version, State: engine.Closed{}, LivesLeft: current.LivesLeft, Cause: cause, At: now}}})
+	}
+	page := events(t, store, sqlite.FromStart{}, 10)
+	if len(page.Events) != len(causes)+1 || len(page.Corrupt) != 0 {
+		t.Fatalf("got %d events, corrupt %v", len(page.Events), page.Corrupt)
+	}
+	for index, cause := range causes {
+		if got := page.Events[index+1].Cause; !reflect.DeepEqual(got, sqlite.Observed{Observation: cause}) {
+			t.Errorf("got %#v, want %#v", got, cause)
+		}
+	}
+}
+
+func TestRestsKeepTheLaterEndAndDeadlinesMove(t *testing.T) {
+	store := openStore(t)
+	selected, err := account.ParseID("41e5dad1-af99-4f5e-b97a-4a8d77e70307")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.commit(t, sqlite.Batch{Rests: []account.Rest{{Account: selected, Until: now.Add(2 * time.Hour)}}})
+	store.commit(t, sqlite.Batch{Rests: []account.Rest{{Account: selected, Until: now.Add(time.Hour)}}})
+	rests, err := store.Reader.AccountRests(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := rests[selected]; !got.Equal(now.Add(2 * time.Hour)) {
+		t.Errorf("rest until %v, want the later end", got)
+	}
+	file := sampleFile(t, "late")
+	missionID := id.New[id.Mission]()
+	later := mission.NewDeadline(now.Add(48 * time.Hour))
+	store.commit(t, sqlite.Batch{NewMissions: []sqlite.NewMission{{ID: missionID, File: file, At: now}}})
+	store.commit(t, sqlite.Batch{Deadlines: []sqlite.NewDeadline{{Mission: missionID, Deadline: later}}})
+	if got := store.mission(t, file.Slug).File.Deadline.Time(); !got.Equal(later.Time()) {
+		t.Errorf("deadline %v, want %v", got, later.Time())
+	}
 }

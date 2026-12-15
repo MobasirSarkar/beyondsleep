@@ -36,6 +36,8 @@ func TestEveryStateAndObservationPair(t *testing.T) {
 		engine.Won{PR: pr, Head: headA},
 		engine.Failed{PR: pr, Unmet: unmet},
 		engine.Stuck{Reason: engine.StuckCrashed{}},
+		engine.Resting{Session: session, Until: now.Add(time.Hour)},
+		engine.Closed{},
 	}
 	observations := []engine.Observation{
 		engine.SlotOpen{Session: session},
@@ -50,6 +52,8 @@ func TestEveryStateAndObservationPair(t *testing.T) {
 		engine.CheckpointFailed{Goals: missed},
 		engine.PlayerLost{},
 		engine.CheckpointLost{},
+		engine.RestOver{},
+		engine.StillResting{},
 	}
 	valid := map[string]string{
 		"Queued+SlotOpen":             "Playing [StartPlayer]",
@@ -67,6 +71,8 @@ func TestEveryStateAndObservationPair(t *testing.T) {
 		"Checkpoint+CIPending":        "WaitingCI [StopCheckpoint]",
 		"Checkpoint+CIRed":            "WaitingCI [StopCheckpoint]",
 		"Checkpoint+CIGreen":          "WaitingCI [StopCheckpoint]",
+		"Resting+RestOver":            "Playing [ResumePlayer]",
+		"Resting+StillResting":        "Resting []",
 	}
 
 	for _, state := range states {
@@ -122,6 +128,11 @@ func TestPlayerExitOutcomes(t *testing.T) {
 			name:    "bug reported",
 			exited:  engine.PlayerExited{Outcome: engine.BugReported{Request: request}, PullRequest: engine.NoPullRequest{}},
 			wantNew: engine.Stuck{Reason: engine.StuckBugReported{Request: request}},
+		},
+		{
+			name:    "usage limit",
+			exited:  engine.PlayerExited{Outcome: engine.UsageLimited{Until: now.Add(time.Hour)}, PullRequest: engine.NoPullRequest{}},
+			wantNew: engine.Resting{Session: session, Until: now.Add(time.Hour)},
 		},
 	}
 	for _, tc := range cases {
@@ -219,6 +230,8 @@ func TestDeadlineStopsActiveMissionsOnly(t *testing.T) {
 		{engine.Won{PR: pr, Head: headA}, "Won []"},
 		{engine.Failed{PR: pr, Unmet: unmet}, "Failed []"},
 		{engine.Stuck{Reason: engine.StuckCrashed{}}, "Stuck []"},
+		{engine.Resting{Session: session, Until: now}, "Stuck []"},
+		{engine.Closed{}, "Closed []"},
 	}
 	for _, tc := range cases {
 		t.Run(typeName(tc.state), func(t *testing.T) {

@@ -14,7 +14,9 @@ import (
 
 func (s *Server) tick(ctx context.Context) {
 	s.takeIn(ctx)
+	s.refreshAccounts(ctx, time.Now())
 	completed := s.collectFinished()
+	s.restAccounts(ctx, completed)
 	list, err := s.deps.Store.ActiveMissions(ctx)
 	if err != nil {
 		s.deps.Logger.Error("read missions", "err", err)
@@ -41,6 +43,7 @@ func (s *Server) tick(ctx context.Context) {
 	}
 	s.endStoppedRuns(ctx, ended)
 	s.sweepPanes(ctx, keep)
+	s.cleanUp(ctx, time.Now())
 }
 
 // A player stopped because its mission ended (a deadline, or done by hand)

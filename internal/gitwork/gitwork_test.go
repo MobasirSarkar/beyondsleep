@@ -119,3 +119,66 @@ func parse[T any](t *testing.T, parser func(string) (T, error), raw string) T {
 	}
 	return value
 }
+
+func TestRemoveDeletesTheWorktreeAndBranchAndForgivesAGoneOne(t *testing.T) {
+	origin := seedOrigin(t)
+	root := t.TempDir()
+	git(t, "", "clone", "--quiet", origin, filepath.Join(root, "repos", "api"))
+	workspace, err := gitwork.NewWorkspace("git", "gh-must-not-run", root, []string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := parse(t, repo.ParseName, "api")
+	slug := parse(t, mission.ParseSlug, "daily-digest")
+	worktree, err := workspace.Prepare(t.Context(), gitwork.WorktreeRequest{Repo: name, FullName: parse(t, repo.ParseFullName, "o/api"), Base: parse(t, repo.ParseBranch, "main"), Mission: slug})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(worktree.Dir, "scratch.txt"), []byte("left behind"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := workspace.Remove(t.Context(), name, slug, gitwork.Landed{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(worktree.Dir); !os.IsNotExist(err) {
+		t.Fatalf("worktree still there: %v", err)
+	}
+	if branches := git(t, workspace.Clone(name), "branch", "--list", "beyond/*"); strings.TrimSpace(branches) != "" {
+		t.Fatalf("branch left: %q", branches)
+	}
+	if err := workspace.Remove(t.Context(), name, slug, gitwork.Landed{}); err != nil {
+		t.Fatalf("second remove: %v", err)
+	}
+}
+
+func TestDroppedWorkKeepsItsBranchAndUncommittedChanges(t *testing.T) {
+	origin := seedOrigin(t)
+	root := t.TempDir()
+	git(t, "", "clone", "--quiet", origin, filepath.Join(root, "repos", "api"))
+	workspace, err := gitwork.NewWorkspace("git", "gh-must-not-run", root, []string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := parse(t, repo.ParseName, "api")
+	slug := parse(t, mission.ParseSlug, "half-done")
+	worktree, err := workspace.Prepare(t.Context(), gitwork.WorktreeRequest{Repo: name, FullName: parse(t, repo.ParseFullName, "o/api"), Base: parse(t, repo.ParseBranch, "main"), Mission: slug})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(worktree.Dir, "README.md"), []byte("edited"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := workspace.Remove(t.Context(), name, slug, gitwork.Dropped{}); err == nil {
+		t.Fatal("a worktree with uncommitted changes was removed")
+	}
+	git(t, worktree.Dir, "checkout", "--", "README.md")
+	if err := workspace.Remove(t.Context(), name, slug, gitwork.Dropped{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(worktree.Dir); !os.IsNotExist(err) {
+		t.Fatalf("clean worktree still there: %v", err)
+	}
+	if branches := git(t, workspace.Clone(name), "branch", "--list", "beyond/*"); !strings.Contains(branches, "beyond/half-done") {
+		t.Fatalf("branch gone: %q", branches)
+	}
+}

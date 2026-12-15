@@ -46,7 +46,11 @@ type EngineRestarted struct{}
 
 type SetupFixed struct{ Note mission.Text }
 
-// RetryUnmet resumes a failed mission the owner gave more lives.
+// UsageRestored resumes a player whose Claude account hit its usage limit,
+// once an account has usage again.
+type UsageRestored struct{}
+
+// RetryUnmet resumes a failed mission the owner sent back to work.
 type RetryUnmet struct {
 	Note  mission.Text
 	Unmet mission.DoneWhen
@@ -120,6 +124,11 @@ type PlayerLost struct{}
 
 type CheckpointLost struct{}
 
+// RestOver says a Claude account has usage again; StillResting says none has.
+type RestOver struct{}
+
+type StillResting struct{}
+
 type ResumeAsked struct {
 	Session id.Session
 	Note    mission.Text
@@ -134,6 +143,9 @@ type DoneAsked struct {
 	Note mission.Text
 }
 
+// CloseAsked ends a mission the owner finished or dropped without a win.
+type CloseAsked struct{ Note mission.Text }
+
 //sumtype:decl
 type Outcome interface{ isOutcome() }
 
@@ -144,6 +156,10 @@ type Crashed struct{}
 type BudgetSpent struct{}
 
 type BugReported struct{ Request id.Request }
+
+// UsageLimited is a run stopped by its Claude account's usage limit, which
+// lifts at Until. It is the account's limit, not the player's fault.
+type UsageLimited struct{ Until time.Time }
 
 //sumtype:decl
 type PullRequest interface{ isPullRequest() }
@@ -201,3 +217,12 @@ type Failed struct {
 }
 
 type Stuck struct{ Reason StuckReason }
+
+// Resting waits for a Claude account with usage left, then resumes the same session.
+type Resting struct {
+	Session id.Session
+	Until   time.Time
+}
+
+// Closed is a mission the owner ended without a win. Its worktree is removed.
+type Closed struct{ Note mission.Text }

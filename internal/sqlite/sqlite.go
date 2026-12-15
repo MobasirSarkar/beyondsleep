@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/account"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
@@ -30,6 +31,14 @@ func (s *Store) LastPlaySession(ctx context.Context, missionID id.Mission) (Sess
 
 func (s *Store) MissionSpend(ctx context.Context, missionID id.Mission) (money.USD, error) {
 	return s.Reader.MissionSpend(ctx, missionID)
+}
+
+func (s *Store) EndedMissions(ctx context.Context) (MissionList, error) {
+	return s.Reader.EndedMissions(ctx)
+}
+
+func (s *Store) AccountRests(ctx context.Context) (account.Rests, error) {
+	return s.Reader.AccountRests(ctx)
 }
 
 func (s *Store) Commit(ctx context.Context, batch Batch) error {

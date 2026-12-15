@@ -64,3 +64,33 @@ func (s *Server) done(ctx context.Context, request doneRequest) Response {
 	}
 	return Response{Status: StatusOK, Message: fmt.Sprintf("%s is won with pull request #%s", request.slug, request.pr)}
 }
+
+// close ends a mission in any state but closed, with no pull request needed.
+// A running player or checker is stopped; the cleanup removes the worktree
+// later and keeps the branch.
+func (s *Server) close(ctx context.Context, request closeRequest) Response {
+	current, err := s.deps.Store.MissionBySlug(ctx, request.slug)
+	if _, missing := errors.AsType[*sqlite.NotFoundError](err); missing {
+		return failure("no mission is called " + request.slug.String())
+	}
+	if err != nil {
+		s.deps.Logger.Error("close: read mission", "mission", request.slug.String(), "err", err)
+		return failure("could not read the mission")
+	}
+	now := time.Now()
+	asked := engine.CloseAsked{Note: request.note}
+	decision, err := engine.Decide(engine.Input{State: current.State, Lives: current.LivesLeft, Deadline: current.File.Deadline, Observation: asked, Now: now})
+	if refused, isRefused := errors.AsType[*engine.NotDoneError](err); isRefused {
+		return failure("cannot close: " + refused.Why)
+	}
+	if err != nil {
+		return failure(err.Error())
+	}
+	next := step{mission: current, decision: decision}
+	next.batch.Changes = []sqlite.Change{{Mission: current.ID, Expected: current.Version, State: decision.State, LivesLeft: decision.Lives, Cause: asked, At: now}}
+	if err := s.commit(ctx, next); err != nil {
+		s.deps.Logger.Error("close: commit", "mission", request.slug.String(), "err", err)
+		return failure("could not record it; check the mission and try again")
+	}
+	return Response{Status: StatusOK, Message: request.slug.String() + " is closed"}
+}

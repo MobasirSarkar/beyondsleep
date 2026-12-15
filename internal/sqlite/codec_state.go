@@ -39,6 +39,10 @@ func stateRow(state engine.State) (string, stateData, error) {
 		return "failed", stateData{PR: s.PR.Int64(), Unmet: doneWhenTexts(s.Unmet)}, nil
 	case engine.Stuck:
 		return stuckRow(s.Reason)
+	case engine.Resting:
+		return "resting", stateData{Session: s.Session.String(), Until: formatTime(s.Until)}, nil
+	case engine.Closed:
+		return "closed", stateData{Note: s.Note.String()}, nil
 	}
 	return "", stateData{}, &StoreError{Operation: "encode state", Err: fmt.Errorf("unknown state %T", state)}
 }
@@ -79,6 +83,11 @@ func decodeState(tag, raw string) (engine.State, error) {
 		return decodeFailed(data)
 	case "stuck":
 		return decodeStuck(data)
+	case "resting":
+		return decodeResting(data)
+	case "closed":
+		note, err := mission.ParseText(data.Note)
+		return engine.Closed{Note: note}, err
 	}
 	return nil, fmt.Errorf("unknown state tag %q", tag)
 }
@@ -93,6 +102,18 @@ func decodePlaying(data stateData) (engine.State, error) {
 		return nil, err
 	}
 	return engine.Playing{Session: session, Since: since}, nil
+}
+
+func decodeResting(data stateData) (engine.State, error) {
+	session, err := id.Parse[id.Session](data.Session)
+	if err != nil {
+		return nil, err
+	}
+	until, err := parseTime(data.Until)
+	if err != nil {
+		return nil, err
+	}
+	return engine.Resting{Session: session, Until: until}, nil
 }
 
 func decodeWithPullRequest(tag string, data stateData) (engine.State, error) {

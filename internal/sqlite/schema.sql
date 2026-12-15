@@ -14,7 +14,7 @@ CREATE TABLE missions (
   bosses      TEXT NOT NULL,
   lives_start INTEGER NOT NULL CHECK (lives_start BETWEEN 0 AND 9),
   lives_left  INTEGER NOT NULL CHECK (lives_left BETWEEN 0 AND lives_start),
-  state       TEXT NOT NULL CHECK (state IN ('queued', 'playing', 'waiting_ci', 'checkpoint', 'won', 'failed', 'stuck')),
+  state       TEXT NOT NULL CHECK (state IN ('queued', 'playing', 'waiting_ci', 'checkpoint', 'won', 'failed', 'stuck', 'resting', 'closed')),
   state_data  TEXT NOT NULL,
   version     INTEGER NOT NULL CHECK (version >= 1),
   created_at  TEXT NOT NULL,
@@ -56,11 +56,11 @@ CREATE TABLE events (
   id          TEXT PRIMARY KEY,
   mission_id  TEXT NOT NULL REFERENCES missions (id),
   at          TEXT NOT NULL,
-  from_state  TEXT NOT NULL CHECK (from_state IN ('new', 'queued', 'playing', 'waiting_ci', 'checkpoint', 'won', 'failed', 'stuck')),
-  to_state    TEXT NOT NULL CHECK (to_state IN ('queued', 'playing', 'waiting_ci', 'checkpoint', 'won', 'failed', 'stuck')),
+  from_state  TEXT NOT NULL CHECK (from_state IN ('new', 'queued', 'playing', 'waiting_ci', 'checkpoint', 'won', 'failed', 'stuck', 'resting', 'closed')),
+  to_state    TEXT NOT NULL CHECK (to_state IN ('queued', 'playing', 'waiting_ci', 'checkpoint', 'won', 'failed', 'stuck', 'resting', 'closed')),
   lives_left  INTEGER CHECK (lives_left IS NULL OR lives_left BETWEEN 0 AND 9),
   state_data  TEXT NOT NULL DEFAULT '{}',
-  cause       TEXT NOT NULL DEFAULT 'unknown' CHECK (cause IN ('unknown', 'queued', 'slot_open', 'slots_full', 'player_active', 'player_exited', 'player_lost', 'ci_pending', 'ci_red', 'ci_green', 'checkpoint_active', 'checkpoint_passed', 'checkpoint_failed', 'checkpoint_lost', 'resume_asked', 'done_asked')),
+  cause       TEXT NOT NULL DEFAULT 'unknown' CHECK (cause IN ('unknown', 'queued', 'slot_open', 'slots_full', 'player_active', 'player_exited', 'player_lost', 'ci_pending', 'ci_red', 'ci_green', 'checkpoint_active', 'checkpoint_passed', 'checkpoint_failed', 'checkpoint_lost', 'resume_asked', 'done_asked', 'close_asked', 'rest_over', 'still_resting')),
   cause_data  TEXT NOT NULL DEFAULT '{}'
 ) STRICT;
 
@@ -70,3 +70,8 @@ CREATE INDEX missions_by_update ON missions (updated_at, id);
 CREATE INDEX events_by_time ON events (at, id);
 CREATE INDEX finished_runs_by_end ON finished_runs (ended_at, run_id);
 CREATE INDEX bug_reports_by_time ON bug_reports (at, id);
+
+CREATE TABLE account_rests (
+  account     TEXT PRIMARY KEY,
+  until       TEXT NOT NULL
+) STRICT;

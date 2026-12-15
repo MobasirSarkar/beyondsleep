@@ -71,7 +71,7 @@ func (s *Server) fromTab(request socketRequest, owner ownerCaller) Response {
 		}
 		held.end(paneQuit{detail: r.detail.String()})
 		return Response{Status: StatusOK, Message: "player quit"}
-	case startRequest, bugRequest, resumeRequest, doneRequest, turnEndedRequest, costRequest:
+	case startRequest, bugRequest, resumeRequest, doneRequest, closeRequest, turnEndedRequest, costRequest:
 	}
 	return failure("unknown request")
 }
@@ -123,7 +123,7 @@ func (s *Server) fromPlayer(request socketRequest, player playerCaller) Response
 		}
 		held.reportCost(r.cost)
 		return Response{Status: StatusOK, Message: "cost noted"}
-	case startRequest, bugRequest, resumeRequest, doneRequest, playerStartRequest, playerRunningRequest, tabClosedRequest, playerQuitRequest:
+	case startRequest, bugRequest, resumeRequest, doneRequest, closeRequest, playerStartRequest, playerRunningRequest, tabClosedRequest, playerQuitRequest:
 	}
 	return failure("unknown request")
 }

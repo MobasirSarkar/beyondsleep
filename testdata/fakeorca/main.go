@@ -33,6 +33,16 @@ func main() {
 	case strings.HasPrefix(args, "worktree set") && mode == "refuse":
 		fmt.Println(`{"ok":false,"error":{"code":"selector_not_found","message":"selector_not_found"}}`)
 		os.Exit(1)
+	case strings.HasPrefix(args, "account list --agent claude"):
+		active := `"41e5dad1-af99-4f5e-b97a-4a8d77e70307"`
+		if mode == "system-selected" {
+			active = "null"
+		}
+		fmt.Printf(`{"ok":true,"result":{"accounts":[`+
+			`{"id":"0b3e6c1a-2f4d-4a7b-9c8e-1d2f3a4b5c6d","email":"b@x","home":"/home/u/.config/orca/claude-profiles/0b3e6c1a/home"},`+
+			`{"id":"41e5dad1-af99-4f5e-b97a-4a8d77e70307","email":"a@x","home":"/home/u/.config/orca/claude-profiles/41e5dad1/home"},`+
+			`{"id":"bad id","home":"/x"}],`+
+			`"activeAccountId":%s,"systemDefaultHome":"/home/u/.claude"}}`+"\n", active)
 	case strings.HasPrefix(args, "repo show"):
 		if mode == "new" {
 			fmt.Println(`{"ok":false,"error":{"code":"repo_not_found"}}`)

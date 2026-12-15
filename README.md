@@ -81,8 +81,8 @@ How the engine is built, and the rules every change follows: [docs/engineering.m
 | `beyond reject <request> <reason>` | You | Returns the request to the player with your reason |
 | `beyond install --role base\|arena` | You | Sets up a machine |
 | `beyond boss <id> --param <name>=<value> --why <text>` | Player | Requests a boss level |
-| `beyond resume [--budget <usd>] [--lives <n>] <mission> <what was fixed>` | You, on the arena | Resumes a stuck or failed mission in its same session; spends a life; `--budget` raises the mission's total; `--lives` sets the lives left, needed for a failed mission |
-| `beyond done --pr <n> <mission> <why>` | You, on the arena | Marks a mission won by a pull request you merged by hand; stops its player |
+| `beyond resume [--budget <usd>] [--lives <n>] [--by <time>] <mission> <what was fixed>` | You, on the arena | Resumes a stuck, resting or failed mission in its same session, at no cost in lives; `--budget` raises the total, `--lives` adds checkpoint retries, `--by` sets a new deadline |
+| `beyond done [--pr <n>] <mission> <why>` | You, on the arena | Ends a mission and stops its player: with `--pr`, won by a pull request you merged; without it, closed |
 | `beyond bug <problem>` | Player | Reports a broken setup |
 
 ## Requirements

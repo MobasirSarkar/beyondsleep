@@ -40,7 +40,7 @@ func CheckpointInvocation(request CheckpointRequest) Invocation {
 	for _, rule := range checkpointBash {
 		args = append(args, "--allowedTools", rule)
 	}
-	return Invocation{Dir: request.Dir, Args: args, Prompt: request.Prompt, Mirror: NoMirror{}}
+	return Invocation{Dir: request.Dir, Args: args, Prompt: request.Prompt, Env: request.Env, Mirror: NoMirror{}}
 }
 
 func packFlags(packs Packs) []string {

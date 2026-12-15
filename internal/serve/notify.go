@@ -55,6 +55,10 @@ func stateName(state engine.State) (string, error) {
 		return "failed", nil
 	case engine.Stuck:
 		return "stuck", nil
+	case engine.Resting:
+		return "resting", nil
+	case engine.Closed:
+		return "closed", nil
 	}
 	return "", fmt.Errorf("serve: unknown state %T", state)
 }
