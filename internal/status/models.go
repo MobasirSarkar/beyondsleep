@@ -69,6 +69,7 @@ type State struct {
 	Reason  string   `json:"reason,omitzero"`
 	Request string   `json:"request,omitzero"`
 	At      string   `json:"at,omitzero"`
+	Note    string   `json:"note,omitzero"`
 }
 
 type Run struct {
@@ -99,6 +100,7 @@ type Cause struct {
 	Checks  []string `json:"checks,omitzero"`
 	LogTail string   `json:"log_tail,omitzero"`
 	Goals   []Goal   `json:"goals,omitzero"`
+	Until   string   `json:"until,omitzero"`
 }
 
 type Goal struct {

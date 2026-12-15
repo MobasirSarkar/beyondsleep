@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/account"
 	"github.com/MobasirSarkar/beyondsleep/internal/claude"
 	"github.com/MobasirSarkar/beyondsleep/internal/config"
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
@@ -36,6 +37,7 @@ func (s *Server) prepareActions(next step, now time.Time) (step, error) {
 		}
 		start.slot = slot
 		start.budget = next.left
+		start.account = s.choose(now)
 		next.starts = append(next.starts, *start)
 		next.batch.RunStarts = append(next.batch.RunStarts, sqlite.RunStart{
 			Run: start.run, Mission: next.mission.ID, Session: start.session, Kind: start.kind, Slot: slot, At: now,
@@ -89,20 +91,34 @@ func (s *Server) stopRuns(next step) {
 func (s *Server) launch(ctx context.Context, start pendingStart) {
 	runCtx, cancel := context.WithCancel(ctx)
 	s.running[start.mission.ID] = activeRun{run: start.run, kind: start.kind, slot: start.slot, token: start.token, cancel: cancel}
+	if used, isUse := start.account.(account.Use); isUse {
+		s.deps.Logger.Info("run starts", "mission", start.mission.File.Slug.String(), "run", start.run.String(), "account", used.Account.ID.String())
+	}
 	s.players.Go(func() {
 		defer cancel()
-		result := s.play(runCtx, start)
-		s.finished <- finishedRun{mission: start.mission.ID, run: start.run, kind: start.kind, result: result}
+		result, usage := s.playOnAccount(runCtx, start)
+		s.finished <- finishedRun{mission: start.mission.ID, run: start.run, kind: start.kind, result: result, account: start.account, usage: usage}
 	})
 }
 
-func (s *Server) play(ctx context.Context, start pendingStart) claude.Result {
+// playOnAccount runs nothing when every account is at its limit: the run ends
+// at once as limited, so the mission rests instead of failing on the API.
+func (s *Server) playOnAccount(ctx context.Context, start pendingStart) (claude.Result, claude.Usage) {
+	if resting, allResting := start.account.(account.AllResting); allResting {
+		return claude.Result{Exit: claude.Stopped{}, Cost: claude.UnknownCost{}, Output: claude.NoOutput{}}, claude.UsageLimitReached{Until: resting.Until}
+	}
+	check := s.usageCheckFor(start, time.Now())
+	result := s.play(ctx, start, check)
+	return result, s.usageOf(check)
+}
+
+func (s *Server) play(ctx context.Context, start pendingStart, check usageCheck) claude.Result {
 	ready, err := s.prepare(ctx, start)
 	if err != nil {
 		return crashed(err)
 	}
 	if tab, inTab := s.tabFor(start); inTab {
-		return s.playInTab(ctx, start, ready, tab)
+		return s.playInTab(ctx, start, ready, tab, check)
 	}
 	return s.playHeadless(ctx, start, ready)
 }
@@ -155,14 +171,14 @@ func (s *Server) invocationFor(request invocationRequest) (claude.Invocation, er
 		return claude.PlayInvocation(play)
 	case checkpointRun:
 		text := prompt.Checkpoint(prompt.CheckpointRequest{File: start.mission.File, FullName: target.FullName, PR: w.pr, Head: w.head})
-		return claude.CheckpointInvocation(claude.CheckpointRequest{Session: start.session, Dir: worktree.Dir, Prompt: text, Budget: start.budget}), nil
+		return claude.CheckpointInvocation(claude.CheckpointRequest{Session: start.session, Dir: worktree.Dir, Prompt: text, Budget: start.budget, Env: accountEnv(start.account)}), nil
 	}
 	return claude.Invocation{}, fmt.Errorf("serve: unknown work %T", start.work)
 }
 
 func (s *Server) playRequestFor(request invocationRequest) (claude.PlayRequest, error) {
 	start, worktree, base := request.start, request.worktree, request.base
-	env := []string{"BEYOND_SOCKET=" + s.deps.SocketPath, "BEYOND_RUN_TOKEN=" + start.token.String()}
+	env := append([]string{"BEYOND_SOCKET=" + s.deps.SocketPath, "BEYOND_RUN_TOKEN=" + start.token.String()}, accountEnv(start.account)...)
 	budget := start.budget
 	var text string
 	var begin claude.SessionStart

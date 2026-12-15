@@ -11,3 +11,4 @@ func (CheckpointUnmet) isResumeMessage() {}
 func (EngineRestarted) isResumeMessage() {}
 func (SetupFixed) isResumeMessage()      {}
 func (RetryUnmet) isResumeMessage()      {}
+func (UsageRestored) isResumeMessage()   {}

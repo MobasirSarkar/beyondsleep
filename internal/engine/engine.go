@@ -12,6 +12,9 @@ func Decide(in Input) (Decision, error) {
 	if asked, isAsked := in.Observation.(DoneAsked); isAsked {
 		return done(asked, in)
 	}
+	if asked, isAsked := in.Observation.(CloseAsked); isAsked {
+		return closeMission(asked, in)
+	}
 	switch in.Deadline.Check(in.Now).(type) {
 	case mission.DeadlineMissing:
 		return Decision{}, &MissingDeadlineError{State: in.State}
@@ -26,13 +29,13 @@ func Decide(in Input) (Decision, error) {
 func stopAtDeadline(in Input) (Decision, error) {
 	stuck := Stuck{Reason: StuckDeadline{At: in.Now}}
 	switch state := in.State.(type) {
-	case Queued, WaitingCI:
+	case Queued, WaitingCI, Resting:
 		return move(in, stuck), nil
 	case Playing:
 		return move(in, stuck, StopPlayer{Session: state.Session}), nil
 	case Checkpoint:
 		return move(in, stuck, StopCheckpoint{}), nil
-	case Won, Failed, Stuck:
+	case Won, Failed, Stuck, Closed:
 		return stay(in), nil
 	}
 	return Decision{}, &UnknownStateError{State: in.State}
@@ -71,7 +74,9 @@ func decideState(in Input) (Decision, error) {
 		return decideWaitingCI(state, in)
 	case Checkpoint:
 		return decideCheckpoint(state, in)
-	case Won, Failed, Stuck:
+	case Resting:
+		return decideResting(state, in)
+	case Won, Failed, Stuck, Closed:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, &UnknownStateError{State: in.State}
@@ -84,7 +89,7 @@ func decideQueued(in Input) (Decision, error) {
 		return move(in, playing, StartPlayer{Session: observed.Session}), nil
 	case SlotsFull:
 		return stay(in), nil
-	case PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost, ResumeAsked, DoneAsked:
+	case PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -99,7 +104,7 @@ func decidePlaying(state Playing, in Input) (Decision, error) {
 	case PlayerLost:
 		resume := ResumePlayer{Session: state.Session, Message: EngineRestarted{}}
 		return move(in, Playing{Session: state.Session, Since: in.Now}, resume), nil
-	case SlotOpen, SlotsFull, CIPending, CIRed, CIGreen, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost, ResumeAsked, DoneAsked:
+	case SlotOpen, SlotsFull, CIPending, CIRed, CIGreen, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -115,6 +120,8 @@ func afterPlayerExited(state Playing, exited PlayerExited, in Input) (Decision, 
 		return move(in, Stuck{Reason: StuckBudgetSpent{}}), nil
 	case BugReported:
 		return move(in, Stuck{Reason: StuckBugReported{Request: outcome.Request}}), nil
+	case UsageLimited:
+		return move(in, Resting{Session: state.Session, Until: outcome.Until}, StopPlayer{Session: state.Session}), nil
 	}
 	return Decision{}, unexpected(in)
 }
@@ -139,7 +146,7 @@ func decideWaitingCI(state WaitingCI, in Input) (Decision, error) {
 	case CIGreen:
 		checkpoint := Checkpoint{Session: state.Session, PR: state.PR, Head: observed.Head}
 		return move(in, checkpoint, StartCheckpoint{PR: state.PR, Head: observed.Head}), nil
-	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost, ResumeAsked, DoneAsked:
+	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -164,7 +171,21 @@ func decideCheckpoint(state Checkpoint, in Input) (Decision, error) {
 			return stay(in), nil
 		}
 		return backToCI(state, observed.Head, in), nil
-	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, ResumeAsked, DoneAsked:
+	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting:
+		return Decision{}, unexpected(in)
+	}
+	return Decision{}, unexpected(in)
+}
+
+// Waiting for usage costs nothing and is nobody's fault, so it uses no life.
+func decideResting(state Resting, in Input) (Decision, error) {
+	switch in.Observation.(type) {
+	case RestOver:
+		resume := ResumePlayer{Session: state.Session, Message: UsageRestored{}}
+		return move(in, Playing{Session: state.Session, Since: in.Now}, resume), nil
+	case StillResting:
+		return stay(in), nil
+	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, CheckpointActive, CheckpointPassed, CheckpointFailed, CheckpointLost, ResumeAsked, DoneAsked, CloseAsked:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -189,7 +210,8 @@ func afterCheckpointFailed(state Checkpoint, failed CheckpointFailed, in Input) 
 	return Decision{}, unexpected(in)
 }
 
-// Resuming spends a life like any retry, so a mission that keeps breaking still ends.
+// The owner's resume is a decision, not a retry, so it spends no life. Lives
+// count only the checkpoint's own retries. A passed deadline needs a new one.
 func resume(asked ResumeAsked, in Input) (Decision, error) {
 	message, err := resumeMessage(asked, in.State)
 	if err != nil {
@@ -199,51 +221,54 @@ func resume(asked ResumeAsked, in Input) (Decision, error) {
 	case mission.DeadlineMissing:
 		return Decision{}, &MissingDeadlineError{State: in.State}
 	case mission.DeadlinePassed:
-		return Decision{}, &NotResumableError{Why: "the deadline has passed"}
+		return Decision{}, &NotResumableError{Why: "the deadline has passed; set a new one with --by"}
 	case mission.DeadlineAhead:
 	}
 	if budgetSpent(in) {
 		return Decision{}, &NotResumableError{Why: "the mission's budget is spent; raise it with --budget"}
 	}
-	switch use := in.Lives.Use().(type) {
-	case mission.LivesLeft:
-		decision := move(in, Playing{Session: asked.Session, Since: in.Now}, ResumePlayer{Session: asked.Session, Message: message})
-		decision.Lives = use.Lives
-		return decision, nil
-	case mission.OutOfLives:
-		return Decision{}, &NotResumableError{Why: "no lives are left; add them with --lives"}
-	}
-	return Decision{}, unexpected(in)
+	return move(in, Playing{Session: asked.Session, Since: in.Now}, ResumePlayer{Session: asked.Session, Message: message}), nil
 }
 
 func resumeMessage(asked ResumeAsked, state State) (ResumeMessage, error) {
 	switch s := state.(type) {
-	case Stuck:
-		switch s.Reason.(type) {
-		case StuckDeadline:
-			return nil, &NotResumableError{Why: "the deadline has passed"}
-		case StuckNoPullRequest, StuckCrashed, StuckBudgetSpent, StuckBugReported:
-		}
+	case Stuck, Resting:
 		return SetupFixed{Note: asked.Note}, nil
 	case Failed:
 		return RetryUnmet{Note: asked.Note, Unmet: s.Unmet}, nil
-	case Queued, Playing, WaitingCI, Checkpoint, Won:
+	case Queued, Playing, WaitingCI, Checkpoint, Won, Closed:
 	}
-	return nil, &NotResumableError{Why: "only a stuck or failed mission can resume"}
+	return nil, &NotResumableError{Why: "only a stuck, resting or failed mission can resume"}
 }
 
 // The owner's word ends the mission whatever its deadline, lives or budget.
 func done(asked DoneAsked, in Input) (Decision, error) {
 	won := Won{PR: asked.PR, Head: asked.Head}
-	switch state := in.State.(type) {
-	case Queued, WaitingCI, Stuck, Failed:
-		return move(in, won), nil
-	case Playing:
-		return move(in, won, StopPlayer{Session: state.Session}), nil
-	case Checkpoint:
-		return move(in, won, StopCheckpoint{}), nil
-	case Won:
+	switch in.State.(type) {
+	case Won, Closed:
 		return Decision{}, &NotDoneError{Why: "the mission has already ended"}
+	case Queued, Playing, WaitingCI, Checkpoint, Resting, Stuck, Failed:
+	}
+	return end(in, won)
+}
+
+// The owner closes a mission at any point before it ends, with or without a
+// pull request. A won mission closes too: its pull request may never merge.
+func closeMission(asked CloseAsked, in Input) (Decision, error) {
+	if _, closed := in.State.(Closed); closed {
+		return Decision{}, &NotDoneError{Why: "the mission is already closed"}
+	}
+	return end(in, Closed{Note: asked.Note})
+}
+
+func end(in Input, final State) (Decision, error) {
+	switch state := in.State.(type) {
+	case Queued, WaitingCI, Resting, Stuck, Failed, Won, Closed:
+		return move(in, final), nil
+	case Playing:
+		return move(in, final, StopPlayer{Session: state.Session}), nil
+	case Checkpoint:
+		return move(in, final, StopCheckpoint{}), nil
 	}
 	return Decision{}, &UnknownStateError{State: in.State}
 }

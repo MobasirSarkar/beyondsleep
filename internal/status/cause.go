@@ -56,6 +56,12 @@ func observedCause(observation engine.Observation) (Cause, error) {
 		return Cause{Kind: "resume_asked", Session: o.Session.String()}, nil
 	case engine.DoneAsked:
 		return Cause{Kind: "done_asked", PR: o.PR.Int64(), Head: o.Head.String()}, nil
+	case engine.CloseAsked:
+		return Cause{Kind: "close_asked"}, nil
+	case engine.RestOver:
+		return Cause{Kind: "rest_over"}, nil
+	case engine.StillResting:
+		return Cause{Kind: "still_resting"}, nil
 	}
 	return Cause{}, fmt.Errorf("status: unknown observation %T", observation)
 }
@@ -71,6 +77,8 @@ func exitedCause(exited engine.PlayerExited) (Cause, error) {
 		cause.Outcome = "budget_spent"
 	case engine.BugReported:
 		cause.Outcome, cause.Request = "bug_reported", outcome.Request.String()
+	case engine.UsageLimited:
+		cause.Outcome, cause.Until = "usage_limited", stamp(outcome.Until)
 	default:
 		return Cause{}, fmt.Errorf("status: unknown outcome %T", exited.Outcome)
 	}

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/account"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
@@ -12,6 +13,41 @@ import (
 
 func (r *Reader) ActiveMissions(ctx context.Context) (MissionList, error) {
 	return r.listMissions(ctx, "list active missions", activeMissionsSQL)
+}
+
+// EndedMissions are won or closed: their worktrees are kept only until cleanup.
+func (r *Reader) EndedMissions(ctx context.Context) (MissionList, error) {
+	return r.listMissions(ctx, "list ended missions", endedMissionsSQL)
+}
+
+// AccountRests lists accounts at their usage limit. Times are compared as
+// written, in one layout, so a lifted rest stays harmless until it is read.
+func (r *Reader) AccountRests(ctx context.Context) (rests account.Rests, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT account, until FROM account_rests")
+	if err != nil {
+		return nil, &StoreError{Operation: "read account rests", Err: err}
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	rests = account.Rests{}
+	for rows.Next() {
+		var rawID, rawUntil string
+		if err := rows.Scan(&rawID, &rawUntil); err != nil {
+			return nil, &StoreError{Operation: "read account rests", Err: err}
+		}
+		parsed, err := account.ParseID(rawID)
+		if err != nil {
+			return nil, &CorruptRowError{Table: "account_rests", Row: rawID, Err: err}
+		}
+		until, err := parseTime(rawUntil)
+		if err != nil {
+			return nil, &CorruptRowError{Table: "account_rests", Row: rawID, Err: err}
+		}
+		rests[parsed] = until
+	}
+	if err := rows.Err(); err != nil {
+		return nil, &StoreError{Operation: "read account rests", Err: err}
+	}
+	return rests, nil
 }
 
 func (r *Reader) RecentMissions(ctx context.Context, limit RecentLimit) (MissionList, error) {

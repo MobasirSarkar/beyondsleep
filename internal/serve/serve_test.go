@@ -37,6 +37,7 @@ type harness struct {
 	base    baseRepo
 	logs    *lockedBuffer
 	folders *fakeFolders
+	removed []string
 }
 
 type fakeFolders struct{ use dirusers.Use }
@@ -55,7 +56,10 @@ type fakeCI struct {
 	prState     github.PRState
 }
 
-type fakeWorktrees struct{ dir string }
+type fakeWorktrees struct {
+	dir     string
+	removed *[]string
+}
 
 var slotOne = func() sqlite.PlayerSlot {
 	slot, err := sqlite.ParseSlot(1)
@@ -290,7 +294,8 @@ func newHarness(t *testing.T, slots int) *harness {
 		Store:      store,
 		Players:    h.players,
 		CI:         h.ci,
-		Worktrees:  fakeWorktrees{dir: t.TempDir()},
+		Worktrees:  fakeWorktrees{dir: t.TempDir(), removed: &h.removed},
+		ClaudeHome: t.TempDir(),
 		Missions:   intake.NewSource("git", h.base.clone, gitEnv(t)),
 		Folders:    h.folders,
 		SocketPath: "/tmp/beyond.sock",
@@ -434,6 +439,11 @@ func (f *fakeFolders) Find(string) (dirusers.Use, error) {
 
 func (f fakeWorktrees) Dir(mission.Slug) string {
 	return f.dir
+}
+
+func (f fakeWorktrees) Remove(_ context.Context, _ repo.Name, slug mission.Slug, how gitwork.Removal) error {
+	*f.removed = append(*f.removed, fmt.Sprintf("%s %T", slug, how))
+	return nil
 }
 
 func (f fakeWorktrees) Clone(repo.Name) string {

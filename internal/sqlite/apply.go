@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/account"
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
@@ -40,6 +41,37 @@ func applyBatch(ctx context.Context, tx *sql.Tx, batch Batch) error {
 		if err := setBudget(ctx, tx, item); err != nil {
 			return err
 		}
+	}
+	for _, item := range batch.Deadlines {
+		if err := setDeadline(ctx, tx, item); err != nil {
+			return err
+		}
+	}
+	for _, item := range batch.Rests {
+		if err := restAccount(ctx, tx, item); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func setDeadline(ctx context.Context, tx *sql.Tx, item NewDeadline) error {
+	result, err := tx.ExecContext(ctx, "UPDATE missions SET deadline = ? WHERE id = ?", formatTime(item.Deadline.Time()), item.Mission.String())
+	if err != nil {
+		return &StoreError{Operation: "set deadline", Err: err}
+	}
+	if changed, err := result.RowsAffected(); err != nil || changed != 1 {
+		return &StoreError{Operation: "set deadline", Err: errors.Join(err, &NotFoundError{What: "mission " + item.Mission.String()})}
+	}
+	return nil
+}
+
+// A later rest wins, so two runs that hit one limit keep its real end.
+func restAccount(ctx context.Context, tx *sql.Tx, item account.Rest) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO account_rests (account, until) VALUES (?, ?)
+		ON CONFLICT (account) DO UPDATE SET until = MAX(until, excluded.until)`, item.Account.String(), formatTime(item.Until))
+	if err != nil {
+		return &StoreError{Operation: "rest account", Err: err}
 	}
 	return nil
 }

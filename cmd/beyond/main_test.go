@@ -28,7 +28,7 @@ func TestRunRefusesBadUsage(t *testing.T) {
 		"watch no log":    {"watch"},
 		"resume no note":  {"resume", "digest"},
 		"resume bad flag": {"resume", "--deadline", "3", "digest", "fixed"},
-		"done no pr":      {"done", "digest", "merged by hand"},
+		"close no reason": {"done", "digest"},
 		"done no reason":  {"done", "--pr", "470", "digest"},
 		"unknown flag":    {"status", "--force"},
 	} {

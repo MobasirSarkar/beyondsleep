@@ -109,9 +109,17 @@ type replyError struct {
 }
 
 type replyResult struct {
-	Repo      replyRepo       `json:"repo"`
-	Terminal  replyTerminal   `json:"terminal"`
-	Worktrees []replyWorktree `json:"worktrees"`
+	Repo              replyRepo       `json:"repo"`
+	Terminal          replyTerminal   `json:"terminal"`
+	Worktrees         []replyWorktree `json:"worktrees"`
+	Accounts          []replyAccount  `json:"accounts"`
+	ActiveAccountID   string          `json:"activeAccountId"`
+	SystemDefaultHome string          `json:"systemDefaultHome"`
+}
+
+type replyAccount struct {
+	ID   string `json:"id"`
+	Home string `json:"home"`
 }
 
 type replyWorktree struct {

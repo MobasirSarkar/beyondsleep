@@ -138,6 +138,14 @@ With `orca.cli` set, `serve` shows every running player in [Orca](https://github
 
 If you close a player's tab by hand, `beyond player` stops Claude and tells `serve`. The run counts as stopped, not crashed: no life is spent, and on its next tick `serve` resumes the same session in a new tab. To stop a mission for good, use `beyond done`. If Claude quits by itself, the run counts as a crash, as it does headless.
 
+### Claude accounts
+
+With `orca.cli` set, every run uses a Claude account from Orca. `serve` reads `orca account list --agent claude` every 5 minutes: the account selected in Orca first, then Orca's other accounts, then the system login (`~/.claude`). Each run starts on the first account with usage left, with `CLAUDE_CONFIG_DIR` set to that account's home. Switch the account in Orca and the next run uses it.
+
+When a run stops on its account's usage limit, `serve` reads the limit's reset time from the session transcript, records that the account rests until then, and sets the mission to `resting`. It uses no life. The mission resumes its session on the next account with usage left. In a tab, Claude waits at a limit without ending its turn, so `serve` reads the transcript every minute. While every account rests, no new mission starts, and a final check waits.
+
+Without Orca, runs keep the login of `serve`'s own environment, and a resting mission waits for its own limit to lift.
+
 ### Mission rows
 
 Each time a mission changes state, `serve` sets its worktree's row in Orca's sidebar with `orca worktree set`. The row is named `Mission: <slug>`. A mission that has no worktree yet has no row.
@@ -151,6 +159,8 @@ Each time a mission changes state, `serve` sets its worktree's row in Orca's sid
 | `Won` | `in-review` | Won · PR green | set | yes |
 | `Failed` | `in-review` | Failed · the unmet done-when lines | set | yes |
 | `Stuck` | `todo` | Stuck · the reason | kept | yes |
+| `Resting` | `in-progress` | Resting · the time the account's limit lifts | kept | |
+| `Closed` | `in-review` | Closed by the owner | kept | |
 
 `serve` only sets the unread mark; opening the row in Orca clears it. If Orca refuses a row, `serve` logs a warning and the mission goes on.
 

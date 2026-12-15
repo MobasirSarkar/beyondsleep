@@ -26,7 +26,10 @@ var migrateV3 string
 //go:embed migrate_v4.sql
 var migrateV4 string
 
-var upgrades = map[int]string{1: migrateV2, 2: migrateV3, 3: migrateV4}
+//go:embed migrate_v5.sql
+var migrateV5 string
+
+var upgrades = map[int]string{1: migrateV2, 2: migrateV3, 3: migrateV4, 4: migrateV5}
 
 func Open(ctx context.Context, path string) (*Store, error) {
 	if err := checkPath(path); err != nil {

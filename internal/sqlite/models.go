@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"database/sql"
+	"github.com/MobasirSarkar/beyondsleep/internal/account"
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
@@ -25,7 +26,7 @@ const unknownCost = "unknown"
 const timeLayout = time.RFC3339Nano
 
 const (
-	schemaVersion   = 4
+	schemaVersion   = 5
 	readConnections = 4
 	databaseMode    = 0o600
 	busyTimeoutMS   = 5000
@@ -39,7 +40,9 @@ const missionFromSQL = ` FROM missions m LEFT JOIN open_runs r ON r.mission_id =
 
 const (
 	activeMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL +
-		" WHERE m.state IN ('queued', 'playing', 'waiting_ci', 'checkpoint') ORDER BY m.id"
+		" WHERE m.state IN ('queued', 'playing', 'waiting_ci', 'checkpoint', 'resting') ORDER BY m.id"
+	endedMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL +
+		" WHERE m.state IN ('won', 'closed') ORDER BY m.id"
 	recentMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL + " ORDER BY m.id DESC LIMIT ?"
 )
 
@@ -72,6 +75,13 @@ type Batch struct {
 	RunEnds     []RunEnd
 	BugReports  []BugReport
 	NewBudgets  []NewBudget
+	Deadlines   []NewDeadline
+	Rests       []account.Rest
+}
+
+type NewDeadline struct {
+	Mission  id.Mission
+	Deadline mission.Deadline
 }
 
 type NewBudget struct {
@@ -129,6 +139,7 @@ type causeData struct {
 	Goals   []goalData `json:"goals,omitzero"`
 	Note    string     `json:"note,omitzero"`
 	Budget  string     `json:"budget,omitzero"`
+	Until   string     `json:"until,omitzero"`
 }
 
 type goalData struct {
@@ -161,6 +172,8 @@ type stateData struct {
 	Reason  string   `json:"reason,omitzero"`
 	Request string   `json:"request,omitzero"`
 	At      string   `json:"at,omitzero"`
+	Until   string   `json:"until,omitzero"`
+	Note    string   `json:"note,omitzero"`
 }
 
 type VersionConflictError struct {

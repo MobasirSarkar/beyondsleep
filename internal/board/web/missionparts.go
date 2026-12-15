@@ -47,6 +47,10 @@ func stateTag(state status.State) ui.Tag {
 		return ui.Tag{Text: "out of lives", Tone: ui.Amber{}}
 	case "stuck":
 		return ui.Tag{Text: "stuck", Tone: ui.Red{}}
+	case "resting":
+		return ui.Tag{Text: "resting", Tone: ui.Amber{}}
+	case "closed":
+		return ui.Tag{Text: "closed", Tone: ui.Neutral{}}
 	}
 	return ui.Tag{Text: state.Name, Tone: ui.Neutral{}}
 }

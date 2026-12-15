@@ -136,7 +136,7 @@ func active(missions []status.Mission) []status.Mission {
 	var going []status.Mission
 	for _, m := range missions {
 		switch m.State.Name {
-		case "queued", "playing", "waiting_ci", "checkpoint":
+		case "queued", "playing", "waiting_ci", "checkpoint", "resting":
 			going = append(going, m)
 		}
 	}

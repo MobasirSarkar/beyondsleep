@@ -83,6 +83,12 @@ func rowOf(source rowSource, paths rowPaths, facts rowFacts) (orca.RowRequest, e
 		}
 		row.Status, row.Note, row.Attention = orca.Todo, "Stuck · "+reason, orca.NeedsOwner{}
 		return row, nil
+	case engine.Resting:
+		row.Status, row.Note = orca.InProgress, "Resting · account at its usage limit until "+state.Until.In(facts.zone).Format("Mon 15:04")
+		return row, nil
+	case engine.Closed:
+		row.Status, row.Note = orca.InReview, "Closed by the owner"
+		return row, nil
 	}
 	return orca.RowRequest{}, fmt.Errorf("serve: unknown state %T", source.state)
 }

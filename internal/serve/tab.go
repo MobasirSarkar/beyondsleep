@@ -33,14 +33,14 @@ func (s *Server) tabFor(start pendingStart) (tabPlayers, bool) {
 	return tabPlayers{}, false
 }
 
-func (s *Server) playInTab(ctx context.Context, start pendingStart, ready prepared, tab tabPlayers) claude.Result {
+func (s *Server) playInTab(ctx context.Context, start pendingStart, ready prepared, tab tabPlayers, check usageCheck) claude.Result {
 	if live, isLive := s.livePane(ctx, start.mission.ID, tab.viewer); isLive {
-		if resume, resuming := start.work.(resumePlay); resuming {
-			return s.resumeInPane(ctx, start, ready, tab, paneResume{pane: live, message: resume.message})
+		if resume, resuming := start.work.(resumePlay); resuming && live.account == start.account {
+			return s.resumeInPane(ctx, start, ready, tab, paneResume{pane: live, message: resume.message}, check)
 		}
 		s.closePane(ctx, live, tab.viewer)
 	}
-	return s.openPane(ctx, start, ready, tab)
+	return s.openPane(ctx, start, ready, tab, check)
 }
 
 // livePane is the mission's tab when Claude still runs in it. A tab that
@@ -61,7 +61,7 @@ func (s *Server) livePane(ctx context.Context, missionID id.Mission, viewer View
 	return nil, false
 }
 
-func (s *Server) openPane(ctx context.Context, start pendingStart, ready prepared, tab tabPlayers) claude.Result {
+func (s *Server) openPane(ctx context.Context, start pendingStart, ready prepared, tab tabPlayers, check usageCheck) claude.Result {
 	play, err := s.playRequestFor(ready.request)
 	if err != nil {
 		return crashed(err)
@@ -73,6 +73,7 @@ func (s *Server) openPane(ctx context.Context, start pendingStart, ready prepare
 		return crashed(err)
 	}
 	opened := newPane(start.mission.ID, start.token, invocation)
+	opened.account = start.account
 	s.panes.add(opened)
 	terminal, err := tab.viewer.Open(ctx, orca.OpenRequest{
 		Clone:    ready.worktree.Clone,
@@ -87,13 +88,13 @@ func (s *Server) openPane(ctx context.Context, start pendingStart, ready prepare
 	}
 	opened.terminal = terminal
 	s.showPlayingRow(ctx, start)
-	return s.waitTurn(ctx, paneTurn{pane: opened, run: start.run, budget: start.budget, viewer: tab.viewer})
+	return s.waitTurn(ctx, paneTurn{usage: check, pane: opened, run: start.run, budget: start.budget, viewer: tab.viewer})
 }
 
 // resumeInPane types the resume prompt into the Claude that is still open,
 // so the turn runs in the same process and session. If the tab is gone, the
 // run opens a new tab that resumes the session.
-func (s *Server) resumeInPane(ctx context.Context, start pendingStart, ready prepared, tab tabPlayers, resume paneResume) claude.Result {
+func (s *Server) resumeInPane(ctx context.Context, start pendingStart, ready prepared, tab tabPlayers, resume paneResume, check usageCheck) claude.Result {
 	live := resume.pane
 	text, err := prompt.Resume(prompt.ResumeRequest{Message: resume.message, Left: start.budget})
 	if err != nil {
@@ -103,11 +104,11 @@ func (s *Server) resumeInPane(ctx context.Context, start pendingStart, ready pre
 	if err != nil {
 		return crashed(err)
 	}
-	turn := paneTurn{pane: live, run: start.run, budget: start.budget, baseline: live.costCents.Load(), turns: live.turns.Load(), viewer: tab.viewer}
+	turn := paneTurn{usage: check, pane: live, run: start.run, budget: start.budget, baseline: live.costCents.Load(), turns: live.turns.Load(), viewer: tab.viewer}
 	if err := tab.viewer.Send(ctx, live.terminal, message); err != nil {
 		s.deps.Logger.Warn("player tab took no prompt; opening a new one", "mission", start.mission.File.Slug.String(), "err", err)
 		s.closePane(ctx, live, tab.viewer)
-		return s.openPane(ctx, start, ready, tab)
+		return s.openPane(ctx, start, ready, tab, check)
 	}
 	return s.waitTurn(ctx, turn)
 }
@@ -132,11 +133,15 @@ func sendable(dir, text string) (string, error) {
 }
 
 // waitTurn reads the pane each time it changes, until the turn ends, the
-// player leaves, the budget runs out or serve stops the run.
+// player leaves, the budget runs out, the account hits its usage limit or
+// serve stops the run. Claude waits at a usage limit without ending its turn,
+// so the transcript is read every minute.
 func (s *Server) waitTurn(ctx context.Context, turn paneTurn) claude.Result {
 	held := turn.pane
 	startBy := time.NewTimer(playerStartWait)
 	defer startBy.Stop()
+	usage := time.NewTicker(usageCheckEvery)
+	defer usage.Stop()
 	defer s.tokens.remove(held.token)
 	registered := false
 	for {
@@ -168,6 +173,10 @@ func (s *Server) waitTurn(ctx context.Context, turn paneTurn) claude.Result {
 			if _, running := held.current().(paneRunning); !running {
 				s.closePane(ctx, held, turn.viewer)
 				return crashed(fmt.Errorf("beyond player did not start Claude in the Orca tab within %s", playerStartWait))
+			}
+		case <-usage.C:
+			if _, limited := s.usageOf(turn.usage).(claude.UsageLimitReached); limited {
+				return claude.Result{Exit: claude.Stopped{}, Cost: claude.KnownCost{Total: held.spentSince(turn.baseline)}, Output: claude.NoOutput{}}
 			}
 		case <-ctx.Done():
 			s.closePane(ctx, held, turn.viewer)
@@ -230,7 +239,7 @@ func keepsPane(state engine.State) bool {
 	switch state.(type) {
 	case engine.Playing, engine.WaitingCI, engine.Checkpoint:
 		return true
-	case engine.Queued, engine.Won, engine.Failed, engine.Stuck:
+	case engine.Queued, engine.Won, engine.Failed, engine.Stuck, engine.Resting, engine.Closed:
 	}
 	return false
 }

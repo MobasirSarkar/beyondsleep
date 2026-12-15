@@ -36,6 +36,8 @@ func (s *Server) handleOwner(ctx context.Context, request ownerRequest) Response
 		return s.resume(ctx, r)
 	case doneRequest:
 		return s.done(ctx, r)
+	case closeRequest:
+		return s.close(ctx, r)
 	}
 	return failure("unknown request")
 }
@@ -69,15 +71,19 @@ func (s *Server) resume(ctx context.Context, request resumeRequest) Response {
 	if err != nil {
 		return failure(err.Error())
 	}
+	now := time.Now()
+	deadline, moved, err := s.deadlineFor(current, request.deadline, now)
+	if err != nil {
+		return failure(err.Error())
+	}
 	spent, err := s.deps.Store.MissionSpend(ctx, current.ID)
 	if err != nil {
 		s.deps.Logger.Error("resume: read spend", "mission", request.slug.String(), "err", err)
 		return failure("could not read what the mission has spent")
 	}
-	now := time.Now()
 	asked := engine.ResumeAsked{Session: session.Session, Note: request.note, Budget: total}
 	left := total.Minus(spent)
-	decision, err := engine.Decide(engine.Input{State: current.State, Lives: lives, Deadline: current.File.Deadline, Left: left, Observation: asked, Now: now})
+	decision, err := engine.Decide(engine.Input{State: current.State, Lives: lives, Deadline: deadline, Left: left, Observation: asked, Now: now})
 	if refused, isRefused := errors.AsType[*engine.NotResumableError](err); isRefused {
 		return failure("cannot resume: " + refused.Why)
 	}
@@ -87,6 +93,7 @@ func (s *Server) resume(ctx context.Context, request resumeRequest) Response {
 	next := step{mission: current, left: left, decision: decision}
 	next.batch.Changes = []sqlite.Change{{Mission: current.ID, Expected: current.Version, State: decision.State, LivesLeft: decision.Lives, Cause: asked, At: now}}
 	next.batch.NewBudgets = raised
+	next.batch.Deadlines = moved
 	if next, err = s.prepareActions(next, now); err != nil {
 		return failure(err.Error())
 	}
@@ -94,7 +101,21 @@ func (s *Server) resume(ctx context.Context, request resumeRequest) Response {
 		s.deps.Logger.Error("resume: commit", "mission", request.slug.String(), "err", err)
 		return failure("could not record the resume; check the mission and try again")
 	}
-	return Response{Status: StatusOK, Message: fmt.Sprintf("resumed %s; %s lives and $%s of $%s left", request.slug, decision.Lives, left, total)}
+	return Response{Status: StatusOK, Message: fmt.Sprintf("resumed %s; %s lives and $%s of $%s left, due %s", request.slug, decision.Lives, left, total, deadline.Time().In(s.deps.Config.Zone.Location()).Format("Mon 15:04"))}
+}
+
+func (s *Server) deadlineFor(current sqlite.Mission, change deadlineChange, now time.Time) (mission.Deadline, []sqlite.NewDeadline, error) {
+	switch c := change.(type) {
+	case keepDeadline:
+		return current.File.Deadline, nil, nil
+	case moveDeadline:
+		by, err := mission.ResolveBy(c.by, now, s.deps.Config.Zone)
+		if err != nil {
+			return mission.Deadline{}, nil, fmt.Errorf("--by %w", err)
+		}
+		return by, []sqlite.NewDeadline{{Mission: current.ID, Deadline: by}}, nil
+	}
+	return mission.Deadline{}, nil, fmt.Errorf("serve: unknown deadline change %T", change)
 }
 
 func budgetFor(current sqlite.Mission, change budgetChange) (money.USD, []sqlite.NewBudget, error) {

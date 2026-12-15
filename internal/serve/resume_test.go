@@ -35,7 +35,7 @@ func resumeOf(t *testing.T, slug, note string) resumeRequest {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return resumeRequest{slug: parsed, note: text(t, note), budget: keepBudget{}, lives: keepLives{}}
+	return resumeRequest{slug: parsed, note: text(t, note), budget: keepBudget{}, lives: keepLives{}, deadline: keepDeadline{}}
 }
 
 func TestResumeReplaysTheSameSessionWithTheNote(t *testing.T) {
@@ -52,8 +52,8 @@ func TestResumeReplaysTheSameSessionWithTheNote(t *testing.T) {
 	if _, playing := after.State.(engine.Playing); !playing {
 		t.Fatalf("state: got %T, want Playing", after.State)
 	}
-	if want, _ := mission.ParseLives(before.Int64() - 1); after.LivesLeft != want {
-		t.Errorf("lives: got %s, want one fewer than %s", after.LivesLeft, before)
+	if after.LivesLeft != before {
+		t.Errorf("lives: got %s, want %s: an owner's resume costs no life", after.LivesLeft, before)
 	}
 	calls := h.players.calls()
 	if len(calls) != 2 {
@@ -156,12 +156,9 @@ func failedAtTheCheckpoint(t *testing.T, h *harness, slug string) {
 	h.step(t, "Failed")
 }
 
-func TestResumeRetriesAFailedMissionWithMoreLives(t *testing.T) {
+func TestResumeRetriesAFailedMissionAndLivesAddCheckpointRetries(t *testing.T) {
 	h := newHarness(t, 1)
 	failedAtTheCheckpoint(t, h, "digest")
-	if response := h.server.resume(t.Context(), resumeOf(t, "digest", "the checker judged a stale head")); !strings.Contains(response.Message, "--lives") {
-		t.Fatalf("got %+v, want a refusal that names --lives", response)
-	}
 	request := resumeOf(t, "digest", "the checker judged a stale head")
 	request.lives = setLives{lives: mustLives(t, 2)}
 	response := h.server.resume(t.Context(), request)
@@ -170,8 +167,8 @@ func TestResumeRetriesAFailedMissionWithMoreLives(t *testing.T) {
 		t.Fatalf("resume: %+v", response)
 	}
 	after := h.mission(t, "digest")
-	if _, playing := after.State.(engine.Playing); !playing || after.LivesLeft.String() != "1" {
-		t.Fatalf("got %T with %s lives, want Playing with 1", after.State, after.LivesLeft)
+	if _, playing := after.State.(engine.Playing); !playing || after.LivesLeft.String() != "2" {
+		t.Fatalf("got %T with %s lives, want Playing with 2", after.State, after.LivesLeft)
 	}
 	calls := h.players.calls()
 	last := calls[len(calls)-1]

@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/account"
 	"github.com/MobasirSarkar/beyondsleep/internal/claude"
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/github"
@@ -15,27 +17,45 @@ import (
 )
 
 func (s *Server) observe(ctx context.Context, current sqlite.Mission, completed map[id.Mission]finishedRun, free *int) (engine.Observation, error) {
-	switch current.State.(type) {
+	now := time.Now()
+	switch state := current.State.(type) {
 	case engine.Queued:
-		return s.observeSlot(free), nil
+		return s.observeSlot(free, now), nil
 	case engine.Playing:
 		return s.observePlayer(ctx, current, completed)
 	case engine.WaitingCI:
 		return s.observeCI(ctx, current)
 	case engine.Checkpoint:
-		return s.observeCheckpoint(ctx, current, completed)
-	case engine.Won, engine.Failed, engine.Stuck:
+		return s.observeCheckpoint(ctx, current, completed, now)
+	case engine.Resting:
+		return s.observeRest(state, now), nil
+	case engine.Won, engine.Failed, engine.Stuck, engine.Closed:
 		return nil, fmt.Errorf("serve: mission %s is finished and has nothing to observe", current.File.Slug)
 	}
 	return nil, fmt.Errorf("serve: unknown state %T", current.State)
 }
 
-func (s *Server) observeSlot(free *int) engine.Observation {
-	if *free <= 0 {
+func (s *Server) observeSlot(free *int, now time.Time) engine.Observation {
+	if *free <= 0 || s.noAccountFree(now) {
 		return engine.SlotsFull{}
 	}
 	*free--
 	return engine.SlotOpen{Session: id.New[id.Session]()}
+}
+
+// A resting mission resumes as soon as any account has usage left; with no
+// accounts to choose from, it waits for its own account's limit to lift.
+func (s *Server) observeRest(state engine.Resting, now time.Time) engine.Observation {
+	switch s.choose(now).(type) {
+	case account.Use:
+		return engine.RestOver{}
+	case account.NoAccounts:
+		if !now.Before(state.Until) {
+			return engine.RestOver{}
+		}
+	case account.AllResting:
+	}
+	return engine.StillResting{}
 }
 
 func (s *Server) observePlayer(ctx context.Context, current sqlite.Mission, completed map[id.Mission]finishedRun) (engine.Observation, error) {
@@ -68,6 +88,9 @@ func (s *Server) outcomeOf(ctx context.Context, done finishedRun) (engine.Outcom
 	}
 	if found, reported := report.(sqlite.BugReportFound); reported {
 		return engine.BugReported{Request: found.ID}, nil
+	}
+	if limited, isLimited := done.usage.(claude.UsageLimitReached); isLimited {
+		return engine.UsageLimited{Until: limited.Until}, nil
 	}
 	switch done.result.Exit.(type) {
 	case claude.Finished:
@@ -144,7 +167,7 @@ func (s *Server) failedLog(ctx context.Context, current sqlite.Mission, failed g
 
 // The checker judges one head. Each tick first checks that this head is still
 // the pull request's and still green, so no verdict counts for a stale head.
-func (s *Server) observeCheckpoint(ctx context.Context, current sqlite.Mission, completed map[id.Mission]finishedRun) (engine.Observation, error) {
+func (s *Server) observeCheckpoint(ctx context.Context, current sqlite.Mission, completed map[id.Mission]finishedRun, now time.Time) (engine.Observation, error) {
 	checking := current.State.(engine.Checkpoint)
 	status, err := s.checksOf(ctx, current, checking.PR)
 	if err != nil {
@@ -160,15 +183,23 @@ func (s *Server) observeCheckpoint(ctx context.Context, current sqlite.Mission, 
 			return engine.CIGreen{Head: ci.Head}, nil
 		}
 	}
-	return s.checkerOutcome(current, completed), nil
+	return s.checkerOutcome(current, completed, now), nil
 }
 
-func (s *Server) checkerOutcome(current sqlite.Mission, completed map[id.Mission]finishedRun) engine.Observation {
+func (s *Server) checkerOutcome(current sqlite.Mission, completed map[id.Mission]finishedRun, now time.Time) engine.Observation {
 	if _, active := s.running[current.ID]; active {
+		return engine.CheckpointActive{}
+	}
+	// With every account at its limit, a new checker could not run; the check
+	// holds as if it ran, and starts once an account has usage left.
+	if s.noAccountFree(now) {
 		return engine.CheckpointActive{}
 	}
 	done, ended := completed[current.ID]
 	if !ended {
+		return engine.CheckpointLost{}
+	}
+	if _, limited := done.usage.(claude.UsageLimitReached); limited {
 		return engine.CheckpointLost{}
 	}
 	verdict, err := claude.ParseVerdict(done.result.Output, current.File.DoneWhen)

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/account"
 	"github.com/MobasirSarkar/beyondsleep/pkg/proc"
 )
 
@@ -161,6 +162,48 @@ func checkedRepoID(result replyResult) (string, error) {
 		return "", &ViewError{Step: "read repo", Err: fmt.Errorf("unexpected repo id %q", result.Repo.ID)}
 	}
 	return result.Repo.ID, nil
+}
+
+// ClaudeAccounts lists the Claude logins Orca manages on this host, the one
+// selected in Orca first, then the rest, then the provider's own sign-in.
+// An account Orca reports in a shape Beyond does not accept is left out.
+func (v *Viewer) ClaudeAccounts(ctx context.Context) (account.List, error) {
+	result, err := v.call(ctx, "list accounts", "account", "list", "--agent", "claude")
+	if err != nil {
+		return nil, err
+	}
+	var selected, others account.List
+	for _, raw := range result.Accounts {
+		parsed, err := parseAccount(raw.ID, raw.Home)
+		if err != nil {
+			continue
+		}
+		if raw.ID == result.ActiveAccountID {
+			selected = append(selected, parsed)
+		} else {
+			others = append(others, parsed)
+		}
+	}
+	if system, err := parseAccount(account.SystemID().String(), result.SystemDefaultHome); err == nil {
+		if result.ActiveAccountID == "" || result.ActiveAccountID == account.SystemID().String() {
+			selected = append(account.List{system}, selected...)
+		} else {
+			others = append(others, system)
+		}
+	}
+	return append(selected, others...), nil
+}
+
+func parseAccount(rawID, rawHome string) (account.Account, error) {
+	parsed, err := account.ParseID(rawID)
+	if err != nil {
+		return account.Account{}, err
+	}
+	home, err := account.ParseHome(rawHome)
+	if err != nil {
+		return account.Account{}, err
+	}
+	return account.Account{ID: parsed, Home: home}, nil
 }
 
 func (v *Viewer) call(ctx context.Context, step string, args ...string) (replyResult, error) {

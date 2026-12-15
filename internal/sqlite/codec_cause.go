@@ -55,6 +55,12 @@ func causeRow(observation engine.Observation) (string, causeData, error) {
 		return "resume_asked", causeData{Session: o.Session.String(), Note: o.Note.String(), Budget: o.Budget.String()}, nil
 	case engine.DoneAsked:
 		return "done_asked", causeData{PR: o.PR.Int64(), Head: o.Head.String(), Note: o.Note.String()}, nil
+	case engine.CloseAsked:
+		return "close_asked", causeData{Note: o.Note.String()}, nil
+	case engine.RestOver:
+		return "rest_over", causeData{}, nil
+	case engine.StillResting:
+		return "still_resting", causeData{}, nil
 	}
 	return "", causeData{}, &StoreError{Operation: "encode cause", Err: fmt.Errorf("unknown observation %T", observation)}
 }
@@ -70,6 +76,8 @@ func playerExitedRow(exited engine.PlayerExited) (string, causeData, error) {
 		data.Outcome = "budget_spent"
 	case engine.BugReported:
 		data.Outcome, data.Request = "bug_reported", outcome.Request.String()
+	case engine.UsageLimited:
+		data.Outcome, data.Until = "usage_limited", formatTime(outcome.Until)
 	default:
 		return "", causeData{}, &StoreError{Operation: "encode cause", Err: fmt.Errorf("unknown outcome %T", exited.Outcome)}
 	}
@@ -161,6 +169,13 @@ func decodeObservation(tag string, data causeData) (engine.Observation, error) {
 		return decodeResumeAsked(data)
 	case "done_asked":
 		return decodeDoneAsked(data)
+	case "close_asked":
+		note, err := mission.ParseText(data.Note)
+		return engine.CloseAsked{Note: note}, err
+	case "rest_over":
+		return engine.RestOver{}, nil
+	case "still_resting":
+		return engine.StillResting{}, nil
 	}
 	return nil, fmt.Errorf("unknown cause %q", tag)
 }
@@ -180,6 +195,12 @@ func decodePlayerExited(data causeData) (engine.Observation, error) {
 			return nil, err
 		}
 		outcome = engine.BugReported{Request: request}
+	case "usage_limited":
+		until, err := parseTime(data.Until)
+		if err != nil {
+			return nil, err
+		}
+		outcome = engine.UsageLimited{Until: until}
 	default:
 		return nil, fmt.Errorf("unknown outcome %q", data.Outcome)
 	}
