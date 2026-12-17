@@ -3,9 +3,11 @@ package source
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
@@ -62,6 +64,9 @@ func (p Pins) Paths() []string {
 	return append([]string(nil), p.paths...)
 }
 
+// ResearchFolder is read without a pin: new research shows in the Library as soon as it is written.
+const ResearchFolder = "research"
+
 func ReadLibrary(workspace string, pins Pins) (Result[Doc], error) {
 	root, err := os.OpenRoot(workspace)
 	if err != nil {
@@ -70,8 +75,16 @@ func ReadLibrary(workspace string, pins Pins) (Result[Doc], error) {
 	defer func() { _ = root.Close() }()
 	var result Result[Doc]
 	seen := map[string]struct{}{}
-	for _, pin := range pins.paths {
+	always := !slices.Contains(pins.paths, ResearchFolder)
+	folders := pins.paths
+	if always {
+		folders = append(slices.Clone(folders), ResearchFolder)
+	}
+	for _, pin := range folders {
 		info, err := root.Stat(pin)
+		if err != nil && always && pin == ResearchFolder && errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			result.Unreadable = append(result.Unreadable, Unreadable{Path: pin, Reason: err.Error()})
 			continue
@@ -107,7 +120,9 @@ func ReadLibrary(workspace string, pins Pins) (Result[Doc], error) {
 				continue
 			}
 			seen[found.path] = struct{}{}
-			result.Rows = append(result.Rows, docOf(found, pin))
+			doc := docOf(found, pin)
+			doc.Always = always && pin == ResearchFolder
+			result.Rows = append(result.Rows, doc)
 		}
 	}
 	return result, nil
