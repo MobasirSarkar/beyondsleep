@@ -103,6 +103,7 @@ type outline struct {
 type Doc struct {
 	Path     string
 	Pin      string
+	Always   bool // read without a pin, so it cannot be unpinned
 	Title    string
 	Headings []string
 	Format   Format

@@ -59,3 +59,26 @@ func TestPinsMustStayInsideTheWorkspace(t *testing.T) {
 		t.Fatalf("missing pins file: %v, %v", pins.Paths(), err)
 	}
 }
+
+func TestResearchIsReadWithoutAPin(t *testing.T) {
+	workspace := tree(t, map[string]string{
+		"research/new-topic/README.md": "# New topic\n",
+		"other/notes.md":               "# Not research\n",
+		"pins.yaml":                    "pins: []\n",
+	})
+	pins, err := source.ReadPins(filepath.Join(workspace, "pins.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	library, err := source.ReadLibrary(workspace, pins)
+	if err != nil || len(library.Rows) != 1 || len(library.Unreadable) != 0 {
+		t.Fatalf("%v %+v", err, library)
+	}
+	if doc := library.Rows[0]; doc.Path != "research/new-topic/README.md" || !doc.Always {
+		t.Errorf("research doc: %+v", doc)
+	}
+	bare := tree(t, map[string]string{"pins.yaml": "pins: []\n"})
+	if library, err := source.ReadLibrary(bare, pins); err != nil || len(library.Rows) != 0 || len(library.Unreadable) != 0 {
+		t.Errorf("no research folder is not a problem: %v %+v", err, library)
+	}
+}

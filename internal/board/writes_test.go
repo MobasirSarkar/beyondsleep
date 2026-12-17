@@ -274,6 +274,12 @@ func TestPinsChangeOnlyInsideTheWorkspace(t *testing.T) {
 	if err != nil || strings.Join(read.Paths(), ",") != "notes.md" {
 		t.Fatalf("%v %v", err, read.Paths())
 	}
+	if err := config.ChangePin(board.Unpin{Path: "notes.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if read, err := source.ReadPins(pins); err != nil || len(read.Paths()) != 0 {
+		t.Fatalf("a file with no pins must read back: %v %v", err, read.Paths())
+	}
 	entries, _ := os.ReadDir(filepath.Join(workspace, "ms"))
 	if len(entries) != 1 {
 		t.Errorf("no temp files stay behind: %v", entries)

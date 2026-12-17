@@ -29,7 +29,7 @@ func (s *Server) libraryPage(w http.ResponseWriter, r *http.Request, values url.
 	spec := list[source.Doc]{
 		entity: board.Docs, path: "/library", search: "Search titles and headings",
 		href:  func(d source.Doc) string { return "/library/view/" + d.Path },
-		empty: ui.EmptyState{Icon: ui.IconBooks, Title: "No pinned docs match", Text: "Clear a filter, or pin a folder in the pins file.", Action: ui.WithLink{Link: ui.Link{Label: "Clear filters", Href: "/library"}}},
+		empty: ui.EmptyState{Icon: ui.IconBooks, Title: "No docs match", Text: "Clear a filter, or pin another folder.", Action: ui.WithLink{Link: ui.Link{Label: "Clear filters", Href: "/library"}}},
 	}
 	built, err := spec.build(result.Rows, values)
 	if err != nil {
@@ -38,9 +38,13 @@ func (s *Server) libraryPage(w http.ResponseWriter, r *http.Request, values url.
 	}
 	docs := ui.DocList{Empty: spec.empty}
 	for _, doc := range built.Page.Rows {
-		docs.Docs = append(docs.Docs, ui.DocCard{Title: doc.Title, Path: doc.Path, Href: "/library/view/" + doc.Path, Format: docFormat(doc.Format), Date: dateText(doc.Date), Size: sizeText(doc.Size), Tags: []ui.Component{ui.Pill{Text: doc.Pin}}, End: []ui.Component{ui.PinButton{Path: doc.Pin, Action: pin.Action, Token: s.token, State: ui.Pinned{}}}})
+		card := ui.DocCard{Title: doc.Title, Path: doc.Path, Href: "/library/view/" + doc.Path, Format: docFormat(doc.Format), Date: dateText(doc.Date), Size: sizeText(doc.Size), Tags: []ui.Component{ui.Pill{Text: doc.Pin}}}
+		if !doc.Always {
+			card.End = []ui.Component{ui.PinButton{Path: doc.Pin, Action: pin.Action, Token: s.token, State: ui.Pinned{}}}
+		}
+		docs.Docs = append(docs.Docs, card)
 	}
-	s.page(w, r, frame{key: "library", title: "Library", code: code, tools: []ui.Component{s.exportMenu("library", r)}, subtitle: fmt.Sprintf("%d pinned docs, read in place.", len(result.Rows)), body: []ui.Component{
+	s.page(w, r, frame{key: "library", title: "Library", code: code, tools: []ui.Component{s.exportMenu("library", r)}, subtitle: fmt.Sprintf("%d docs, read in place. Everything in research/ is included.", len(result.Rows)), body: []ui.Component{
 		ui.Card{Title: "Pin a folder or file", Body: []ui.Component{pin}},
 		built.Filter, ui.Region{ID: "library", Body: []ui.Component{ui.Card{Flush: ui.Edge{}, Body: []ui.Component{docs, built.Table.Pager}}}}, unreadableNote("library", len(result.Unreadable)),
 	}})
