@@ -75,7 +75,11 @@ func (c Config) writePins(file string, paths []string) error {
 	}
 	defer func() { _ = root.Close() }()
 	var body strings.Builder
-	body.WriteString("pins:\n")
+	if len(paths) == 0 {
+		body.WriteString("pins: []\n")
+	} else {
+		body.WriteString("pins:\n")
+	}
 	for _, pin := range paths {
 		if info, err := root.Stat(pin); err == nil && info.IsDir() {
 			pin += "/"
