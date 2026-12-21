@@ -103,11 +103,11 @@ func TestFeedMergesPagesAndTracksHealth(t *testing.T) {
 	}
 }
 
-func TestNeedsComeFromStuckAndFailedMissions(t *testing.T) {
+func TestNeedsComeFromStuckMissions(t *testing.T) {
 	missions := []status.Mission{
 		{ID: "a", State: status.State{Name: "won"}},
 		{ID: "b", State: status.State{Name: "stuck", Reason: "bug_reported"}, BugReport: "port refused"},
-		{ID: "c", State: status.State{Name: "failed", Unmet: []string{"mail sent"}}},
+		{ID: "c", State: status.State{Name: "stuck", Reason: "crashed"}},
 		{ID: "d", State: status.State{Name: "stuck", Reason: "deadline"}},
 		{ID: "e", State: status.State{Name: "playing"}},
 	}
@@ -117,14 +117,11 @@ func TestNeedsComeFromStuckAndFailedMissions(t *testing.T) {
 	for _, need := range needs {
 		got = append(got, need.Mission.ID+":"+board.NeedName(need.Kind))
 	}
-	if !reflect.DeepEqual(got, []string{"c:Out of lives", "b:Bug report", "d:Stuck"}) {
+	if !reflect.DeepEqual(got, []string{"c:Stuck", "b:Bug report", "d:Stuck"}) {
 		t.Fatalf("needs: %v", got)
 	}
 	if report, isReport := needs[1].Kind.(board.BugReport); !isReport || report.Request != "port refused" {
 		t.Errorf("bug report kind: %#v", needs[1].Kind)
-	}
-	if unmet := needs[0].Kind.(board.OutOfLives).Unmet; !reflect.DeepEqual(unmet, []string{"mail sent"}) {
-		t.Errorf("unmet: %v", unmet)
 	}
 	for _, reason := range []string{"no_pull_request", "crashed", "budget_spent", "bug_reported", "deadline", "new_reason"} {
 		if text := board.StuckReason(reason); text == "" || text == reason {

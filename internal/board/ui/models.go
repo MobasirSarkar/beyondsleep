@@ -709,8 +709,6 @@ type arenaView struct {
 	Bar    string
 }
 
-type heartView struct{ Full bool }
-
 type progressView struct {
 	Width string
 	Class string
@@ -726,11 +724,6 @@ type Tag struct {
 }
 
 type Pill struct{ Text string }
-
-type Hearts struct {
-	Left  int
-	Total int
-}
 
 type StepBar struct{ Steps []Step }
 

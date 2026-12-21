@@ -16,7 +16,7 @@ func costing(raw string) func(claude.Invocation) claude.Result {
 		if err != nil {
 			panic(err)
 		}
-		return claude.Result{Exit: claude.Finished{}, Cost: claude.KnownCost{Total: cost}, Output: claude.NoOutput{}}
+		return claude.Result{Exit: claude.Finished{}, Cost: claude.KnownCost{Total: cost}}
 	}
 }
 

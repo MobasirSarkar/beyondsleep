@@ -9,35 +9,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 )
 
-func TestLivesUseCountsDownThenRunsOut(t *testing.T) {
-	lives, err := mission.ParseLives(2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var steps []string
-	for range 3 {
-		switch use := lives.Use().(type) {
-		case mission.LivesLeft:
-			steps = append(steps, use.Lives.String())
-			lives = use.Lives
-		case mission.OutOfLives:
-			steps = append(steps, "out")
-		}
-	}
-	if got := strings.Join(steps, ","); got != "1,0,out" {
-		t.Fatalf("got %s, want 1,0,out", got)
-	}
-}
-
-func TestParseLivesRejectsOutOfRange(t *testing.T) {
-	for _, raw := range []int64{-1, 10} {
-		_, err := mission.ParseLives(raw)
-		if _, typed := errors.AsType[*mission.ParseError](err); !typed {
-			t.Errorf("%d: got %v, want *mission.ParseError", raw, err)
-		}
-	}
-}
-
 func TestDeadlineCheck(t *testing.T) {
 	at := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
 	deadline := mission.NewDeadline(at)

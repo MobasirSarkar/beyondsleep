@@ -37,7 +37,6 @@ func TestDoneStopsThePlayerAndWinsWithTheMergedPR(t *testing.T) {
 	if _, playing := h.mission(t, "digest").State.(engine.Playing); !playing {
 		t.Fatalf("got %#v, want Playing", h.mission(t, "digest").State)
 	}
-	lives := h.mission(t, "digest").LivesLeft
 	h.ci.prState = merged(t, "beyond/digest")
 	response := h.server.done(t.Context(), doneOf(t, "digest", 470))
 	h.server.players.Wait()
@@ -47,9 +46,6 @@ func TestDoneStopsThePlayerAndWinsWithTheMergedPR(t *testing.T) {
 	current := h.mission(t, "digest")
 	if won := current.State.(engine.Won); won.PR != mustPR(t, 470) || won.Head != sha("c") {
 		t.Fatalf("got %#v, want Won with PR 470 at its merged head", current.State)
-	}
-	if current.LivesLeft != lives {
-		t.Error("done must not spend a life")
 	}
 	h.server.tick(t.Context())
 	after := h.mission(t, "digest")
@@ -90,17 +86,5 @@ func TestDoneRefusesWhatItCannotProve(t *testing.T) {
 	}
 	if response := h.server.done(t.Context(), doneOf(t, "nothing", 470)); !strings.Contains(response.Message, "no mission") {
 		t.Fatalf("got %+v", response)
-	}
-}
-
-func TestDoneWinsAFailedMissionWhoseWorkMerged(t *testing.T) {
-	h := newHarness(t, 1)
-	failedAtTheCheckpoint(t, h, "digest")
-	h.ci.prState = merged(t, "beyond/digest")
-	if response := h.server.done(t.Context(), doneOf(t, "digest", 501)); response.Status != StatusOK {
-		t.Fatalf("got %+v", response)
-	}
-	if won, isWon := h.mission(t, "digest").State.(engine.Won); !isWon || won.PR.String() != "501" {
-		t.Fatalf("got %#v, want Won with #501", h.mission(t, "digest").State)
 	}
 }

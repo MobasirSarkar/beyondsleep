@@ -15,7 +15,7 @@ var (
 	nightKeys    = []string{"start", "recap"}
 	recapKeys    = []string{"file", "command"}
 	orcaKeys     = []string{"cli", "players"}
-	defaultsKeys = []string{"by", "max_budget_usd", "pace", "lives"}
+	defaultsKeys = []string{"by", "max_budget_usd", "pace"}
 	repoKeys     = []string{"name", "github", "base"}
 )
 
@@ -122,11 +122,7 @@ func readDefaults(field yamlnode.Field) (mission.Defaults, error) {
 	if err != nil {
 		return mission.Defaults{}, err
 	}
-	lives, err := textOr(fields.Field("lives"), defaultLives, "defaults.lives", mission.ParseLivesText)
-	if err != nil {
-		return mission.Defaults{}, err
-	}
-	return mission.Defaults{By: by, Budget: budget, Pace: pace, Lives: lives}, nil
+	return mission.Defaults{By: by, Budget: budget, Pace: pace}, nil
 }
 
 func readRepos(field yamlnode.Field) (Repos, error) {

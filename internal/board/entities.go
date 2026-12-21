@@ -81,8 +81,6 @@ var Missions = query.Entity[status.Mission]{
 		enum("state", "State", func(m status.Mission) string { return m.State.Name }),
 		enum("repo", "Repo", func(m status.Mission) string { return m.Repo }),
 		date("deadline", "Deadline", func(m status.Mission) source.Date { return stampDate(m.Deadline) }),
-		number("lives_left", "Lives left", func(m status.Mission) int64 { return m.LivesLeft }),
-		number("lives_lost", "Lives lost", func(m status.Mission) int64 { return m.LivesStart - m.LivesLeft }),
 		enum("has_pr", "PR", func(m status.Mission) string { return yesNo(m.State.PR != 0) }),
 		enum("has_boss", "Boss level", func(m status.Mission) string { return yesNo(len(m.Bosses) > 0) }),
 		enum("player", "Player", func(m status.Mission) string { return PlayerName(m.Run) }),
@@ -207,10 +205,6 @@ func date[T any](key, label string, get func(T) source.Date) query.Field[T] {
 		}
 		return query.Missing{}
 	}}
-}
-
-func number[T any](key, label string, get func(T) int64) query.Field[T] {
-	return query.Field[T]{Key: key, Label: label, Kind: query.NumberKind{}, Get: func(row T) query.Value { return query.Number{Number: get(row)} }}
 }
 
 func dayOf(d source.Date) time.Time {

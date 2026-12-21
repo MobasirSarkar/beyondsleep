@@ -31,12 +31,8 @@ func stateRow(state engine.State) (string, stateData, error) {
 		return "playing", stateData{Session: s.Session.String(), Since: formatTime(s.Since)}, nil
 	case engine.WaitingCI:
 		return "waiting_ci", stateData{Session: s.Session.String(), PR: s.PR.Int64(), Head: s.Head.String()}, nil
-	case engine.Checkpoint:
-		return "checkpoint", stateData{Session: s.Session.String(), PR: s.PR.Int64(), Head: s.Head.String()}, nil
 	case engine.Won:
 		return "won", stateData{PR: s.PR.Int64(), Head: s.Head.String()}, nil
-	case engine.Failed:
-		return "failed", stateData{PR: s.PR.Int64(), Unmet: doneWhenTexts(s.Unmet)}, nil
 	case engine.Stuck:
 		return stuckRow(s.Reason)
 	case engine.Resting:
@@ -74,13 +70,11 @@ func decodeState(tag, raw string) (engine.State, error) {
 		return engine.Queued{Since: since}, err
 	case "playing":
 		return decodePlaying(data)
-	case "waiting_ci", "checkpoint":
-		return decodeWithPullRequest(tag, data)
+	case "waiting_ci":
+		return decodeWaitingCI(data)
 	case "won":
 		pr, head, err := decodePullRequest(data)
 		return engine.Won{PR: pr, Head: head}, err
-	case "failed":
-		return decodeFailed(data)
 	case "stuck":
 		return decodeStuck(data)
 	case "resting":
@@ -116,7 +110,7 @@ func decodeResting(data stateData) (engine.State, error) {
 	return engine.Resting{Session: session, Until: until}, nil
 }
 
-func decodeWithPullRequest(tag string, data stateData) (engine.State, error) {
+func decodeWaitingCI(data stateData) (engine.State, error) {
 	session, err := id.Parse[id.Session](data.Session)
 	if err != nil {
 		return nil, err
@@ -124,9 +118,6 @@ func decodeWithPullRequest(tag string, data stateData) (engine.State, error) {
 	pr, head, err := decodePullRequest(data)
 	if err != nil {
 		return nil, err
-	}
-	if tag == "checkpoint" {
-		return engine.Checkpoint{Session: session, PR: pr, Head: head}, nil
 	}
 	return engine.WaitingCI{Session: session, PR: pr, Head: head}, nil
 }
@@ -138,18 +129,6 @@ func decodePullRequest(data stateData) (repo.PRNumber, repo.CommitSHA, error) {
 	}
 	head, err := repo.ParseCommitSHA(data.Head)
 	return pr, head, err
-}
-
-func decodeFailed(data stateData) (engine.State, error) {
-	pr, err := repo.ParsePRNumber(data.PR)
-	if err != nil {
-		return nil, err
-	}
-	unmet, err := parseDoneWhen(data.Unmet)
-	if err != nil {
-		return nil, err
-	}
-	return engine.Failed{PR: pr, Unmet: unmet}, nil
 }
 
 func decodeStuck(data stateData) (engine.State, error) {

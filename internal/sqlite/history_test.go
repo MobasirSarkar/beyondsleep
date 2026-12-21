@@ -27,12 +27,11 @@ func TestEverySameStateChangeIsRecordedWithItsCause(t *testing.T) {
 	session := id.New[id.Session]()
 	playing := engine.Playing{Session: session, Since: now}
 	red := engine.CIRed{Head: mustSHA(t), Checks: engine.FailedChecks{engine.NewCheckName("test (ubuntu)")}, Log: engine.NewCILog("FAIL x_test.go")}
-	goals := mission.Goals{{Goal: mustLine(t, "sync runs"), Result: mission.GoalUnmet{}, Evidence: mission.NewEvidence("no log line")}}
-	failed := engine.CheckpointFailed{Goals: goals}
+	green := engine.CIGreen{Head: mustSHA(t)}
 
-	for _, cause := range []engine.Observation{engine.SlotOpen{Session: session}, red, failed} {
+	for _, cause := range []engine.Observation{engine.SlotOpen{Session: session}, red, green} {
 		current := store.mission(t, file.Slug)
-		store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: current.Version, State: playing, LivesLeft: mustLives(t, 0), Cause: cause, At: now.Add(time.Minute)}}})
+		store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: current.Version, State: playing, Cause: cause, At: now.Add(time.Minute)}}})
 	}
 
 	page := events(t, store, sqlite.FromStart{}, 10)
@@ -45,22 +44,84 @@ func TestEverySameStateChangeIsRecordedWithItsCause(t *testing.T) {
 	if got := page.Events[2].Cause; !reflect.DeepEqual(got, sqlite.Observed{Observation: red}) {
 		t.Errorf("CI red resume: got %#v, want %#v", got, red)
 	}
-	if got := page.Events[3].Cause; !reflect.DeepEqual(got, sqlite.Observed{Observation: failed}) {
-		t.Errorf("checkpoint verdict: got %#v, want %#v", got, failed)
+	if got := page.Events[3].Cause; !reflect.DeepEqual(got, sqlite.Observed{Observation: green}) {
+		t.Errorf("CI green: got %#v, want %#v", got, green)
 	}
 	if got := page.Events[3].To; !reflect.DeepEqual(got, sqlite.StateWithData{State: playing}) {
 		t.Errorf("event state: got %#v, want %#v", got, playing)
 	}
-	if got := page.Events[3].Lives; !reflect.DeepEqual(got, sqlite.KnownLives{Lives: mustLives(t, 0)}) {
-		t.Errorf("event lives: got %#v, want 0", got)
-	}
+}
 
-	facts, err := store.Reader.StateFactsSince(t.Context(), now.Add(-time.Hour))
+func TestOldCheckpointEventsStayReadable(t *testing.T) {
+	store := openStore(t)
+	file := sampleFile(t, "old-checkpoint")
+	missionID := id.New[id.Mission]()
+	store.commit(t, sqlite.Batch{NewMissions: []sqlite.NewMission{{ID: missionID, File: file, At: now}}})
+	insert := `INSERT INTO events (id, mission_id, at, from_state, to_state, lives_left, state_data, cause, cause_data) VALUES ('` +
+		id.New[id.Event]().String() + `', '` + missionID.String() + `', '2026-12-11T02:30:00Z', 'checkpoint', 'failed', 0,
+		'{"pr":7,"unmet":["sync runs"]}', 'checkpoint_failed', '{"goals":[{"goal":"sync runs","result":"unmet","evidence":"no log line"}]}')`
+	if err := sqlite.ExecForTest(t.Context(), store.Store, insert); err != nil {
+		t.Fatal(err)
+	}
+	page := events(t, store, sqlite.FromStart{}, 10)
+	if len(page.Events) != 2 || len(page.Corrupt) != 0 {
+		t.Fatalf("events: got %d (corrupt %v), want 2", len(page.Events), page.Corrupt)
+	}
+	old := page.Events[1]
+	verdict, isPast := old.Cause.(sqlite.PastCheckpoint)
+	if !isPast || verdict.Kind.String() != "checkpoint_failed" || len(verdict.Goals) != 1 || verdict.Goals[0].Evidence.String() != "no log line" {
+		t.Errorf("old verdict: got %#v, want a past checkpoint with its goal", old.Cause)
+	}
+	if _, isGoalUnmet := verdict.Goals[0].Result.(mission.GoalUnmet); !isGoalUnmet {
+		t.Errorf("old goal result: got %#v, want unmet", verdict.Goals[0].Result)
+	}
+	if _, tagOnly := old.To.(sqlite.StateTagOnly); !tagOnly {
+		t.Errorf("old failed state: got %#v, want tag only", old.To)
+	}
+}
+
+func TestCheckpointAndFailedMissionsUpgradeWithoutLoss(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "beyond.db")
+	old, err := sql.Open("sqlite", "file:"+path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if before := facts.Facts[1].Before; !reflect.DeepEqual(before, sqlite.KnownLives{Lives: file.Lives}) {
-		t.Errorf("lives before the first change: got %#v, want %s", before, file.Lives)
+	checking, failed := id.New[id.Mission](), id.New[id.Mission]()
+	row := func(missionID id.Mission, slug, state, data string) string {
+		return `INSERT INTO missions VALUES ('` + missionID.String() + `', '` + slug + `', 'api', 'repo:', 'T', 'w', '["d"]', '', '', '2026-12-11T07:00:00Z', '20.00', 'use the time', '[]', 2, 1, '` + state + `', '` + data + `', 3, '2026-12-11T00:00:00Z', '2026-12-11T01:00:00Z')`
+	}
+	session := id.New[id.Session]().String()
+	head := mustSHA(t).String()
+	for _, statement := range []string{
+		schemaV1,
+		"PRAGMA user_version = 1",
+		row(checking, "checking", "checkpoint", `{"session":"`+session+`","pr":7,"head":"`+head+`"}`),
+		row(failed, "failed", "failed", `{"pr":8,"unmet":["d"]}`),
+	} {
+		if _, err := old.ExecContext(t.Context(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err := sqlite.Open(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	upgraded := testStore{Store: store}
+	parsed, err := id.Parse[id.Session](session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := engine.WaitingCI{Session: parsed, PR: mustPR(t, 7), Head: mustSHA(t)}
+	if got := upgraded.mission(t, sampleFile(t, "checking").Slug).State; !reflect.DeepEqual(got, engine.State(want)) {
+		t.Errorf("a mission in its final check: got %#v, want it back waiting for CI", got)
+	}
+	ended := upgraded.mission(t, sampleFile(t, "failed").Slug).State
+	if closed, isClosed := ended.(engine.Closed); !isClosed || !strings.Contains(closed.Note.String(), "checkpoint") {
+		t.Errorf("a failed mission: got %#v, want closed with a note", ended)
 	}
 }
 
@@ -172,8 +233,8 @@ func TestVersionOneDatabaseUpgradesInPlace(t *testing.T) {
 		}
 	}
 	old1 := page.Events[0]
-	if !reflect.DeepEqual(old1.Cause, sqlite.Cause(sqlite.UnknownCause{})) || !reflect.DeepEqual(old1.Lives, sqlite.LivesAfter(sqlite.UnknownLives{})) {
-		t.Errorf("old event detail: got cause %#v, lives %#v; want unknown", old1.Cause, old1.Lives)
+	if !reflect.DeepEqual(old1.Cause, sqlite.Cause(sqlite.UnknownCause{})) {
+		t.Errorf("old event detail: got cause %#v; want unknown", old1.Cause)
 	}
 	if _, tagOnly := old1.To.(sqlite.StateTagOnly); !tagOnly {
 		t.Errorf("old event state: got %#v, want tag only", old1.To)
@@ -196,15 +257,6 @@ func mustPage(t *testing.T, size int) sqlite.PageSize {
 		t.Fatal(err)
 	}
 	return page
-}
-
-func mustLives(t *testing.T, count int64) mission.Lives {
-	t.Helper()
-	lives, err := mission.ParseLives(count)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return lives
 }
 
 func TestReaderRefusesADatabaseItCannotRead(t *testing.T) {

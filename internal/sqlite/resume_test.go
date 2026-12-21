@@ -22,7 +22,7 @@ func TestAResumeIsRecordedWithItsNote(t *testing.T) {
 	}
 	asked := engine.ResumeAsked{Session: id.New[id.Session](), Note: note}
 	current := store.mission(t, file.Slug)
-	store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: current.Version, State: engine.Playing{Session: asked.Session, Since: now}, LivesLeft: mustLives(t, 0), Cause: asked, At: now}}})
+	store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: current.Version, State: engine.Playing{Session: asked.Session, Since: now}, Cause: asked, At: now}}})
 	page := events(t, store, sqlite.FromStart{}, 10)
 	if got := page.Events[len(page.Events)-1].Cause; !reflect.DeepEqual(got, sqlite.Observed{Observation: asked}) {
 		t.Fatalf("cause: got %#v, want %#v", got, asked)

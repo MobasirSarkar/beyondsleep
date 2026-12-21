@@ -11,7 +11,6 @@ func (Unchecked) goalClass() string { return "n" }
 
 func (Tag) componentName() string            { return "tag" }
 func (Pill) componentName() string           { return "pill" }
-func (Hearts) componentName() string         { return "hearts" }
 func (StepBar) componentName() string        { return "step-bar" }
 func (Timeline) componentName() string       { return "timeline" }
 func (GoalList) componentName() string       { return "goal-list" }

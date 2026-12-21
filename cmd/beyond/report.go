@@ -32,8 +32,8 @@ func statusCommand(ctx context.Context, args []string, out io.Writer) error {
 func writeStatusText(view snapshot, out io.Writer) error {
 	zone := view.settings.Zone.Location()
 	for _, current := range view.missions {
-		line := fmt.Sprintf("%-28s %-11s lives %s  by %s  %s\n",
-			current.File.Slug, stateName(current.State), current.LivesLeft, current.File.Deadline.Time().In(zone).Format("Mon 15:04"), current.File.Title)
+		line := fmt.Sprintf("%-28s %-11s by %s  %s\n",
+			current.File.Slug, stateName(current.State), current.File.Deadline.Time().In(zone).Format("Mon 15:04"), current.File.Title)
 		if _, err := io.WriteString(out, safetext.Printable(line)); err != nil {
 			return err
 		}
@@ -137,12 +137,8 @@ func stateName(state engine.State) string {
 		return "playing"
 	case engine.WaitingCI:
 		return "waiting-ci"
-	case engine.Checkpoint:
-		return "checkpoint"
 	case engine.Won:
 		return "won"
-	case engine.Failed:
-		return "failed"
 	case engine.Stuck:
 		return "stuck"
 	case engine.Resting:

@@ -2,7 +2,6 @@
 
 {{define "pill"}}<span class="pill plain">{{.Text}}</span>{{end}}
 
-{{define "hearts"}}<span class="hearts" role="img" aria-label="{{.Left}} of {{.Total}} lives left">{{range hearts .}}{{if .Full}}<span class="full">{{template "icon" (icon iconHeart 14)}}</span>{{else}}<span class="empty-h">{{template "icon" (icon iconHeart 14)}}</span>{{end}}{{end}}</span>{{end}}
 
 {{define "step-bar"}}<ol class="stepbar">{{range .Steps}}<li class="{{mark .Mark}}"><span aria-hidden="true"></span><small>{{.Label}}</small></li>{{end}}</ol>{{end}}
 

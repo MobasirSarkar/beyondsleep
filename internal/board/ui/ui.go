@@ -83,7 +83,6 @@ func (r *Renderer) funcs() template.FuncMap {
 		"framed":       asFramed,
 		"unviewable":   asUnviewable,
 		"arena":        arenaViewOf,
-		"hearts":       heartsOf,
 		"progressBar":  progressOf,
 		"staleness":    func(s ArenaState) Staleness { return Staleness{State: s} },
 		"fileLink":     fileLink,
@@ -102,7 +101,6 @@ func (r *Renderer) funcs() template.FuncMap {
 		"iconUnpin":    func() Icon { return IconPushPinSlash },
 		"iconSave":     func() Icon { return IconFileText },
 		"iconSend":     func() Icon { return IconPaperPlaneTilt },
-		"iconHeart":    func() Icon { return IconHeart },
 		"iconFunnel":   func() Icon { return IconFunnel },
 		"iconWarning":  func() Icon { return IconWarningCircle },
 		"iconFileMd":   func() Icon { return IconFileMd },
@@ -230,15 +228,6 @@ func ago(elapsed time.Duration) string {
 		return fmt.Sprintf("%d h ago", int(elapsed.Hours()))
 	}
 	return fmt.Sprintf("%d days ago", int(elapsed.Hours()/24))
-}
-
-func heartsOf(h Hearts) []heartView {
-	total := min(max(h.Total, 0), 9)
-	hearts := make([]heartView, total)
-	for index := range hearts {
-		hearts[index].Full = index < h.Left
-	}
-	return hearts
 }
 
 func progressOf(p Progress) progressView {

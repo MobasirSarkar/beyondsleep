@@ -18,15 +18,12 @@ func (TabClosed) isExit()   {}
 func (KnownCost) isCost()   {}
 func (UnknownCost) isCost() {}
 
-func (NoOutput) isOutput()         {}
-func (StructuredOutput) isOutput() {}
-
 func parseResultLine(line []byte) (Result, error) {
 	var parsed resultLine
 	if err := json.Unmarshal(line, &parsed); err != nil {
 		return Result{}, err
 	}
-	return Result{Exit: exitFor(parsed), Cost: costFor(parsed.TotalCost), Output: outputFor(parsed.Structured)}, nil
+	return Result{Exit: exitFor(parsed), Cost: costFor(parsed.TotalCost)}, nil
 }
 
 // Claude Code does not keep "type" first, so every top-level key is checked.
@@ -80,13 +77,6 @@ func costFor(total jsontext.Value) Cost {
 		return UnknownCost{}
 	}
 	return KnownCost{Total: usd}
-}
-
-func outputFor(raw jsontext.Value) Output {
-	if len(raw) == 0 || string(raw) == "null" {
-		return NoOutput{}
-	}
-	return StructuredOutput{JSON: raw}
 }
 
 func roundHalfUp(value *big.Rat) *big.Int {

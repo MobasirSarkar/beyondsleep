@@ -21,11 +21,4 @@ type ResumeRequest struct {
 	Left    money.USD
 }
 
-type CheckpointRequest struct {
-	File     mission.File
-	FullName repo.FullName
-	PR       repo.PRNumber
-	Head     repo.CommitSHA
-}
-
 type PromptError struct{ Reason string }

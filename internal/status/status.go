@@ -72,7 +72,7 @@ func buildMission(current sqlite.Mission, req Request) (Mission, error) {
 	}
 	built := Mission{
 		ID: current.ID.String(), Slug: current.File.Slug.String(), Title: current.File.Title.String(), Repo: current.File.Repo.String(),
-		RepoName: fullName, State: state, LivesLeft: current.LivesLeft.Int64(), LivesStart: current.File.Lives.Int64(),
+		RepoName: fullName, State: state,
 		Deadline: stamp(current.File.Deadline.Time()), DoneWhen: []string{}, Bosses: []string{},
 	}
 	for _, line := range current.File.DoneWhen {
@@ -118,10 +118,6 @@ func buildEvent(event sqlite.Event, fullName string) (Event, error) {
 		return Event{}, err
 	}
 	built := Event{ID: event.ID.String(), Mission: event.Mission.String(), At: stamp(event.At), From: event.From.String(), To: to, Cause: cause}
-	if known, isKnown := event.Lives.(sqlite.KnownLives); isKnown {
-		lives := known.Lives.Int64()
-		built.LivesLeft = &lives
-	}
 	return built, nil
 }
 
@@ -143,16 +139,8 @@ func buildState(state engine.State, fullName string) (State, error) {
 		return State{Name: "playing", Session: s.Session.String(), Since: stamp(s.Since)}, nil
 	case engine.WaitingCI:
 		return withPR(State{Name: "waiting_ci", Session: s.Session.String(), Head: s.Head.String()}, s.PR, fullName), nil
-	case engine.Checkpoint:
-		return withPR(State{Name: "checkpoint", Session: s.Session.String(), Head: s.Head.String()}, s.PR, fullName), nil
 	case engine.Won:
 		return withPR(State{Name: "won", Head: s.Head.String()}, s.PR, fullName), nil
-	case engine.Failed:
-		failed := withPR(State{Name: "failed", Unmet: []string{}}, s.PR, fullName)
-		for _, line := range s.Unmet {
-			failed.Unmet = append(failed.Unmet, line.String())
-		}
-		return failed, nil
 	case engine.Stuck:
 		return stuckState(s.Reason)
 	case engine.Resting:

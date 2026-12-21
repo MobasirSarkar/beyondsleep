@@ -26,21 +26,21 @@ const unknownCost = "unknown"
 const timeLayout = time.RFC3339Nano
 
 const (
-	schemaVersion   = 5
+	schemaVersion   = 6
 	readConnections = 4
 	databaseMode    = 0o600
 	busyTimeoutMS   = 5000
 )
 
 const missionColumnsSQL = `m.id, m.slug, m.repo, m.base, m.title, m.why, m.done_when, m.context, m.extra,
-	m.deadline, m.budget, m.pace, m.bosses, m.lives_start, m.lives_left, m.state, m.state_data, m.version,
+	m.deadline, m.budget, m.pace, m.bosses, m.state, m.state_data, m.version,
 	COALESCE(r.run_id, ''), COALESCE(r.session_id, ''), COALESCE(r.kind, ''), COALESCE(r.started_at, ''), COALESCE(r.slot, 0)`
 
 const missionFromSQL = ` FROM missions m LEFT JOIN open_runs r ON r.mission_id = m.id`
 
 const (
 	activeMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL +
-		" WHERE m.state IN ('queued', 'playing', 'waiting_ci', 'checkpoint', 'resting') ORDER BY m.id"
+		" WHERE m.state IN ('queued', 'playing', 'waiting_ci', 'resting') ORDER BY m.id"
 	endedMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL +
 		" WHERE m.state IN ('won', 'closed') ORDER BY m.id"
 	recentMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL + " ORDER BY m.id DESC LIMIT ?"
@@ -52,7 +52,7 @@ const maxRecent = 500
 
 const maxPageSize = 1000
 
-const eventColumnsSQL = `id, mission_id, at, from_state, to_state, COALESCE(lives_left, -1), state_data, cause, cause_data`
+const eventColumnsSQL = `id, mission_id, at, from_state, to_state, state_data, cause, cause_data`
 
 const maxSlot = 64
 
@@ -65,7 +65,6 @@ type eventRow struct {
 	mission                               id.Mission
 	at                                    time.Time
 	from, to, stateData, cause, causeData string
-	lives                                 int64
 }
 
 type Batch struct {
@@ -96,12 +95,11 @@ type NewMission struct {
 }
 
 type Change struct {
-	Mission   id.Mission
-	Expected  Version
-	State     engine.State
-	LivesLeft mission.Lives
-	Cause     engine.Observation
-	At        time.Time
+	Mission  id.Mission
+	Expected Version
+	State    engine.State
+	Cause    engine.Observation
+	At       time.Time
 }
 
 type RunStart struct {
@@ -164,16 +162,15 @@ type missionColumns struct {
 }
 
 type stateData struct {
-	Session string   `json:"session,omitzero"`
-	Since   string   `json:"since,omitzero"`
-	PR      int64    `json:"pr,omitzero"`
-	Head    string   `json:"head,omitzero"`
-	Unmet   []string `json:"unmet,omitzero"`
-	Reason  string   `json:"reason,omitzero"`
-	Request string   `json:"request,omitzero"`
-	At      string   `json:"at,omitzero"`
-	Until   string   `json:"until,omitzero"`
-	Note    string   `json:"note,omitzero"`
+	Session string `json:"session,omitzero"`
+	Since   string `json:"since,omitzero"`
+	PR      int64  `json:"pr,omitzero"`
+	Head    string `json:"head,omitzero"`
+	Reason  string `json:"reason,omitzero"`
+	Request string `json:"request,omitzero"`
+	At      string `json:"at,omitzero"`
+	Until   string `json:"until,omitzero"`
+	Note    string `json:"note,omitzero"`
 }
 
 type VersionConflictError struct {
@@ -219,7 +216,7 @@ type scanner interface {
 type missionRow struct {
 	id, stateTag, stateData                 string
 	runID, sessionID, runKind, runStartedAt string
-	livesStart, livesLeft, version, runSlot int64
+	version, runSlot                        int64
 	columns                                 missionColumns
 }
 
@@ -264,8 +261,6 @@ type StateFact struct {
 	Mission id.Mission
 	At      time.Time
 	To      StateTag
-	Lives   LivesAfter
-	Before  LivesAfter
 }
 
 type RunSpan struct {
@@ -296,7 +291,6 @@ type RunSpans struct {
 
 type eventScan struct {
 	id, mission, at, from, to, stateData, cause, causeData string
-	lives                                                  int64
 }
 
 type runScan struct {
@@ -307,12 +301,11 @@ type runScan struct {
 type Version struct{ number int64 }
 
 type Mission struct {
-	ID        id.Mission
-	File      mission.File
-	State     engine.State
-	LivesLeft mission.Lives
-	Version   Version
-	Run       Run
+	ID      id.Mission
+	File    mission.File
+	State   engine.State
+	Version Version
+	Run     Run
 }
 
 //sumtype:decl
@@ -366,7 +359,6 @@ type Event struct {
 	At      time.Time
 	From    StateTag
 	To      EventState
-	Lives   LivesAfter
 	Cause   Cause
 }
 
@@ -380,16 +372,17 @@ type StateWithData struct{ State engine.State }
 type StateTagOnly struct{ Tag StateTag }
 
 //sumtype:decl
-type LivesAfter interface{ isLivesAfter() }
-
-type KnownLives struct{ Lives mission.Lives }
-
-type UnknownLives struct{}
-
-//sumtype:decl
 type Cause interface{ isCause() }
 
 type Observed struct{ Observation engine.Observation }
+
+// PastCheckpoint is a verdict event from before the checkpoint judge was removed.
+type PastCheckpoint struct {
+	Kind  CheckpointKind
+	Goals mission.Goals
+}
+
+type CheckpointKind struct{ name string }
 
 type MissionQueued struct{}
 

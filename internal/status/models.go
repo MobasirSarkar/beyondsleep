@@ -16,7 +16,7 @@ const (
 	timestamp = time.RFC3339
 )
 
-const Version = 1
+const Version = 2
 
 type Request struct {
 	Missions    sqlite.MissionList
@@ -43,33 +43,30 @@ type Snapshot struct {
 }
 
 type Mission struct {
-	ID         string   `json:"id"`
-	Slug       string   `json:"slug"`
-	Title      string   `json:"title"`
-	Repo       string   `json:"repo"`
-	RepoName   string   `json:"repo_full_name,omitzero"`
-	State      State    `json:"state"`
-	LivesLeft  int64    `json:"lives_left"`
-	LivesStart int64    `json:"lives_start"`
-	Deadline   string   `json:"deadline"`
-	DoneWhen   []string `json:"done_when"`
-	Bosses     []string `json:"bosses"`
-	Run        *Run     `json:"run,omitzero"`
-	BugReport  string   `json:"bug_report,omitzero"`
+	ID        string   `json:"id"`
+	Slug      string   `json:"slug"`
+	Title     string   `json:"title"`
+	Repo      string   `json:"repo"`
+	RepoName  string   `json:"repo_full_name,omitzero"`
+	State     State    `json:"state"`
+	Deadline  string   `json:"deadline"`
+	DoneWhen  []string `json:"done_when"`
+	Bosses    []string `json:"bosses"`
+	Run       *Run     `json:"run,omitzero"`
+	BugReport string   `json:"bug_report,omitzero"`
 }
 
 type State struct {
-	Name    string   `json:"name"`
-	Session string   `json:"session,omitzero"`
-	Since   string   `json:"since,omitzero"`
-	PR      int64    `json:"pr,omitzero"`
-	PRURL   string   `json:"pr_url,omitzero"`
-	Head    string   `json:"head,omitzero"`
-	Unmet   []string `json:"unmet,omitzero"`
-	Reason  string   `json:"reason,omitzero"`
-	Request string   `json:"request,omitzero"`
-	At      string   `json:"at,omitzero"`
-	Note    string   `json:"note,omitzero"`
+	Name    string `json:"name"`
+	Session string `json:"session,omitzero"`
+	Since   string `json:"since,omitzero"`
+	PR      int64  `json:"pr,omitzero"`
+	PRURL   string `json:"pr_url,omitzero"`
+	Head    string `json:"head,omitzero"`
+	Reason  string `json:"reason,omitzero"`
+	Request string `json:"request,omitzero"`
+	At      string `json:"at,omitzero"`
+	Note    string `json:"note,omitzero"`
 }
 
 type Run struct {
@@ -81,13 +78,12 @@ type Run struct {
 }
 
 type Event struct {
-	ID        string `json:"id"`
-	Mission   string `json:"mission"`
-	At        string `json:"at"`
-	From      string `json:"from"`
-	To        State  `json:"to"`
-	LivesLeft *int64 `json:"lives_left,omitzero"`
-	Cause     Cause  `json:"cause"`
+	ID      string `json:"id"`
+	Mission string `json:"mission"`
+	At      string `json:"at"`
+	From    string `json:"from"`
+	To      State  `json:"to"`
+	Cause   Cause  `json:"cause"`
 }
 
 type Cause struct {
@@ -120,17 +116,15 @@ type Series struct {
 }
 
 type Night struct {
-	Starts    string `json:"starts"`
-	Clears    int    `json:"clears"`
-	Stuck     int    `json:"stuck"`
-	Failed    int    `json:"failed"`
-	LivesLost int64  `json:"lives_lost"`
+	Starts string `json:"starts"`
+	Clears int    `json:"clears"`
+	Stuck  int    `json:"stuck"`
+	Closed int    `json:"closed"`
 }
 
 type Hour struct {
-	Starts            string  `json:"starts"`
-	PlayerMinutes     float64 `json:"player_minutes"`
-	CheckpointMinutes float64 `json:"checkpoint_minutes"`
+	Starts        string  `json:"starts"`
+	PlayerMinutes float64 `json:"player_minutes"`
 }
 
 type CorruptRow struct {

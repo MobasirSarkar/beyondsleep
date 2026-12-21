@@ -1,10 +1,10 @@
-id,slug,title,repo,state,lives_left,lives_start,deadline,pr_url,player
-01a261f3-d720-700f-800f-00000000000f,export-csv,Export any table as CSV,web,queued,3,3,2026-12-11T07:00:00Z,,none
-01a261ea-af60-700c-800c-00000000000c,search-index,Rebuild the search index nightly,api,checkpoint,2,2,2026-12-11T07:00:00Z,https://github.com/example/api/pull/51,P2
-01a261e6-1b80-700b-800b-00000000000b,sidebar-layout,Stop the sidebar overlapping tables,web,waiting CI,2,3,2026-12-11T07:00:00Z,https://github.com/example/web/pull/7,none
-01a261dc-f3c0-7008-8008-000000000008,badge-rules,Fix the badge rule toggle,api,playing,3,3,2026-12-11T07:00:00Z,,P1
-01a260e5-c280-7010-8010-000000000010,mail-outbox,Read the mail outbox in tests,api,stuck,2,3,2026-12-11T07:00:00Z,,none
-01a2608a-3500-7013-8013-000000000013,nightly-sync,Sync contacts every night,api,out of lives,0,3,2026-12-11T07:00:00Z,,none
-01a25fd3-1a00-7001-8001-000000000001,daily-digest,Send the daily digest email,api,won,1,2,2026-12-11T07:00:00Z,https://github.com/example/api/pull/42,none
-01a25f77-8c80-7016-8016-000000000016,deps-bump,Bump the build dependencies,web,stuck,2,3,2026-12-11T07:00:00Z,,none
-01a25ec0-7180-7015-8015-000000000015,old-cleanup,Remove the old feature flags,web,stuck,1,3,2026-12-11T07:00:00Z,,none
+id,slug,title,repo,state,deadline,pr_url,player
+01a261f3-d720-700f-800f-00000000000f,export-csv,Export any table as CSV,web,queued,2026-12-11T07:00:00Z,,none
+01a261ea-af60-700c-800c-00000000000c,search-index,Rebuild the search index nightly,api,waiting CI,2026-12-11T07:00:00Z,https://github.com/example/api/pull/51,P2
+01a261e6-1b80-700b-800b-00000000000b,sidebar-layout,Stop the sidebar overlapping tables,web,waiting CI,2026-12-11T07:00:00Z,https://github.com/example/web/pull/7,none
+01a261dc-f3c0-7008-8008-000000000008,badge-rules,Fix the badge rule toggle,api,playing,2026-12-11T07:00:00Z,,P1
+01a260e5-c280-7010-8010-000000000010,mail-outbox,Read the mail outbox in tests,api,stuck,2026-12-11T07:00:00Z,,none
+01a2608a-3500-7013-8013-000000000013,nightly-sync,Sync contacts every night,api,stuck,2026-12-11T07:00:00Z,,none
+01a25fd3-1a00-7001-8001-000000000001,daily-digest,Send the daily digest email,api,won,2026-12-11T07:00:00Z,https://github.com/example/api/pull/42,none
+01a25f77-8c80-7016-8016-000000000016,deps-bump,Bump the build dependencies,web,stuck,2026-12-11T07:00:00Z,,none
+01a25ec0-7180-7015-8015-000000000015,old-cleanup,Remove the old feature flags,web,stuck,2026-12-11T07:00:00Z,,none

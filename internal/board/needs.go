@@ -9,9 +9,8 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
 )
 
-func (BugReport) isNeedKind()  {}
-func (OutOfLives) isNeedKind() {}
-func (Stuck) isNeedKind()      {}
+func (BugReport) isNeedKind() {}
+func (Stuck) isNeedKind()     {}
 
 func Needs(missions []status.Mission, events []status.Event) []Need {
 	since := map[string]time.Time{}
@@ -42,8 +41,6 @@ func NeedName(kind NeedKind) string {
 	switch kind.(type) {
 	case BugReport:
 		return "Bug report"
-	case OutOfLives:
-		return "Out of lives"
 	case Stuck:
 		return "Stuck"
 	}
@@ -68,8 +65,6 @@ func StuckReason(reason string) string {
 
 func needOf(mission status.Mission) (NeedKind, bool) {
 	switch mission.State.Name {
-	case "failed":
-		return OutOfLives{Unmet: mission.State.Unmet}, true
 	case "stuck":
 		if mission.State.Reason == "bug_reported" {
 			return BugReport{Request: mission.BugReport}, true

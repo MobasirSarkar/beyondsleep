@@ -14,8 +14,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 )
 
-// tabFor says whether this run plays in an Orca tab. The final check always
-// runs headless: it needs --json-schema, which works only with --print.
+// tabFor says whether this run plays in an Orca tab.
 func (s *Server) tabFor(start pendingStart) (tabPlayers, bool) {
 	watching, isWatching := s.deps.Watching.(WatchingIn)
 	if !isWatching {
@@ -25,12 +24,7 @@ func (s *Server) tabFor(start pendingStart) (tabPlayers, bool) {
 	if !isTab {
 		return tabPlayers{}, false
 	}
-	switch start.work.(type) {
-	case newPlay, resumePlay:
-		return tabPlayers{viewer: watching.Viewer, beyond: inTab.Beyond}, true
-	case checkpointRun:
-	}
-	return tabPlayers{}, false
+	return tabPlayers{viewer: watching.Viewer, beyond: inTab.Beyond}, true
 }
 
 func (s *Server) playInTab(ctx context.Context, start pendingStart, ready prepared, tab tabPlayers, check usageCheck) claude.Result {
@@ -149,21 +143,21 @@ func (s *Server) waitTurn(ctx context.Context, turn paneTurn) claude.Result {
 		switch state := held.current().(type) {
 		case paneClosed:
 			s.panes.remove(held)
-			return claude.Result{Exit: claude.TabClosed{}, Cost: claude.KnownCost{Total: spent}, Output: claude.NoOutput{}}
+			return claude.Result{Exit: claude.TabClosed{}, Cost: claude.KnownCost{Total: spent}}
 		case paneQuit:
 			s.closePane(ctx, held, turn.viewer)
-			return claude.Result{Exit: claude.Crashed{Detail: state.detail}, Cost: claude.KnownCost{Total: spent}, Output: claude.NoOutput{}}
+			return claude.Result{Exit: claude.Crashed{Detail: state.detail}, Cost: claude.KnownCost{Total: spent}}
 		case paneRunning:
 			if !registered {
 				s.tokens.add(held.token, runRef{Mission: held.mission, Run: turn.run, Namespace: state.namespace})
 				registered = true
 			}
 			if held.turns.Load() > turn.turns {
-				return claude.Result{Exit: claude.Finished{}, Cost: claude.KnownCost{Total: spent}, Output: claude.NoOutput{}}
+				return claude.Result{Exit: claude.Finished{}, Cost: claude.KnownCost{Total: spent}}
 			}
 			if !spent.Less(turn.budget) {
 				s.closePane(ctx, held, turn.viewer)
-				return claude.Result{Exit: claude.BudgetSpent{}, Cost: claude.KnownCost{Total: spent}, Output: claude.NoOutput{}}
+				return claude.Result{Exit: claude.BudgetSpent{}, Cost: claude.KnownCost{Total: spent}}
 			}
 		case paneWaiting, paneClaimed:
 		}
@@ -176,11 +170,11 @@ func (s *Server) waitTurn(ctx context.Context, turn paneTurn) claude.Result {
 			}
 		case <-usage.C:
 			if _, limited := s.usageOf(turn.usage).(claude.UsageLimitReached); limited {
-				return claude.Result{Exit: claude.Stopped{}, Cost: claude.KnownCost{Total: held.spentSince(turn.baseline)}, Output: claude.NoOutput{}}
+				return claude.Result{Exit: claude.Stopped{}, Cost: claude.KnownCost{Total: held.spentSince(turn.baseline)}}
 			}
 		case <-ctx.Done():
 			s.closePane(ctx, held, turn.viewer)
-			return claude.Result{Exit: claude.Stopped{}, Cost: claude.KnownCost{Total: spent}, Output: claude.NoOutput{}}
+			return claude.Result{Exit: claude.Stopped{}, Cost: claude.KnownCost{Total: spent}}
 		}
 	}
 }
@@ -209,7 +203,7 @@ func (s *Server) closePane(ctx context.Context, held *pane, viewer Viewer) {
 }
 
 // sweepPanes closes the tabs of missions that no longer play: a mission keeps
-// its tab while it plays, waits for CI or has its final check.
+// its tab while it plays or waits for CI.
 func (s *Server) sweepPanes(ctx context.Context, keep map[id.Mission]struct{}) {
 	watching, isWatching := s.deps.Watching.(WatchingIn)
 	if !isWatching {
@@ -237,13 +231,13 @@ func (s *Server) closeAllPanes(ctx context.Context) {
 
 func keepsPane(state engine.State) bool {
 	switch state.(type) {
-	case engine.Playing, engine.WaitingCI, engine.Checkpoint:
+	case engine.Playing, engine.WaitingCI:
 		return true
-	case engine.Queued, engine.Won, engine.Failed, engine.Stuck, engine.Resting, engine.Closed:
+	case engine.Queued, engine.Won, engine.Stuck, engine.Resting, engine.Closed:
 	}
 	return false
 }
 
 func crashed(err error) claude.Result {
-	return claude.Result{Exit: claude.Crashed{Detail: err.Error()}, Cost: claude.UnknownCost{}, Output: claude.NoOutput{}}
+	return claude.Result{Exit: claude.Crashed{Detail: err.Error()}, Cost: claude.UnknownCost{}}
 }

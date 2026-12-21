@@ -39,8 +39,6 @@ func main() {
 	case mode == "exit-after-success":
 		fmt.Println(`{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.5}`)
 		os.Exit(2)
-	case strings.HasPrefix(mode, "structured:"):
-		fmt.Printf(`{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.1,"structured_output":%s}`+"\n", strings.TrimPrefix(mode, "structured:"))
 	case mode == "noisy":
 		fmt.Printf(`{"type":"assistant","message":{"content":"%s"}}`+"\n", strings.Repeat("x", 10<<20))
 		fmt.Println("warning: not json")

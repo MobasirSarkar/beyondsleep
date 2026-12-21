@@ -16,7 +16,7 @@ func GallerySections(now time.Time) []GallerySection {
 			{ID: "normal", Name: "normal", Component: Grid{Columns: Four{}, Items: []Component{
 				StatCard{Label: "Clears tonight", Value: "4", Unit: "/ 6", Chip: "+2", Foot: "vs last night", Tone: Violet{}, Link: WithLink{Link: Link{Href: "/ui"}}},
 				StatCard{Label: "Needs you", Value: "2", Chip: "bug report", Foot: "oldest 3 h", Tone: Pink{}},
-				StatCard{Label: "Lives lost", Value: "1", Foot: "this week", Tone: Sage{}},
+				StatCard{Label: "Closed", Value: "1", Foot: "this week", Tone: Sage{}},
 				StatCard{Label: "Player time", Value: "5.2", Unit: "h", Foot: "tonight", Tone: Neutral{}},
 			}}},
 			{ID: "long", Name: "long text", Component: StatCard{Label: long, Value: "12345678", Unit: "missions", Foot: long, Tone: Neutral{}}},
@@ -31,20 +31,19 @@ func GallerySections(now time.Time) []GallerySection {
 			{ID: "normal", Name: "normal", Component: sampleFilters("", Off{})},
 			{ID: "active", Name: "active", Component: sampleFilters("digest", On{})},
 		}},
-		{ID: "status", Title: "Tags, pills, hearts, progress", States: []GalleryState{
+		{ID: "status", Title: "Tags, pills, progress", States: []GalleryState{
 			{ID: "normal", Name: "every tone", Component: Card{Title: "Status", Body: []Component{
 				Cluster{Items: []Component{Tag{Text: "playing", Tone: Violet{}}, Tag{Text: "won", Tone: Green{}}, Tag{Text: "stuck", Tone: Red{}}, Tag{Text: "waiting CI", Tone: Amber{}}, Tag{Text: "queued", Tone: Neutral{}}, Pill{Text: "#412"}}},
-				Cluster{Items: []Component{Hearts{Left: 1, Total: 3}, Hearts{Left: 3, Total: 3}, Hearts{Left: 0, Total: 3}}},
 				Cluster{Items: []Component{Progress{Value: 3, Max: 5, Tone: Going{}, Label: "3 of 5 stages"}, Progress{Value: 2, Max: 5, Tone: Behind{}, Label: "behind"}, Progress{Value: 5, Max: 5, Tone: Complete{}, Label: "done"}}},
 			}}},
 		}},
 		{ID: "walkthrough", Title: "Step bar, timeline, goals", States: []GalleryState{
 			{ID: "normal", Name: "mission in progress", Component: Card{Title: "daily-digest", Body: []Component{
-				StepBar{Steps: []Step{{Label: "Queued", Mark: Done{}}, {Label: "Playing", Mark: Done{}}, {Label: "CI", Mark: Failed{}}, {Label: "Checkpoint", Mark: Now{}}, {Label: "Won", Mark: Todo{}}}},
+				StepBar{Steps: []Step{{Label: "Queued", Mark: Done{}}, {Label: "Playing", Mark: Done{}}, {Label: "CI", Mark: Now{}}, {Label: "Won", Mark: Todo{}}}},
 				Timeline{Items: []TimelineItem{
 					{Title: "Queued", Detail: "from mission file", At: "22:00", Mark: Done{}},
 					{Title: "CI red: test (ubuntu)", Detail: "player resumed with the log", At: "23:41", Mark: Failed{}},
-					{Title: "Checkpoint running", At: "00:12", Mark: Now{}},
+					{Title: "Waiting for CI", Detail: "head 89abcde", At: "00:12", Mark: Now{}},
 					{Title: "Win", Mark: Todo{}},
 				}},
 				GoalList{Goals: []Goal{
@@ -60,8 +59,8 @@ func GallerySections(now time.Time) []GallerySection {
 				ChartCard{Label: "Clear rate", Chart: Gauge{Label: "Clear rate", Value: 4, Max: 6, Caption: "4 of 6 missions won"}},
 				ChartCard{Label: "Player time tonight", Value: "5.2 h", Chart: AreaSeries{Label: "Player minutes per hour", Unit: "min", Points: hours(), Now: NowAt{Index: 9}}},
 				ChartCard{Label: "Clears per night", Legend: []LegendItem{{Label: "Won", Tone: ChartViolet{}}, {Label: "Stuck", Tone: ChartPink{}}}, Chart: StackedBars{Label: "Won and stuck per night", Series: []BarSeries{{Label: "Won", Tone: ChartViolet{}}, {Label: "Stuck", Tone: ChartPink{}}}, Bars: nights(), Highlight: NowAt{Index: 13}}},
-				ChartCard{Label: "Outcomes", Chart: Donut{Label: "Outcomes this week", Slices: []Slice{{Label: "Won", Value: 18, Tone: ChartViolet{}}, {Label: "Stuck", Value: 4, Tone: ChartPink{}}, {Label: "Failed", Value: 2, Tone: ChartGrey{}}}}},
-				ChartCard{Label: "Lives lost", Chart: TrendLine{Label: "Lives lost per night", Points: hours()[:14]}},
+				ChartCard{Label: "Outcomes", Chart: Donut{Label: "Outcomes this week", Slices: []Slice{{Label: "Won", Value: 18, Tone: ChartViolet{}}, {Label: "Stuck", Value: 4, Tone: ChartPink{}}, {Label: "Closed", Value: 2, Tone: ChartGrey{}}}}},
+				ChartCard{Label: "Player hours", Chart: TrendLine{Label: "Player hours per night", Points: hours()[:14]}},
 			}}},
 			{ID: "empty", Name: "empty", Component: Grid{Columns: Two{}, Items: []Component{
 				ChartCard{Label: "Clear rate", Chart: Gauge{Label: "Clear rate"}},
@@ -80,9 +79,6 @@ func GallerySections(now time.Time) []GallerySection {
 				NeedCard{Kind: "Bug report", Icon: IconBug, Tone: Pink{}, Age: "3 h", Title: "The player cannot reach the test database", Meta: []Component{Pill{Text: "api"}, Text{Strong: "", Sub: "daily-digest"}},
 					Said:  Said{Label: "The player said", Text: "Port 5432 refuses connections inside the sandbox.", Quote: Quoted{}},
 					Steps: Steps{Items: []StepItem{{Text: "Check the database is up", Action: RunCommand{Command: "pg_isready -h 127.0.0.1"}}, {Text: "Read the bug report", Action: OpenLink{Link: Link{Label: "Open report", Href: "/ui"}}}, {Text: "Queue the mission again", Action: JustDo{}}}}},
-				NeedCard{Kind: "Out of lives", Icon: IconHeartBreak, Tone: Violet{}, Age: "1 d", Title: long, Said: Said{Label: "Unmet goals", Text: "A digest email reaches the team", Quote: Plain{}},
-					Steps:   Steps{Items: []StepItem{{Text: "Read the walkthrough", Action: OpenLink{Link: Link{Label: "Open mission", Href: "/ui"}}}}},
-					Actions: []Component{HandToAgent{Label: "Hand to agent", Prompt: "Mission daily-digest ran out of lives."}}},
 			}}},
 		}},
 		{ID: "actions", Title: "Actions", States: []GalleryState{
@@ -142,7 +138,6 @@ func missionColumns() []Column {
 	return []Column{
 		{Label: "Mission", Sort: Sortable{Href: "/ui?sort=title", State: Unsorted{}}, Align: Left{}, Mobile: Always{}},
 		{Label: "State", Sort: NotSortable{}, Align: Left{}, Mobile: Always{}},
-		{Label: "Lives", Sort: Sortable{Href: "/ui?sort=-lives_left", State: SortedDown{}}, Align: Left{}, Mobile: WideOnly{}},
 		{Label: "Stage", Sort: NotSortable{}, Align: Left{}, Mobile: WideOnly{}},
 		{Label: "Deadline", Sort: Sortable{Href: "/ui?sort=deadline", State: Unsorted{}}, Align: Right{}, Mobile: WideOnly{}},
 	}
@@ -153,7 +148,6 @@ func missionRow(index int, title string, now time.Time) Row {
 	return Row{Href: fmt.Sprintf("/ui#mission-%d", index), Cells: []Component{
 		Text{Strong: title, Sub: fmt.Sprintf("mission-%05d · api", index)},
 		states[index%len(states)],
-		Hearts{Left: index % 4, Total: 3},
 		Progress{Value: index % 6, Max: 5, Tone: Going{}, Label: fmt.Sprintf("stage %d of 5", index%6)},
 		Mono{Text: now.Add(time.Duration(index) * time.Hour).Format("Mon 15:04")},
 	}}
@@ -194,7 +188,6 @@ func sampleFilters(search string, checked Checked) Component {
 	bar := FilterBar{Action: "/ui", Search: SearchBox{Name: "q", Value: search, Placeholder: "Search missions", Label: "Search missions"}, Groups: []FilterGroup{
 		{Key: "state", Label: "State", Input: Choices{Options: []Option{{Value: "playing", Label: "playing", Count: 4, Checked: checked}, {Value: "won", Label: "won", Count: 18, Checked: Off{}}, {Value: "stuck", Label: "stuck", Count: 2, Checked: Off{}}}}},
 		{Key: "deadline", Label: "Deadline", Input: DayRange{}},
-		{Key: "lives_lost", Label: "Lives lost", Input: NumberRange{}},
 		{Key: "repo", Label: "Repo", Input: Choices{Options: []Option{{Value: "api", Label: "api", Count: 20, Checked: Off{}}}}},
 	}}
 	if _, on := checked.(On); !on {

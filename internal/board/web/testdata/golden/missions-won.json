@@ -10,8 +10,6 @@
       "title": "Send the daily digest email",
       "repo": "api",
       "state": "won",
-      "lives_left": "1",
-      "lives_start": "2",
       "deadline": "2026-12-11T07:00:00Z",
       "pr_url": "https://github.com/example/api/pull/42",
       "player": "none"

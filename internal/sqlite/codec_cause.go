@@ -41,16 +41,6 @@ func causeRow(observation engine.Observation) (string, causeData, error) {
 		return "ci_red", causeData{Head: o.Head.String(), Checks: checkTexts(o.Checks), LogTail: o.Log.Tail(logTailLimit)}, nil
 	case engine.CIGreen:
 		return "ci_green", causeData{Head: o.Head.String()}, nil
-	case engine.CheckpointActive:
-		return "checkpoint_active", causeData{}, nil
-	case engine.CheckpointPassed:
-		goals, err := goalRows(o.Goals)
-		return "checkpoint_passed", causeData{Goals: goals}, err
-	case engine.CheckpointFailed:
-		goals, err := goalRows(o.Goals)
-		return "checkpoint_failed", causeData{Goals: goals}, err
-	case engine.CheckpointLost:
-		return "checkpoint_lost", causeData{}, nil
 	case engine.ResumeAsked:
 		return "resume_asked", causeData{Session: o.Session.String(), Note: o.Note.String(), Budget: o.Budget.String()}, nil
 	case engine.DoneAsked:
@@ -91,23 +81,6 @@ func playerExitedRow(exited engine.PlayerExited) (string, causeData, error) {
 	return "player_exited", data, nil
 }
 
-func goalRows(goals mission.Goals) ([]goalData, error) {
-	rows := make([]goalData, 0, len(goals))
-	for _, goal := range goals {
-		var result string
-		switch goal.Result.(type) {
-		case mission.GoalMet:
-			result = "met"
-		case mission.GoalUnmet:
-			result = "unmet"
-		default:
-			return nil, &StoreError{Operation: "encode goal", Err: fmt.Errorf("unknown goal result %T", goal.Result)}
-		}
-		rows = append(rows, goalData{Goal: goal.Goal.String(), Result: result, Evidence: goal.Evidence.String()})
-	}
-	return rows, nil
-}
-
 func checkTexts(checks engine.FailedChecks) []string {
 	texts := make([]string, 0, len(checks))
 	for _, check := range checks {
@@ -126,6 +99,11 @@ func decodeCause(tag, raw string) (Cause, error) {
 	var data causeData
 	if err := json.Unmarshal([]byte(raw), &data, json.RejectUnknownMembers(true)); err != nil {
 		return nil, err
+	}
+	switch tag {
+	case "checkpoint_active", "checkpoint_passed", "checkpoint_failed", "checkpoint_lost":
+		goals, err := decodeGoals(data.Goals)
+		return PastCheckpoint{Kind: CheckpointKind{name: tag}, Goals: goals}, err
 	}
 	observation, err := decodeObservation(tag, data)
 	if err != nil {
@@ -155,16 +133,6 @@ func decodeObservation(tag string, data causeData) (engine.Observation, error) {
 	case "ci_green":
 		head, err := repo.ParseCommitSHA(data.Head)
 		return engine.CIGreen{Head: head}, err
-	case "checkpoint_active":
-		return engine.CheckpointActive{}, nil
-	case "checkpoint_passed":
-		goals, err := decodeGoals(data.Goals)
-		return engine.CheckpointPassed{Goals: goals}, err
-	case "checkpoint_failed":
-		goals, err := decodeGoals(data.Goals)
-		return engine.CheckpointFailed{Goals: goals}, err
-	case "checkpoint_lost":
-		return engine.CheckpointLost{}, nil
 	case "resume_asked":
 		return decodeResumeAsked(data)
 	case "done_asked":

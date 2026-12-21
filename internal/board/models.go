@@ -116,8 +116,6 @@ type NeedKind interface{ isNeedKind() }
 
 type BugReport struct{ Request string }
 
-type OutOfLives struct{ Unmet []string }
-
 type Stuck struct{ Reason string }
 
 type Need struct {

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
 
@@ -45,7 +44,7 @@ func (r *Reader) EventsAfter(ctx context.Context, cursor EventCursor, size PageS
 	for rows.Next() {
 		scanned++
 		var row eventScan
-		if err := rows.Scan(&row.id, &row.mission, &row.at, &row.from, &row.to, &row.lives, &row.stateData, &row.cause, &row.causeData); err != nil {
+		if err := rows.Scan(&row.id, &row.mission, &row.at, &row.from, &row.to, &row.stateData, &row.cause, &row.causeData); err != nil {
 			return EventPage{}, &StoreError{Operation: "read event", Err: err}
 		}
 		if parsed, err := id.Parse[id.Event](row.id); err == nil {
@@ -68,24 +67,17 @@ func (r *Reader) EventsAfter(ctx context.Context, cursor EventCursor, size PageS
 }
 
 func (r *Reader) StateFactsSince(ctx context.Context, since time.Time) (list StateFacts, err error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT mission_id, at, to_state, lives, before FROM (
-		SELECT mission_id, at, id, to_state, COALESCE(lives_left, -1) AS lives,
-			COALESCE(LAG(lives_left) OVER (PARTITION BY mission_id ORDER BY id), -1) AS before FROM events)
-		WHERE at >= ? ORDER BY at, id`, formatTime(since))
+	rows, err := r.db.QueryContext(ctx, `SELECT mission_id, at, to_state FROM events WHERE at >= ? ORDER BY at, id`, formatTime(since))
 	if err != nil {
 		return StateFacts{}, &StoreError{Operation: "list state facts", Err: err}
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var missionID, at, to string
-		var lives, before int64
-		if err := rows.Scan(&missionID, &at, &to, &lives, &before); err != nil {
+		if err := rows.Scan(&missionID, &at, &to); err != nil {
 			return StateFacts{}, &StoreError{Operation: "read state fact", Err: err}
 		}
-		fact, err := decodeStateFact(missionID, at, to, lives)
-		if err == nil {
-			fact.Before, err = decodeLivesAfter(before)
-		}
+		fact, err := decodeStateFact(missionID, at, to)
 		if err != nil {
 			list.Corrupt = append(list.Corrupt, &CorruptRowError{Table: "events", Row: missionID + " " + at, Err: err})
 			continue
@@ -128,7 +120,7 @@ func decodeEvent(row eventScan) (Event, error) {
 	if err != nil {
 		return Event{}, err
 	}
-	fact, err := decodeStateFact(row.mission, row.at, row.to, row.lives)
+	fact, err := decodeStateFact(row.mission, row.at, row.to)
 	if err != nil {
 		return Event{}, err
 	}
@@ -138,7 +130,7 @@ func decodeEvent(row eventScan) (Event, error) {
 	}
 	return Event{
 		ID: eventID, Mission: fact.Mission, At: fact.At, From: StateTag{name: row.from},
-		To: decodeEventState(fact.To, row.stateData), Lives: fact.Lives, Cause: cause,
+		To: decodeEventState(fact.To, row.stateData), Cause: cause,
 	}, nil
 }
 
@@ -150,7 +142,7 @@ func decodeEventState(tag StateTag, raw string) EventState {
 	return StateWithData{State: state}
 }
 
-func decodeStateFact(missionID, at, to string, lives int64) (StateFact, error) {
+func decodeStateFact(missionID, at, to string) (StateFact, error) {
 	parsed, err := id.Parse[id.Mission](missionID)
 	if err != nil {
 		return StateFact{}, err
@@ -159,22 +151,7 @@ func decodeStateFact(missionID, at, to string, lives int64) (StateFact, error) {
 	if err != nil {
 		return StateFact{}, err
 	}
-	after, err := decodeLivesAfter(lives)
-	if err != nil {
-		return StateFact{}, err
-	}
-	return StateFact{Mission: parsed, At: when, To: StateTag{name: to}, Lives: after}, nil
-}
-
-func decodeLivesAfter(raw int64) (LivesAfter, error) {
-	if raw < 0 {
-		return UnknownLives{}, nil
-	}
-	lives, err := mission.ParseLives(raw)
-	if err != nil {
-		return nil, err
-	}
-	return KnownLives{Lives: lives}, nil
+	return StateFact{Mission: parsed, At: when, To: StateTag{name: to}}, nil
 }
 
 func decodeRunSpan(row runScan) (RunSpan, error) {

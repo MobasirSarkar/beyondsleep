@@ -25,11 +25,9 @@ func (s *Server) observe(ctx context.Context, current sqlite.Mission, completed 
 		return s.observePlayer(ctx, current, completed)
 	case engine.WaitingCI:
 		return s.observeCI(ctx, current)
-	case engine.Checkpoint:
-		return s.observeCheckpoint(ctx, current, completed, now)
 	case engine.Resting:
 		return s.observeRest(state, now), nil
-	case engine.Won, engine.Failed, engine.Stuck, engine.Closed:
+	case engine.Won, engine.Stuck, engine.Closed:
 		return nil, fmt.Errorf("serve: mission %s is finished and has nothing to observe", current.File.Slug)
 	}
 	return nil, fmt.Errorf("serve: unknown state %T", current.State)
@@ -116,10 +114,6 @@ func (s *Server) pullRequestOf(ctx context.Context, current sqlite.Mission) (eng
 }
 
 func (s *Server) observeCI(ctx context.Context, current sqlite.Mission) (engine.Observation, error) {
-	// A checker stopped by a moved head still holds the mission's open run until it exits.
-	if _, active := s.running[current.ID]; active {
-		return engine.CIPending{}, nil
-	}
 	waiting := current.State.(engine.WaitingCI)
 	status, err := s.checksOf(ctx, current, waiting.PR)
 	if err != nil {
@@ -163,57 +157,6 @@ func (s *Server) failedLog(ctx context.Context, current sqlite.Mission, failed g
 		s.deps.Logger.Warn("read failed CI log", "mission", current.File.Slug.String(), "err", err)
 	}
 	return "Failed checks: " + strings.Join(names, ", ")
-}
-
-// The checker judges one head. Each tick first checks that this head is still
-// the pull request's and still green, so no verdict counts for a stale head.
-func (s *Server) observeCheckpoint(ctx context.Context, current sqlite.Mission, completed map[id.Mission]finishedRun, now time.Time) (engine.Observation, error) {
-	checking := current.State.(engine.Checkpoint)
-	status, err := s.checksOf(ctx, current, checking.PR)
-	if err != nil {
-		return nil, err
-	}
-	switch ci := status.(type) {
-	case github.CIPending:
-		return engine.CIPending{}, nil
-	case github.CIFailed:
-		return engine.CIRed{Head: ci.Head, Checks: failedChecks(ci), Log: engine.NewCILog("")}, nil
-	case github.CIPassed:
-		if ci.Head != checking.Head {
-			return engine.CIGreen{Head: ci.Head}, nil
-		}
-	}
-	return s.checkerOutcome(current, completed, now), nil
-}
-
-func (s *Server) checkerOutcome(current sqlite.Mission, completed map[id.Mission]finishedRun, now time.Time) engine.Observation {
-	if _, active := s.running[current.ID]; active {
-		return engine.CheckpointActive{}
-	}
-	// With every account at its limit, a new checker could not run; the check
-	// holds as if it ran, and starts once an account has usage left.
-	if s.noAccountFree(now) {
-		return engine.CheckpointActive{}
-	}
-	done, ended := completed[current.ID]
-	if !ended {
-		return engine.CheckpointLost{}
-	}
-	if _, limited := done.usage.(claude.UsageLimitReached); limited {
-		return engine.CheckpointLost{}
-	}
-	verdict, err := claude.ParseVerdict(done.result.Output, current.File.DoneWhen)
-	if err != nil {
-		s.deps.Logger.Warn("checkpoint gave no usable verdict; running it again", "mission", current.File.Slug.String(), "err", err)
-		return engine.CheckpointLost{}
-	}
-	switch v := verdict.(type) {
-	case claude.VerdictPassed:
-		return engine.CheckpointPassed{Goals: v.Goals}
-	case claude.VerdictFailed:
-		return engine.CheckpointFailed{Goals: v.Goals}
-	}
-	return engine.CheckpointLost{}
 }
 
 func failedChecks(failed github.CIFailed) engine.FailedChecks {

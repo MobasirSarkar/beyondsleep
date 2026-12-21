@@ -5,8 +5,6 @@ const (
 	Arena
 	Mission
 	Player
-	Checkpoint
-	Lives
 	Win
 	Boss
 	Recap

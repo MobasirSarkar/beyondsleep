@@ -67,10 +67,6 @@ func (s *Server) resume(ctx context.Context, request resumeRequest) Response {
 	if err != nil {
 		return failure(err.Error())
 	}
-	lives, err := livesFor(current, request.lives)
-	if err != nil {
-		return failure(err.Error())
-	}
 	now := time.Now()
 	deadline, moved, err := s.deadlineFor(current, request.deadline, now)
 	if err != nil {
@@ -83,7 +79,7 @@ func (s *Server) resume(ctx context.Context, request resumeRequest) Response {
 	}
 	asked := engine.ResumeAsked{Session: session.Session, Note: request.note, Budget: total}
 	left := total.Minus(spent)
-	decision, err := engine.Decide(engine.Input{State: current.State, Lives: lives, Deadline: deadline, Left: left, Observation: asked, Now: now})
+	decision, err := engine.Decide(engine.Input{State: current.State, Deadline: deadline, Left: left, Observation: asked, Now: now})
 	if refused, isRefused := errors.AsType[*engine.NotResumableError](err); isRefused {
 		return failure("cannot resume: " + refused.Why)
 	}
@@ -91,7 +87,7 @@ func (s *Server) resume(ctx context.Context, request resumeRequest) Response {
 		return failure(err.Error())
 	}
 	next := step{mission: current, left: left, decision: decision}
-	next.batch.Changes = []sqlite.Change{{Mission: current.ID, Expected: current.Version, State: decision.State, LivesLeft: decision.Lives, Cause: asked, At: now}}
+	next.batch.Changes = []sqlite.Change{{Mission: current.ID, Expected: current.Version, State: decision.State, Cause: asked, At: now}}
 	next.batch.NewBudgets = raised
 	next.batch.Deadlines = moved
 	if next, err = s.prepareActions(next, now); err != nil {
@@ -101,7 +97,7 @@ func (s *Server) resume(ctx context.Context, request resumeRequest) Response {
 		s.deps.Logger.Error("resume: commit", "mission", request.slug.String(), "err", err)
 		return failure("could not record the resume; check the mission and try again")
 	}
-	return Response{Status: StatusOK, Message: fmt.Sprintf("resumed %s; %s lives and $%s of $%s left, due %s", request.slug, decision.Lives, left, total, deadline.Time().In(s.deps.Config.Zone.Location()).Format("Mon 15:04"))}
+	return Response{Status: StatusOK, Message: fmt.Sprintf("resumed %s; $%s of $%s left, due %s", request.slug, left, total, deadline.Time().In(s.deps.Config.Zone.Location()).Format("Mon 15:04"))}
 }
 
 func (s *Server) deadlineFor(current sqlite.Mission, change deadlineChange, now time.Time) (mission.Deadline, []sqlite.NewDeadline, error) {
@@ -129,19 +125,6 @@ func budgetFor(current sqlite.Mission, change budgetChange) (money.USD, []sqlite
 		return c.total, []sqlite.NewBudget{{Mission: current.ID, Budget: c.total}}, nil
 	}
 	return money.USD{}, nil, fmt.Errorf("serve: unknown budget change %T", change)
-}
-
-func livesFor(current sqlite.Mission, change livesChange) (mission.Lives, error) {
-	switch c := change.(type) {
-	case keepLives:
-		return current.LivesLeft, nil
-	case setLives:
-		if c.lives.Int64() <= current.LivesLeft.Int64() {
-			return mission.Lives{}, fmt.Errorf("--lives must be more than the %s left", current.LivesLeft)
-		}
-		return c.lives, nil
-	}
-	return mission.Lives{}, fmt.Errorf("serve: unknown lives change %T", change)
 }
 
 // Two players in one worktree would overwrite each other's work, and a session

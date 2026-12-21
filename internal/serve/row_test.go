@@ -18,11 +18,6 @@ import (
 
 func TestEachStateGetsItsRow(t *testing.T) {
 	pr := mustPR(t, 7)
-	lives, err := mission.ParseLives(2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	unmet := mission.DoneWhen{doneWhenLine(t, "mail sent"), doneWhenLine(t, "CI green")}
 	at := time.Date(2026, 12, 14, 6, 0, 0, 0, time.UTC)
 	session := id.New[id.Session]()
 	linked, kept := orca.PRLink(orca.LinkPR{PR: pr}), orca.PRLink(orca.KeepPR{})
@@ -34,13 +29,11 @@ func TestEachStateGetsItsRow(t *testing.T) {
 		pr        orca.PRLink
 		attention orca.Attention
 	}{
-		"queued":     {engine.Queued{Since: at}, orca.Todo, "Queued, starts when a player slot is free", kept, none},
-		"playing":    {engine.Playing{Session: session, Since: at}, orca.InProgress, "Playing · $1.25 spent", kept, none},
-		"waiting":    {engine.WaitingCI{Session: session, PR: pr, Head: sha("a")}, orca.InProgress, "Waiting for CI", linked, none},
-		"checkpoint": {engine.Checkpoint{Session: session, PR: pr, Head: sha("a")}, orca.InReview, "Final check · 2 lives left", linked, none},
-		"won":        {engine.Won{PR: pr, Head: sha("a")}, orca.InReview, "Won · PR green", linked, needs},
-		"failed":     {engine.Failed{PR: pr, Unmet: unmet}, orca.InReview, "Failed · unmet: mail sent; CI green", linked, needs},
-		"stuck":      {engine.Stuck{Reason: engine.StuckDeadline{At: at}}, orca.Todo, "Stuck · not done by Mon 06:00", kept, needs},
+		"queued":  {engine.Queued{Since: at}, orca.Todo, "Queued, starts when a player slot is free", kept, none},
+		"playing": {engine.Playing{Session: session, Since: at}, orca.InProgress, "Playing · $1.25 spent", kept, none},
+		"waiting": {engine.WaitingCI{Session: session, PR: pr, Head: sha("a")}, orca.InProgress, "Waiting for CI", linked, none},
+		"won":     {engine.Won{PR: pr, Head: sha("a")}, orca.InReview, "Won · PR green", linked, needs},
+		"stuck":   {engine.Stuck{Reason: engine.StuckDeadline{At: at}}, orca.Todo, "Stuck · not done by Mon 06:00", kept, needs},
 	}
 	spent, err := money.ParseUSD("1.25")
 	if err != nil {
@@ -49,7 +42,7 @@ func TestEachStateGetsItsRow(t *testing.T) {
 	current := sqlite.Mission{File: mission.File{Slug: mustSlug(t, "digest")}}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			row, err := rowOf(rowSource{mission: current, state: c.state, lives: lives}, rowPaths{clone: "/c", worktree: "/w"}, rowFacts{spent: spent, zone: time.UTC})
+			row, err := rowOf(rowSource{mission: current, state: c.state}, rowPaths{clone: "/c", worktree: "/w"}, rowFacts{spent: spent, zone: time.UTC})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -65,13 +58,12 @@ func TestALifecycleShowsEachStateOnTheRow(t *testing.T) {
 	viewer := &fakeViewer{}
 	h, _ := watchedHarness(t, viewer)
 	h.addMission(t, "digest")
-	h.players.next = []func(claude.Invocation) claude.Result{finished, verdict(`[{"index":0,"verdict":"met","evidence":"sent"},{"index":1,"verdict":"met","evidence":"green"}]`)}
+	h.players.next = []func(claude.Invocation) claude.Result{finished}
 	h.ci.pullRequest = engine.PullRequestOpened{PR: mustPR(t, 5), Head: sha("a")}
 
 	h.step(t, "Playing")
 	h.step(t, "WaitingCI")
 	h.ci.checks = github.CIPassed{Head: sha("a")}
-	h.step(t, "Checkpoint")
 	h.step(t, "Won")
 
 	var seen []string
@@ -81,7 +73,7 @@ func TestALifecycleShowsEachStateOnTheRow(t *testing.T) {
 		}
 		seen = append(seen, row.Status.String()+" "+strings.SplitN(row.Note, " ", 2)[0])
 	}
-	want := []string{"in-progress Playing", "in-progress Playing", "in-progress Waiting", "in-review Final", "in-review Won"}
+	want := []string{"in-progress Playing", "in-progress Playing", "in-progress Waiting", "in-review Won"}
 	if strings.Join(seen, ", ") != strings.Join(want, ", ") {
 		t.Errorf("rows: %q\nwant %q", seen, want)
 	}
@@ -101,15 +93,6 @@ func TestARowOrcaRefusesIsLoggedAndTheMissionGoesOn(t *testing.T) {
 	if !strings.Contains(h.logs.String(), "orca row") || !strings.Contains(h.logs.String(), "selector_not_found") {
 		t.Errorf("log: %q; want the refusal", h.logs.String())
 	}
-}
-
-func doneWhenLine(t *testing.T, raw string) mission.DoneWhenLine {
-	t.Helper()
-	line, err := mission.ParseDoneWhenLine(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return line
 }
 
 func mustSlug(t *testing.T, raw string) mission.Slug {

@@ -105,8 +105,6 @@ func needBadge(kind board.NeedKind) ui.Badge {
 	switch kind.(type) {
 	case board.BugReport:
 		return ui.Badge{Icon: ui.IconBug, Tone: ui.Red{}}
-	case board.OutOfLives:
-		return ui.Badge{Icon: ui.IconHeartBreak, Tone: ui.Amber{}}
 	case board.Stuck:
 		return ui.Badge{Icon: ui.IconWarningCircle, Tone: ui.Pink{}}
 	}

@@ -16,6 +16,9 @@ func buildCause(cause sqlite.Cause) (Cause, error) {
 		return Cause{Kind: "queued"}, nil
 	case sqlite.Observed:
 		return observedCause(c.Observation)
+	case sqlite.PastCheckpoint:
+		goals, err := buildGoals(c.Goals)
+		return Cause{Kind: c.Kind.String(), Goals: goals}, err
 	}
 	return Cause{}, fmt.Errorf("status: unknown cause %T", cause)
 }
@@ -42,16 +45,6 @@ func observedCause(observation engine.Observation) (Cause, error) {
 		return Cause{Kind: "ci_red", Head: o.Head.String(), Checks: checks, LogTail: o.Log.String()}, nil
 	case engine.CIGreen:
 		return Cause{Kind: "ci_green", Head: o.Head.String()}, nil
-	case engine.CheckpointActive:
-		return Cause{Kind: "checkpoint_active"}, nil
-	case engine.CheckpointPassed:
-		goals, err := buildGoals(o.Goals)
-		return Cause{Kind: "checkpoint_passed", Goals: goals}, err
-	case engine.CheckpointFailed:
-		goals, err := buildGoals(o.Goals)
-		return Cause{Kind: "checkpoint_failed", Goals: goals}, err
-	case engine.CheckpointLost:
-		return Cause{Kind: "checkpoint_lost"}, nil
 	case engine.ResumeAsked:
 		return Cause{Kind: "resume_asked", Session: o.Session.String()}, nil
 	case engine.DoneAsked:

@@ -27,14 +27,13 @@ func TestEachStateChangeIsSentOnce(t *testing.T) {
 	notifier := &fakeNotifier{}
 	h.server.deps.Notifying = NotifyingWith{Notifier: notifier}
 	h.addMission(t, "digest")
-	h.players.next = []func(claude.Invocation) claude.Result{finished, verdict(`[{"index":0,"verdict":"met","evidence":"sent"},{"index":1,"verdict":"met","evidence":"green"}]`)}
+	h.players.next = []func(claude.Invocation) claude.Result{finished}
 	h.ci.pullRequest = engine.PullRequestOpened{PR: mustPR(t, 5), Head: sha("a")}
 
 	h.step(t, "Playing")
 	h.step(t, "WaitingCI")
 	h.step(t, "WaitingCI")
 	h.ci.checks = github.CIPassed{Head: sha("a")}
-	h.step(t, "Checkpoint")
 	h.step(t, "Won")
 
 	var states []string
@@ -44,7 +43,7 @@ func TestEachStateChangeIsSentOnce(t *testing.T) {
 		}
 		states = append(states, notice.State)
 	}
-	if got := strings.Join(states, " "); got != "playing waiting_ci checkpoint won" {
+	if got := strings.Join(states, " "); got != "playing waiting_ci won" {
 		t.Fatalf("notices: got %q", got)
 	}
 	if last := notifier.sent[len(notifier.sent)-1]; !strings.Contains(last.Note, "Won") {

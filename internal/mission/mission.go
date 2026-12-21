@@ -49,7 +49,6 @@ func Parse(request ParseRequest) (File, error) {
 		Deadline: settings.deadline,
 		Budget:   settings.budget,
 		Pace:     settings.pace,
-		Lives:    settings.lives,
 		Bosses:   settings.bosses,
 	}, nil
 }

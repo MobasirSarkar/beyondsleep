@@ -20,7 +20,6 @@ defaults:
   by: "07:00"
   max_budget_usd: 20
   pace: use the time
-  lives: 2
 
 repos:
   - name: api
@@ -56,7 +55,7 @@ orca:
 | `packs` | none | Pack folders inside the base repo. See [packs](packs.md). |
 | `theme` | `missions` | Display words. See [theme](#theme). |
 | `orca.cli` | none | Absolute path of the Orca CLI on the arena. When set, each running player shows live in Orca. See [watching players](#watching-players). |
-| `notify` | none | Optional argument list run on each mission state change, with three more arguments: the mission, the new state (`queued`, `playing`, `waiting_ci`, `checkpoint`, `won`, `failed` or `stuck`) and a one-line note. It runs in the base repo folder, gets 10 seconds, and a failure is only logged. Never a shell string. |
+| `notify` | none | Optional argument list run on each mission state change, with three more arguments: the mission, the new state (`queued`, `playing`, `waiting_ci`, `won`, `stuck`, `resting` or `closed`) and a one-line note. It runs in the base repo folder, gets 10 seconds, and a failure is only logged. Never a shell string. |
 | `orca.players` | `tab` | What a player's Orca tab shows: `tab`, Claude Code itself, or `log`, the headless player's run log. See [watching players](#watching-players). |
 
 ## Defaults
@@ -68,7 +67,6 @@ The `defaults` block sets mission fields that a mission file leaves out. See [mi
 | `defaults.by` | `"07:00"` |
 | `defaults.max_budget_usd` | `20` |
 | `defaults.pace` | `use the time` |
-| `defaults.lives` | `2` |
 
 ## Precedence
 
@@ -90,8 +88,6 @@ Built-in themes:
 | arena | Arena | Sandbox |
 | mission | Mission | Goal |
 | player | Player | Agent |
-| checkpoint | Checkpoint | Final check |
-| lives | Lives | Retries |
 | win | Win | Done |
 | boss | Boss level | Approval |
 | recap | Daily recap | Morning report |
@@ -110,7 +106,7 @@ theme:
 
 With `orca.cli` set, `serve` shows every running player in [Orca](https://github.com/stablyai/orca) on the arena. It registers the repo clone in Orca once, with its non-Orca worktrees shown, so each mission worktree is an Orca workspace. Orca finds a worktree made by `git` only on its next scan, so before it opens a tab `serve` waits until Orca lists the worktree, asking every 2 seconds for up to a minute.
 
-`orca.players` picks what the tab shows. Either way `serve` owns the player: sandbox, budget, stop and result work as without Orca, and the final check always runs headless with its log in a `Checkpoint: <slug>` tab, because it needs `--print`.
+`orca.players` picks what the tab shows. Either way `serve` owns the player: sandbox, budget, stop and result work as without Orca.
 
 | | `log` | `tab` (default) |
 |---|---|---|
@@ -118,8 +114,8 @@ With `orca.cli` set, `serve` shows every running player in [Orca](https://github
 | The tab shows | `beyond watch` on the run log: each tool call, the text and the end | Claude Code's own screen, with Orca's agent status and chat view |
 | A turn ends when | Claude exits | Claude's Stop hook tells `serve`; Claude stays open in the tab |
 | The budget stops it | `--max-budget-usd` | `serve`, when the cost Claude's status line reports reaches what the mission has left |
-| CI red or a failed check | a new headless run resumes the session | `serve` types the resume prompt into the open tab |
-| The tab closes | when the run ends | when the mission is won, failed or stuck, or `serve` stops |
+| CI red | a new headless run resumes the session | `serve` types the resume prompt into the open tab |
+| The tab closes | when the run ends | when the mission is won, closed or stuck, or `serve` stops |
 | Orca cannot open the tab | the player runs; `serve` logs the `beyond watch <log>` command to run by hand | the player runs headless, as with `log` |
 
 ### Players in a log
@@ -136,13 +132,13 @@ With `orca.cli` set, `serve` shows every running player in [Orca](https://github
 4. When the mission needs the player again, `serve` sends the resume prompt into the same Claude with `orca terminal send`, stripped of terminal control characters. A prompt over 16 KB goes into `.beyond-message.md` in the worktree, and the sent prompt tells the player to read it and delete it.
 5. To stop the player at its budget, its deadline or the end of the mission, `serve` closes the tab. If Orca cannot close it, `serve` kills Claude.
 
-If you close a player's tab by hand, `beyond player` stops Claude and tells `serve`. The run counts as stopped, not crashed: no life is spent, and on its next tick `serve` resumes the same session in a new tab. To stop a mission for good, use `beyond done`. If Claude quits by itself, the run counts as a crash, as it does headless.
+If you close a player's tab by hand, `beyond player` stops Claude and tells `serve`. The run counts as stopped, not crashed, and on its next tick `serve` resumes the same session in a new tab. To stop a mission for good, use `beyond done`. If Claude quits by itself, the run counts as a crash, as it does headless.
 
 ### Claude accounts
 
 With `orca.cli` set, every run uses a Claude account from Orca. `serve` reads `orca account list --agent claude` every 5 minutes: the account selected in Orca first, then Orca's other accounts, then the system login (`~/.claude`). Each run starts on the first account with usage left, with `CLAUDE_CONFIG_DIR` set to that account's home. Switch the account in Orca and the next run uses it.
 
-When a run stops on its account's usage limit, `serve` reads the limit's reset time from the session transcript, records that the account rests until then, and sets the mission to `resting`. It uses no life. The mission resumes its session on the next account with usage left. In a tab, Claude waits at a limit without ending its turn, so `serve` reads the transcript every minute. While every account rests, no new mission starts, and a final check waits.
+When a run stops on its account's usage limit, `serve` reads the limit's reset time from the session transcript, records that the account rests until then, and sets the mission to `resting`. The mission resumes its session on the next account with usage left. In a tab, Claude waits at a limit without ending its turn, so `serve` reads the transcript every minute. While every account rests, no new mission starts.
 
 Without Orca, runs keep the login of `serve`'s own environment, and a resting mission waits for its own limit to lift.
 
@@ -155,9 +151,7 @@ Each time a mission changes state, `serve` sets its worktree's row in Orca's sid
 | `Queued` | `todo` | Queued, starts when a player slot is free | kept | |
 | `Playing` | `in-progress` | Playing · spend so far | kept | |
 | `WaitingCI` | `in-progress` | Waiting for CI | set | |
-| `Checkpoint` | `in-review` | Final check · lives left | set | |
 | `Won` | `in-review` | Won · PR green | set | yes |
-| `Failed` | `in-review` | Failed · the unmet done-when lines | set | yes |
 | `Stuck` | `todo` | Stuck · the reason | kept | yes |
 | `Resting` | `in-progress` | Resting · the time the account's limit lifts | kept | |
 | `Closed` | `in-review` | Closed by the owner | kept | |

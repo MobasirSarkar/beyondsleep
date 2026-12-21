@@ -12,7 +12,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
 )
 
-var stages = []struct{ label, state string }{{"Queued", "queued"}, {"Playing", "playing"}, {"CI", "waiting_ci"}, {"Checkpoint", "checkpoint"}, {"Won", "won"}}
+var stages = []struct{ label, state string }{{"Queued", "queued"}, {"Playing", "playing"}, {"CI", "waiting_ci"}, {"Won", "won"}}
 
 func (s *Server) clockOf(snapshot status.Snapshot) clockView {
 	zone, err := time.LoadLocation(snapshot.Zone)
@@ -48,9 +48,6 @@ func (s *Server) missionColumns(c clockView) []column[status.Mission] {
 			return ui.Text{Strong: m.Title, Sub: m.Slug + " · " + m.Repo}
 		}},
 		{label: "State", sort: "state", align: ui.Left{}, mobile: ui.Always{}, cell: func(m status.Mission) ui.Component { return stateTag(m.State) }},
-		{label: "Lives", sort: "lives_left", align: ui.Left{}, mobile: ui.WideOnly{}, cell: func(m status.Mission) ui.Component {
-			return ui.Hearts{Left: int(m.LivesLeft), Total: int(m.LivesStart)}
-		}},
 		{label: "Player", sort: "player", align: ui.Left{}, mobile: ui.WideOnly{}, cell: func(m status.Mission) ui.Component { return ui.Mono{Text: board.PlayerName(m.Run)} }},
 		{label: "Deadline", sort: "deadline", align: ui.Right{}, mobile: ui.WideOnly{}, cell: func(m status.Mission) ui.Component { return ui.Mono{Text: c.stamp(m.Deadline)} }},
 	}
@@ -86,7 +83,7 @@ func (s *Server) mission(w http.ResponseWriter, r *http.Request) {
 		tools = append(tools, ui.LinkButton{Link: ui.Link{Label: fmt.Sprintf("Open PR #%d", m.State.PR), Href: m.State.PRURL, Icon: ui.IconGitPullRequest}, Style: ui.Primary{}})
 	}
 	facts := []ui.Component{
-		ui.Cluster{Items: []ui.Component{stateTag(m.State), ui.Hearts{Left: int(m.LivesLeft), Total: int(m.LivesStart)}, ui.Pill{Text: m.Repo}, ui.Pill{Text: board.PlayerName(m.Run)}}},
+		ui.Cluster{Items: []ui.Component{stateTag(m.State), ui.Pill{Text: m.Repo}, ui.Pill{Text: board.PlayerName(m.Run)}}},
 		stepBar(m, events),
 		ui.Notes{Text: "Deadline " + c.stamp(m.Deadline) + stateNote(m.State)},
 	}
@@ -121,7 +118,7 @@ func (s *Server) needs(w http.ResponseWriter, r *http.Request) {
 	}
 	body := ui.Component(ui.Grid{Columns: ui.Three{}, Items: cards})
 	if len(cards) == 0 {
-		body = ui.Card{Body: []ui.Component{ui.EmptyState{Icon: ui.IconCheckCircle, Title: "Nothing needs you", Text: "Stuck missions, bug reports and missions out of lives show here.", Action: ui.NoLink{}}}}
+		body = ui.Card{Body: []ui.Component{ui.EmptyState{Icon: ui.IconCheckCircle, Title: "Nothing needs you", Text: "Stuck missions and bug reports show here.", Action: ui.NoLink{}}}}
 	}
 	s.page(w, r, frame{key: "needs", title: "Needs you", subtitle: fmt.Sprintf("%d missions wait for you, newest first.", len(needs)), body: []ui.Component{ui.Region{ID: "needs", Body: []ui.Component{body}}}})
 }

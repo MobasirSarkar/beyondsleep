@@ -202,7 +202,7 @@ func TestSearchPaletteFragment(t *testing.T) {
 func TestHandToAgentOnNeedsDocsAndReports(t *testing.T) {
 	server, _, _ := fixture(t)
 	needs := html.UnescapeString(local(t, server, "/needs").body)
-	if !strings.Contains(needs, "Mission mail-outbox (") || !strings.Contains(needs, "Find the cause on the Arena (ssh arena)") || !strings.Contains(needs, "Suggest how to split or reword the goals in missions/nightly-sync.md.") {
+	if !strings.Contains(needs, "Mission mail-outbox (") || !strings.Contains(needs, "Find the cause on the Arena (ssh arena)") || !strings.Contains(needs, "The player crashed. Tell me what to change before it runs again.") {
 		t.Error("needs cards carry prompts")
 	}
 	doc := html.UnescapeString(local(t, server, "/library/view/research/realtime/README.md").body)

@@ -8,12 +8,9 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
-
-const checkpointSchema = `{"type":"object","properties":{"lines":{"type":"array","items":{"type":"object","properties":{"index":{"type":"integer"},"verdict":{"type":"string","enum":["met","unmet","unverified"]},"evidence":{"type":"string"}},"required":["index","verdict","evidence"]}}},"required":["lines"]}`
 
 const (
 	stopGrace = 30 * time.Second
@@ -123,14 +120,6 @@ type ClosedByOwner struct{}
 // QuitByItself means Claude ended on its own: /exit, or a crash.
 type QuitByItself struct{ Detail string }
 
-type CheckpointRequest struct {
-	Session id.Session
-	Dir     string
-	Prompt  string
-	Budget  money.USD
-	Env     []string
-}
-
 type Runner struct {
 	binary string
 	env    []string
@@ -188,40 +177,16 @@ type KnownCost struct{ Total money.USD }
 
 type UnknownCost struct{}
 
-//sumtype:decl
-type Output interface{ isOutput() }
-
-type NoOutput struct{}
-
-type StructuredOutput struct{ JSON []byte }
-
 type Result struct {
-	Exit   Exit
-	Cost   Cost
-	Output Output
+	Exit Exit
+	Cost Cost
 }
 
 type resultLine struct {
-	Type       string         `json:"type"`
-	Subtype    string         `json:"subtype"`
-	IsError    bool           `json:"is_error"`
-	TotalCost  jsontext.Value `json:"total_cost_usd"`
-	Structured jsontext.Value `json:"structured_output,omitzero"`
-}
-
-//sumtype:decl
-type Verdict interface{ isVerdict() }
-
-type VerdictPassed struct{ Goals mission.Goals }
-
-type VerdictFailed struct{ Goals mission.Goals }
-
-type VerdictError struct{ Reason string }
-
-type verdictLine struct {
-	Index    int    `json:"index"`
-	Verdict  string `json:"verdict"`
-	Evidence string `json:"evidence"`
+	Type      string         `json:"type"`
+	Subtype   string         `json:"subtype"`
+	IsError   bool           `json:"is_error"`
+	TotalCost jsontext.Value `json:"total_cost_usd"`
 }
 
 //sumtype:decl

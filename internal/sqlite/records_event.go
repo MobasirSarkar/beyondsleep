@@ -7,9 +7,11 @@ func (t StateTag) String() string {
 func (StateWithData) isEventState() {}
 func (StateTagOnly) isEventState()  {}
 
-func (KnownLives) isLivesAfter()   {}
-func (UnknownLives) isLivesAfter() {}
+func (Observed) isCause()       {}
+func (MissionQueued) isCause()  {}
+func (UnknownCause) isCause()   {}
+func (PastCheckpoint) isCause() {}
 
-func (Observed) isCause()      {}
-func (MissionQueued) isCause() {}
-func (UnknownCause) isCause()  {}
+func (k CheckpointKind) String() string {
+	return k.name
+}

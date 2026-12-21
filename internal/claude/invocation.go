@@ -6,11 +6,6 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
 
-var checkpointBash = []string{
-	"Bash(gh pr view *)", "Bash(gh pr diff *)", "Bash(gh pr checks *)", "Bash(gh run view *)", "Bash(gh run list *)",
-	"Bash(git log *)", "Bash(git diff *)", "Bash(git show *)",
-}
-
 func (NewSession) isSessionStart()    {}
 func (ResumeSession) isSessionStart() {}
 
@@ -27,20 +22,6 @@ func PlayInvocation(request PlayRequest) (Invocation, error) {
 	args = append(args, "--permission-mode", "bypassPermissions", "--permission-prompts", "none")
 	args = append(args, packFlags(request.Packs)...)
 	return Invocation{Dir: request.Dir, Args: args, Prompt: request.Prompt, Env: request.Env, Mirror: NoMirror{}}, nil
-}
-
-func CheckpointInvocation(request CheckpointRequest) Invocation {
-	args := []string{"--print", "--session-id", request.Session.String()}
-	args = append(args, commonFlags(request.Budget)...)
-	args = append(args,
-		"--permission-mode", "dontAsk", "--permission-prompts", "none",
-		"--tools", "Read,Grep,Glob,Bash",
-		"--json-schema", checkpointSchema,
-	)
-	for _, rule := range checkpointBash {
-		args = append(args, "--allowedTools", rule)
-	}
-	return Invocation{Dir: request.Dir, Args: args, Prompt: request.Prompt, Env: request.Env, Mirror: NoMirror{}}
 }
 
 func packFlags(packs Packs) []string {

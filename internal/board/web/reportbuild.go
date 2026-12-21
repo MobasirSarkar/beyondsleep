@@ -34,41 +34,22 @@ func nightReport(snapshot status.Snapshot, c clockView, day string) (report.Docu
 	slugs := missionSlugs(snapshot.Missions)
 	inside := eventsBetween(snapshot.Events, from, until)
 	wins := report.Table{Columns: columns("id:ID", "mission:Mission", "title:Title", "repo:Repo", "pr_url:PR")}
-	lost := map[string]int64{}
-	lastLives := map[string]int64{}
 	timeline := report.Table{Columns: columns("time:Time", "mission:Mission", "from:From", "to:To", "what:What happened")}
 	for _, event := range inside {
 		timeline.Rows = append(timeline.Rows, []string{c.full(event.At), slugs[event.Mission].Slug, event.From, event.To.Name, causeText(event)})
-		if event.LivesLeft != nil {
-			if before, seen := lastLives[event.Mission]; seen && *event.LivesLeft < before {
-				lost[event.Mission] += before - *event.LivesLeft
-			}
-			lastLives[event.Mission] = *event.LivesLeft
-		}
 		if event.To.Name == "won" {
 			m := slugs[event.Mission]
 			wins.Rows = append(wins.Rows, []string{event.Mission, m.Slug, m.Title, m.Repo, m.State.PRURL})
 		}
 	}
-	livesTable := report.Table{Columns: columns("id:ID", "mission:Mission", "lives_lost:Lives lost", "lives_left:Lives left")}
-	for _, id := range slices.Sorted(func(yield func(string) bool) {
-		for id := range lost {
-			if !yield(id) {
-				return
-			}
-		}
-	}) {
-		livesTable.Rows = append(livesTable.Rows, []string{id, slugs[id].Slug, strconv.FormatInt(lost[id], 10), strconv.FormatInt(lastLives[id], 10)})
-	}
 	return report.Document{
 		Kind: "night", Slug: "report", Title: "Night of " + c.day(night.Starts), Generated: c.now, Filters: "night=" + c.day(night.Starts),
 		Sections: []report.Section{
 			{Heading: "Summary", Table: report.Table{Columns: columns("metric:Metric", "value:Value"), Rows: [][]string{
-				{"clears", strconv.Itoa(night.Clears)}, {"stuck", strconv.Itoa(night.Stuck)}, {"out_of_lives", strconv.Itoa(night.Failed)}, {"lives_lost", strconv.FormatInt(night.LivesLost, 10)},
+				{"clears", strconv.Itoa(night.Clears)}, {"stuck", strconv.Itoa(night.Stuck)}, {"closed", strconv.Itoa(night.Closed)},
 			}}},
 			{Heading: "Wins", Table: wins},
 			{Heading: "Needs you", Table: needsTable(snapshot)},
-			{Heading: "Lives lost", Table: livesTable},
 			{Heading: "Timeline", Table: timeline},
 		},
 	}, nil
@@ -76,13 +57,13 @@ func nightReport(snapshot status.Snapshot, c clockView, day string) (report.Docu
 
 func weekReport(snapshot status.Snapshot, c clockView) report.Document {
 	nights := snapshot.Series.Nights[max(0, len(snapshot.Series.Nights)-7):]
-	perNight := report.Table{Columns: columns("night:Night", "clears:Clears", "stuck:Stuck", "out_of_lives:Out of lives", "lives_lost:Lives lost")}
+	perNight := report.Table{Columns: columns("night:Night", "clears:Clears", "stuck:Stuck", "closed:Closed")}
 	for _, night := range nights {
-		perNight.Rows = append(perNight.Rows, []string{c.day(night.Starts), strconv.Itoa(night.Clears), strconv.Itoa(night.Stuck), strconv.Itoa(night.Failed), strconv.FormatInt(night.LivesLost, 10)})
+		perNight.Rows = append(perNight.Rows, []string{c.day(night.Starts), strconv.Itoa(night.Clears), strconv.Itoa(night.Stuck), strconv.Itoa(night.Closed)})
 	}
-	stages := report.Table{Columns: columns("stage:Stage", "lives_lost:Lives lost", "setbacks:Setbacks")}
+	stages := report.Table{Columns: columns("stage:Stage", "setbacks:Setbacks")}
 	for _, entry := range toughestStages(snapshot.Events, nights) {
-		stages.Rows = append(stages.Rows, []string{entry.stage, strconv.FormatInt(entry.lives, 10), strconv.Itoa(entry.failures)})
+		stages.Rows = append(stages.Rows, []string{entry.stage, strconv.Itoa(entry.failures)})
 	}
 	return report.Document{
 		Kind: "week", Slug: "report", Title: "Week to " + c.now.In(c.zone).Format(time.DateOnly), Generated: c.now, Filters: "nights=7",
@@ -144,7 +125,7 @@ func missionReport(snapshot status.Snapshot, m status.Mission, c clockView) repo
 	events := eventsOf(snapshot.Events, m.ID)
 	facts := report.Table{Columns: columns("field:Field", "value:Value"), Rows: [][]string{
 		{"id", m.ID}, {"slug", m.Slug}, {"title", m.Title}, {"repo", m.Repo}, {"state", stateTag(m.State).Text},
-		{"lives", fmt.Sprintf("%d of %d", m.LivesLeft, m.LivesStart)}, {"deadline", c.full(m.Deadline)}, {"pr_url", m.State.PRURL},
+		{"deadline", c.full(m.Deadline)}, {"pr_url", m.State.PRURL},
 		{"player", board.PlayerName(m.Run)}, {"boss_levels", strings.Join(m.Bosses, ", ")},
 	}}
 	verdicts := map[string]status.Goal{}
@@ -179,8 +160,6 @@ func needsTable(snapshot status.Snapshot) report.Table {
 		switch kind := need.Kind.(type) {
 		case board.BugReport:
 			detail = kind.Request
-		case board.OutOfLives:
-			detail = "unmet: " + strings.Join(kind.Unmet, "; ")
 		case board.Stuck:
 			detail = board.StuckReason(kind.Reason)
 		}

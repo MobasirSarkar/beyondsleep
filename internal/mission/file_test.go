@@ -15,7 +15,6 @@ const goodFile = `---
 repo: api
 by: "07:00"
 max_budget_usd: 12.50
-lives: 1
 boss: [prod-tag]
 ---
 # Daily usage digest for the team
@@ -48,7 +47,6 @@ func TestParseGoodFile(t *testing.T) {
 		"title":     {file.Title.String(), "Daily usage digest for the team"},
 		"repo":      {file.Repo.String(), "api"},
 		"budget":    {file.Budget.String(), "12.50"},
-		"lives":     {file.Lives.String(), "1"},
 		"deadline":  {file.Deadline.Time().Format(time.RFC3339), "2026-12-11T07:00:00Z"},
 		"done when": {strings.Join(lines(file.DoneWhen), " | "), "a digest reaches the team address at 00:00 | a broken section shows as unavailable; the rest still sends | CI is green on the pull request"},
 		"bosses":    {file.Bosses[0].String(), "prod-tag"},
@@ -72,8 +70,8 @@ func TestParseUsesDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if file.Budget.String() != "20.00" || file.Lives.String() != "2" {
-		t.Fatalf("got budget %s lives %s, want defaults 20.00 and 2", file.Budget, file.Lives)
+	if file.Budget.String() != "20.00" {
+		t.Fatalf("got budget %s, want the default 20.00", file.Budget)
 	}
 	if _, finishFast := file.Pace.(mission.FinishFast); !finishFast {
 		t.Fatalf("pace: got %#v, want the default FinishFast", file.Pace)
@@ -88,7 +86,7 @@ func TestParseRejects(t *testing.T) {
 	cases := map[string]string{
 		"no front matter":     body,
 		"unclosed":            "---\nrepo: api\n" + body,
-		"missing repo":        "---\nlives: 1\n---\n" + body,
+		"missing repo":        "---\npace: finish fast\n---\n" + body,
 		"unknown key":         "---\nrepo: api\nrun: rm -rf /\n---\n" + body,
 		"duplicate key":       "---\nrepo: api\nrepo: web\n---\n" + body,
 		"alias":               "---\nrepo: &r api\nbase: *r\n---\n" + body,
@@ -102,7 +100,7 @@ func TestParseRejects(t *testing.T) {
 		"bad deadline":        "---\nrepo: api\nby: tomorrow\n---\n" + body,
 		"negative budget":     "---\nrepo: api\nmax_budget_usd: -5\n---\n" + body,
 		"float budget":        "---\nrepo: api\nmax_budget_usd: 1e9\n---\n" + body,
-		"too many lives":      "---\nrepo: api\nlives: 99\n---\n" + body,
+		"lives is gone":       "---\nrepo: api\nlives: 2\n---\n" + body,
 		"bad pace":            "---\nrepo: api\npace: whenever\n---\n" + body,
 		"boss not a list":     "---\nrepo: api\nboss: prod-tag\n---\n" + body,
 		"no title":            "---\nrepo: api\n---\n## Why\nw\n## Done when\n- d\n",
@@ -162,10 +160,6 @@ func request(raw string) mission.ParseRequest {
 	if err != nil {
 		panic(err)
 	}
-	lives, err := mission.ParseLives(2)
-	if err != nil {
-		panic(err)
-	}
 	slug, err := mission.ParseSlug("daily-digest")
 	if err != nil {
 		panic(err)
@@ -173,7 +167,7 @@ func request(raw string) mission.ParseRequest {
 	return mission.ParseRequest{
 		Raw:      []byte(raw),
 		Slug:     slug,
-		Defaults: mission.Defaults{By: by, Budget: budget, Pace: mission.FinishFast{}, Lives: lives},
+		Defaults: mission.Defaults{By: by, Budget: budget, Pace: mission.FinishFast{}},
 		Now:      time.Date(2026, 12, 10, 23, 0, 0, 0, time.UTC),
 		Zone:     zone,
 	}

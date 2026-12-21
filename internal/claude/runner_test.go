@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/claude"
-	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
@@ -164,65 +163,6 @@ func TestPlayInvocationRejectsAMissingSessionStart(t *testing.T) {
 	}
 }
 
-func TestCheckpointInvocationIsReadOnly(t *testing.T) {
-	invocation := claude.CheckpointInvocation(claude.CheckpointRequest{Session: id.New[id.Session](), Budget: budget(t)})
-	joined := strings.Join(invocation.Args, " ")
-	for _, want := range []string{"--permission-mode dontAsk", "--tools Read,Grep,Glob,Bash", "--json-schema", "--allowedTools Bash(gh pr diff *)", "--allowedTools Bash(gh run view *)"} {
-		if !strings.Contains(joined, want) {
-			t.Errorf("missing %q in %s", want, joined)
-		}
-	}
-	for _, forbidden := range []string{"Edit", "Write", "auto", "bypassPermissions"} {
-		if strings.Contains(joined, forbidden) {
-			t.Errorf("checkpoint arguments allow %q: %s", forbidden, joined)
-		}
-	}
-}
-
-func TestVerdict(t *testing.T) {
-	doneWhen := mission.DoneWhen{line(t, "digest sent"), line(t, "CI green")}
-	cases := map[string]string{
-		`{"lines":[{"index":0,"verdict":"met","evidence":"x"},{"index":1,"verdict":"met","evidence":"y"}]}`:   "claude.VerdictPassed",
-		`{"lines":[{"index":0,"verdict":"met","evidence":"x"},{"index":1,"verdict":"unmet","evidence":"y"}]}`: "claude.VerdictFailed",
-	}
-	for raw, want := range cases {
-		verdict, err := claude.ParseVerdict(run(t, "structured:"+raw, checkpoint(t)).Output, doneWhen)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := fmt.Sprintf("%T", verdict); got != want {
-			t.Errorf("%s: got %s, want %s", raw, got, want)
-		}
-	}
-	failed, _ := claude.ParseVerdict(claude.StructuredOutput{JSON: []byte(`{"lines":[{"index":1,"verdict":"unmet","evidence":"no run\u202e"},{"index":0,"verdict":"met","evidence":"x"}]}`)}, doneWhen)
-	goals := failed.(claude.VerdictFailed).Goals
-	if unmet := goals.Unmet(); len(unmet) != 1 || unmet[0].String() != "CI green" {
-		t.Errorf("unmet lines come from the mission, by index: got %v", unmet)
-	}
-	if len(goals) != 2 || goals[0].Goal.String() != "digest sent" || goals[1].Evidence.String() != "no run?" {
-		t.Errorf("every goal keeps its line in mission order and its evidence made printable: got %+v", goals)
-	}
-	if _, met := goals[0].Result.(mission.GoalMet); !met {
-		t.Errorf("goal 0: got %T, want mission.GoalMet", goals[0].Result)
-	}
-	rejected := []string{
-		`{"lines":[{"index":0,"verdict":"met","evidence":"x"}]}`,
-		`{"lines":[{"index":0,"verdict":"met","evidence":"x"},{"index":0,"verdict":"met","evidence":"x"}]}`,
-		`{"lines":[{"index":0,"verdict":"met","evidence":"x"},{"index":5,"verdict":"met","evidence":"x"}]}`,
-		`{"lines":[{"index":0,"verdict":"yes","evidence":"x"},{"index":1,"verdict":"met","evidence":"x"}]}`,
-		`{"lines":[],"extra":true}`,
-		`{"lines":[{"index":0,"verdict":"met","evidence":"x"},{"index":1,"verdict":"unverified","evidence":"gh pr checks denied"}]}`,
-	}
-	for _, raw := range rejected {
-		if _, err := claude.ParseVerdict(claude.StructuredOutput{JSON: []byte(raw)}, doneWhen); err == nil {
-			t.Errorf("%s: want an error", raw)
-		}
-	}
-	if _, err := claude.ParseVerdict(claude.NoOutput{}, doneWhen); err == nil {
-		t.Error("no output: want an error")
-	}
-}
-
 func run(t *testing.T, mode string, invocation claude.Invocation) claude.Result {
 	t.Helper()
 	return runWith(t, t.Context(), mode, invocation)
@@ -276,11 +216,6 @@ func play(t *testing.T, start claude.SessionStart) claude.Invocation {
 	return invocation
 }
 
-func checkpoint(t *testing.T) claude.Invocation {
-	t.Helper()
-	return claude.CheckpointInvocation(claude.CheckpointRequest{Session: id.New[id.Session](), Dir: t.TempDir(), Prompt: "check", Budget: budget(t)})
-}
-
 func budget(t *testing.T) money.USD {
 	t.Helper()
 	usd, err := money.ParseUSD("5")
@@ -288,15 +223,6 @@ func budget(t *testing.T) money.USD {
 		t.Fatal(err)
 	}
 	return usd
-}
-
-func line(t *testing.T, raw string) mission.DoneWhenLine {
-	t.Helper()
-	parsed, err := mission.ParseDoneWhenLine(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return parsed
 }
 
 func processState(pid int) string {
