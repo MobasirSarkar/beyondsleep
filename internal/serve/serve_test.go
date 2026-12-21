@@ -54,6 +54,7 @@ type fakeCI struct {
 	checks      github.CIStatus
 	log         string
 	prState     github.PRState
+	bases       map[repo.PRNumber]repo.Branch
 }
 
 type fakeWorktrees struct {
@@ -303,9 +304,19 @@ func (h *harness) lastState(t *testing.T) string {
 
 func (h *harness) addMission(t *testing.T, slug string) id.Mission {
 	t.Helper()
+	return h.addMissionAfter(t, slug, "")
+}
+
+// addMissionAfter adds a mission whose front matter carries an after line,
+// such as "after: [first]"; an empty line adds none.
+func (h *harness) addMissionAfter(t *testing.T, slug, after string) id.Mission {
+	t.Helper()
+	if after != "" {
+		after += "\n"
+	}
 	parsedSlug, _ := mission.ParseSlug(slug)
 	file, err := mission.Parse(mission.ParseRequest{
-		Raw:      []byte("---\nrepo: api\nby: \"" + time.Now().Add(3*time.Hour).UTC().Format(time.RFC3339) + "\"\n---\n# Digest\n## Why\nAsked.\n## Done when\n- a digest is sent\n- CI is green\n"),
+		Raw:      []byte("---\nrepo: api\n" + after + "by: \"" + time.Now().Add(3*time.Hour).UTC().Format(time.RFC3339) + "\"\n---\n# Digest\n## Why\nAsked.\n## Done when\n- a digest is sent\n- CI is green\n"),
 		Slug:     parsedSlug,
 		Defaults: h.config.Defaults,
 		Now:      time.Now(),
@@ -387,6 +398,13 @@ func (f *fakeCI) FailedLog(context.Context, repo.FullName, github.ActionsRun) (s
 }
 
 func (f *fakeCI) DefaultBranch(context.Context, repo.FullName) (repo.Branch, error) {
+	return repo.ParseBranch("main")
+}
+
+func (f *fakeCI) Base(_ context.Context, _ repo.FullName, pr repo.PRNumber) (repo.Branch, error) {
+	if base, found := f.bases[pr]; found {
+		return base, nil
+	}
 	return repo.ParseBranch("main")
 }
 

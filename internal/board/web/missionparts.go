@@ -154,6 +154,10 @@ func causeText(event status.Event) string {
 		return "resumed by hand after the setup was fixed"
 	case "done_asked":
 		return fmt.Sprintf("marked done by hand: PR #%d merged", cause.PR)
+	case "parent_open":
+		return "CI green; waits for the mission it is stacked on to merge"
+	case "parent_merged":
+		return "mission " + cause.Parent + " merged; moving the pull request onto " + cause.Onto
 	}
 	return strings.ReplaceAll(cause.Kind, "_", " ")
 }

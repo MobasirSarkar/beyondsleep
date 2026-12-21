@@ -52,6 +52,7 @@ type Mission struct {
 	Deadline  string   `json:"deadline"`
 	DoneWhen  []string `json:"done_when"`
 	Bosses    []string `json:"bosses"`
+	After     []string `json:"after"`
 	Run       *Run     `json:"run,omitzero"`
 	BugReport string   `json:"bug_report,omitzero"`
 }
@@ -97,6 +98,8 @@ type Cause struct {
 	LogTail string   `json:"log_tail,omitzero"`
 	Goals   []Goal   `json:"goals,omitzero"`
 	Until   string   `json:"until,omitzero"`
+	Parent  string   `json:"parent,omitzero"`
+	Onto    string   `json:"onto,omitzero"`
 }
 
 type Goal struct {

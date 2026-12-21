@@ -123,7 +123,7 @@ func (s *Server) observeCI(ctx context.Context, current sqlite.Mission) (engine.
 	case github.CIPending:
 		return engine.CIPending{}, nil
 	case github.CIPassed:
-		return engine.CIGreen{Head: ci.Head}, nil
+		return s.greenOrStacked(ctx, current, waiting, ci.Head)
 	case github.CIFailed:
 		return engine.CIRed{Head: ci.Head, Checks: failedChecks(ci), Log: engine.NewCILog(s.failedLog(ctx, current, ci))}, nil
 	}

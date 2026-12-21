@@ -19,6 +19,10 @@ func encodeMission(file mission.File) (missionColumns, error) {
 	if err != nil {
 		return missionColumns{}, &StoreError{Operation: "encode bosses", Err: err}
 	}
+	after, err := json.Marshal(slugTexts(file.After))
+	if err != nil {
+		return missionColumns{}, &StoreError{Operation: "encode after", Err: err}
+	}
 	base, err := encodeBase(file.Base)
 	if err != nil {
 		return missionColumns{}, err
@@ -40,6 +44,7 @@ func encodeMission(file mission.File) (missionColumns, error) {
 		budget:   file.Budget.String(),
 		pace:     pace,
 		bosses:   string(bosses),
+		after:    string(after),
 	}, nil
 }
 
@@ -91,11 +96,14 @@ func decodeTexts(file *mission.File, columns missionColumns) error {
 }
 
 func decodeLists(file *mission.File, columns missionColumns) error {
-	var doneWhen, bosses []string
+	var doneWhen, bosses, after []string
 	if err := json.Unmarshal([]byte(columns.doneWhen), &doneWhen); err != nil {
 		return err
 	}
 	if err := json.Unmarshal([]byte(columns.bosses), &bosses); err != nil {
+		return err
+	}
+	if err := json.Unmarshal([]byte(columns.after), &after); err != nil {
 		return err
 	}
 	parsedDoneWhen, err := parseDoneWhen(doneWhen)
@@ -110,6 +118,13 @@ func decodeLists(file *mission.File, columns missionColumns) error {
 			return err
 		}
 		file.Bosses = append(file.Bosses, bossID)
+	}
+	for _, raw := range after {
+		slug, err := mission.ParseSlug(raw)
+		if err != nil {
+			return err
+		}
+		file.After = append(file.After, slug)
 	}
 	return nil
 }
@@ -147,6 +162,14 @@ func encodePace(pace mission.Pace) (string, error) {
 		return "finish fast", nil
 	}
 	return "", &StoreError{Operation: "encode pace", Err: fmt.Errorf("unknown pace %T", pace)}
+}
+
+func slugTexts(slugs []mission.Slug) []string {
+	texts := make([]string, 0, len(slugs))
+	for _, slug := range slugs {
+		texts = append(texts, slug.String())
+	}
+	return texts
 }
 
 func bossTexts(bosses []mission.BossID) []string {

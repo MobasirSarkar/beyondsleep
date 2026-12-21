@@ -2,6 +2,7 @@ package mission
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
@@ -10,7 +11,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
 
-var frontMatterKeys = []string{"repo", "base", "by", "max_budget_usd", "pace", "boss"}
+var frontMatterKeys = []string{"repo", "base", "by", "max_budget_usd", "pace", "boss", "after"}
 
 func parseFrontMatter(head string, request ParseRequest) (settings, error) {
 	fields, err := yamlnode.ParseDocument(head, frontMatterKeys)
@@ -41,7 +42,11 @@ func parseFrontMatter(head string, request ParseRequest) (settings, error) {
 	if err != nil {
 		return settings{}, err
 	}
-	return settings{repo: repoName, base: base, deadline: deadline, budget: budget, pace: pace, bosses: bosses}, nil
+	after, err := readAfter(fields.Field("after"), request.Slug)
+	if err != nil {
+		return settings{}, err
+	}
+	return settings{repo: repoName, base: base, deadline: deadline, budget: budget, pace: pace, bosses: bosses, after: after}, nil
 }
 
 func readRepo(field yamlnode.Field) (repo.Name, error) {
@@ -125,6 +130,45 @@ func readBosses(field yamlnode.Field) ([]BossID, error) {
 		return parseBossList(value.Node)
 	}
 	return nil, fieldError("boss", fmt.Errorf("unreadable"))
+}
+
+// maxAfter keeps a mission's wait list short enough to read; a longer chain
+// is a plan that wants splitting into stages.
+const maxAfter = 8
+
+func readAfter(field yamlnode.Field, self Slug) ([]Slug, error) {
+	switch value := field.(type) {
+	case yamlnode.Missing:
+		return nil, nil
+	case yamlnode.Present:
+		return parseAfterList(value.Node, self)
+	}
+	return nil, fieldError("after", fmt.Errorf("unreadable"))
+}
+
+func parseAfterList(node yamlnode.Node, self Slug) ([]Slug, error) {
+	items, err := node.List()
+	if err != nil {
+		return nil, fieldError("after", err)
+	}
+	if len(items) > maxAfter {
+		return nil, fieldError("after", fmt.Errorf("%d missions; at most %d", len(items), maxAfter))
+	}
+	after := make([]Slug, 0, len(items))
+	for _, item := range items {
+		slug, err := parseText(item, ParseSlug)
+		if err != nil {
+			return nil, err
+		}
+		if slug == self {
+			return nil, fieldError("after", fmt.Errorf("a mission cannot wait for itself"))
+		}
+		if slices.Contains(after, slug) {
+			return nil, fieldError("after", fmt.Errorf("%s is listed twice", slug))
+		}
+		after = append(after, slug)
+	}
+	return after, nil
 }
 
 func parseBossList(node yamlnode.Node) ([]BossID, error) {

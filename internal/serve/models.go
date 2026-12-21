@@ -131,6 +131,7 @@ type CI interface {
 	FailedLog(ctx context.Context, fullName repo.FullName, run github.ActionsRun) (string, error)
 	DefaultBranch(ctx context.Context, fullName repo.FullName) (repo.Branch, error)
 	PRState(ctx context.Context, fullName repo.FullName, pr repo.PRNumber) (github.PRState, error)
+	Base(ctx context.Context, fullName repo.FullName, pr repo.PRNumber) (repo.Branch, error)
 }
 
 type MissionSource interface {
@@ -500,3 +501,26 @@ type QueueError struct {
 	Slug mission.Slug
 	Err  error
 }
+
+// startPoint is where a mission's worktree starts, or that it must wait.
+//
+//sumtype:decl
+type startPoint interface{ isStartPoint() }
+
+type ownBase struct{}
+
+type stackOn struct {
+	parent mission.Slug
+	branch repo.Branch
+}
+
+type waitFor struct{ missions []mission.Slug }
+
+//sumtype:decl
+type parentStanding interface{ isParentStanding() }
+
+type parentNotWon struct{}
+
+type parentOpen struct{}
+
+type parentDone struct{}

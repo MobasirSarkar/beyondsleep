@@ -84,7 +84,7 @@ func decideQueued(in Input) (Decision, error) {
 		return move(in, playing, StartPlayer{Session: observed.Session}), nil
 	case SlotsFull:
 		return stay(in), nil
-	case PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting:
+	case PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting, ParentOpen, ParentMerged:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -99,7 +99,7 @@ func decidePlaying(state Playing, in Input) (Decision, error) {
 	case PlayerLost:
 		resume := ResumePlayer{Session: state.Session, Message: EngineRestarted{}}
 		return move(in, Playing{Session: state.Session, Since: in.Now}, resume), nil
-	case SlotOpen, SlotsFull, CIPending, CIRed, CIGreen, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting:
+	case SlotOpen, SlotsFull, CIPending, CIRed, CIGreen, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting, ParentOpen, ParentMerged:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -140,6 +140,11 @@ func decideWaitingCI(state WaitingCI, in Input) (Decision, error) {
 		return move(in, Playing{Session: state.Session, Since: in.Now}, resume), nil
 	case CIGreen:
 		return move(in, Won{PR: state.PR, Head: observed.Head}), nil
+	case ParentOpen:
+		return stay(in), nil
+	case ParentMerged:
+		resume := ResumePlayer{Session: state.Session, Message: Restack{PR: state.PR, Parent: observed.Parent, Head: observed.Head, Onto: observed.Onto}}
+		return move(in, Playing{Session: state.Session, Since: in.Now}, resume), nil
 	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting:
 		return Decision{}, unexpected(in)
 	}
@@ -153,7 +158,7 @@ func decideResting(state Resting, in Input) (Decision, error) {
 		return move(in, Playing{Session: state.Session, Since: in.Now}, resume), nil
 	case StillResting:
 		return stay(in), nil
-	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, ResumeAsked, DoneAsked, CloseAsked:
+	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, ResumeAsked, DoneAsked, CloseAsked, ParentOpen, ParentMerged:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)

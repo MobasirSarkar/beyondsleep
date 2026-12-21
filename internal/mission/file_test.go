@@ -15,6 +15,7 @@ const goodFile = `---
 repo: api
 by: "07:00"
 max_budget_usd: 12.50
+after: [schema-change, mailer-setup]
 boss: [prod-tag]
 ---
 # Daily usage digest for the team
@@ -50,6 +51,7 @@ func TestParseGoodFile(t *testing.T) {
 		"deadline":  {file.Deadline.Time().Format(time.RFC3339), "2026-12-11T07:00:00Z"},
 		"done when": {strings.Join(lines(file.DoneWhen), " | "), "a digest reaches the team address at 00:00 | a broken section shows as unavailable; the rest still sends | CI is green on the pull request"},
 		"bosses":    {file.Bosses[0].String(), "prod-tag"},
+		"after":     {file.After[0].String() + " " + file.After[1].String(), "schema-change mailer-setup"},
 		"extra":     {file.Extra.String(), "## Notes\nKeep it short."},
 	}
 	for name, pair := range checks {
@@ -103,6 +105,11 @@ func TestParseRejects(t *testing.T) {
 		"lives is gone":       "---\nrepo: api\nlives: 2\n---\n" + body,
 		"bad pace":            "---\nrepo: api\npace: whenever\n---\n" + body,
 		"boss not a list":     "---\nrepo: api\nboss: prod-tag\n---\n" + body,
+		"after not a list":    "---\nrepo: api\nafter: first\n---\n" + body,
+		"after itself":        "---\nrepo: api\nafter: [daily-digest]\n---\n" + body,
+		"after twice":         "---\nrepo: api\nafter: [first, first]\n---\n" + body,
+		"after a bad name":    "---\nrepo: api\nafter: [../first]\n---\n" + body,
+		"after too many":      "---\nrepo: api\nafter: [a, b, c, d, e, f, g, h, i]\n---\n" + body,
 		"no title":            "---\nrepo: api\n---\n## Why\nw\n## Done when\n- d\n",
 		"no why":              "---\nrepo: api\n---\n# T\n## Done when\n- d\n",
 		"empty why":           "---\nrepo: api\n---\n# T\n## Why\n\n## Done when\n- d\n",
