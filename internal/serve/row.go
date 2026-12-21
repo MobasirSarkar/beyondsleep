@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
@@ -63,18 +62,8 @@ func rowOf(source rowSource, paths rowPaths, facts rowFacts) (orca.RowRequest, e
 	case engine.WaitingCI:
 		row.Status, row.Note, row.PR = orca.InProgress, "Waiting for CI", orca.LinkPR{PR: state.PR}
 		return row, nil
-	case engine.Checkpoint:
-		row.Status, row.Note, row.PR = orca.InReview, "Final check · "+source.lives.String()+" lives left", orca.LinkPR{PR: state.PR}
-		return row, nil
 	case engine.Won:
 		row.Status, row.Note, row.PR, row.Attention = orca.InReview, "Won · PR green", orca.LinkPR{PR: state.PR}, orca.NeedsOwner{}
-		return row, nil
-	case engine.Failed:
-		unmet := make([]string, 0, len(state.Unmet))
-		for _, line := range state.Unmet {
-			unmet = append(unmet, line.String())
-		}
-		row.Status, row.Note, row.PR, row.Attention = orca.InReview, "Failed · unmet: "+strings.Join(unmet, "; "), orca.LinkPR{PR: state.PR}, orca.NeedsOwner{}
 		return row, nil
 	case engine.Stuck:
 		reason, err := stuckNote(state.Reason, facts.zone)

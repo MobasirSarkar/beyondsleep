@@ -126,7 +126,7 @@ func scanMission(source scanner) (Mission, error) {
 	var row missionRow
 	c := &row.columns
 	err := source.Scan(&row.id, &c.slug, &c.repo, &c.base, &c.title, &c.why, &c.doneWhen, &c.context, &c.extra,
-		&c.deadline, &c.budget, &c.pace, &c.bosses, &row.livesStart, &row.livesLeft, &row.stateTag, &row.stateData, &row.version,
+		&c.deadline, &c.budget, &c.pace, &c.bosses, &row.stateTag, &row.stateData, &row.version,
 		&row.runID, &row.sessionID, &row.runKind, &row.runStartedAt, &row.runSlot)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Mission{}, err
@@ -146,15 +146,7 @@ func decodeMissionRow(row missionRow) (Mission, error) {
 	if err != nil {
 		return Mission{}, err
 	}
-	livesStart, err := mission.ParseLives(row.livesStart)
-	if err != nil {
-		return Mission{}, err
-	}
-	livesLeft, err := mission.ParseLives(row.livesLeft)
-	if err != nil {
-		return Mission{}, err
-	}
-	file, err := decodeMission(row.columns, livesStart)
+	file, err := decodeMission(row.columns)
 	if err != nil {
 		return Mission{}, err
 	}
@@ -166,7 +158,7 @@ func decodeMissionRow(row missionRow) (Mission, error) {
 	if err != nil {
 		return Mission{}, err
 	}
-	return Mission{ID: missionID, File: file, State: state, LivesLeft: livesLeft, Version: Version{number: row.version}, Run: run}, nil
+	return Mission{ID: missionID, File: file, State: state, Version: Version{number: row.version}, Run: run}, nil
 }
 
 func decodeOpenRun(row missionRow) (Run, error) {

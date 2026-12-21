@@ -28,9 +28,9 @@ func Write(out io.Writer, request Request) error {
 		switch current.State.(type) {
 		case engine.Won:
 			won.lines = append(won.lines, line)
-		case engine.Failed, engine.Stuck:
+		case engine.Stuck:
 			needsYou.lines = append(needsYou.lines, line)
-		case engine.Queued, engine.Playing, engine.WaitingCI, engine.Checkpoint, engine.Resting:
+		case engine.Queued, engine.Playing, engine.WaitingCI, engine.Resting:
 			going.lines = append(going.lines, line)
 		case engine.Closed:
 			closed.lines = append(closed.lines, line)
@@ -59,12 +59,6 @@ func describe(current sqlite.Mission, request Request) (string, error) {
 	switch state := current.State.(type) {
 	case engine.Won:
 		return name + ": " + link(state.PR), nil
-	case engine.Failed:
-		unmet := make([]string, 0, len(state.Unmet))
-		for _, line := range state.Unmet {
-			unmet = append(unmet, line.String())
-		}
-		return fmt.Sprintf("%s: out of lives at %s; not met: %s", name, link(state.PR), strings.Join(unmet, "; ")), nil
 	case engine.Stuck:
 		reason, err := stuckText(state.Reason, request)
 		return name + ": " + reason, err
@@ -74,8 +68,6 @@ func describe(current sqlite.Mission, request Request) (string, error) {
 		return name + ": " + request.Theme.Word(theme.Player).String() + " at work", nil
 	case engine.WaitingCI:
 		return name + ": waiting for CI on " + link(state.PR), nil
-	case engine.Checkpoint:
-		return name + ": final check on " + link(state.PR), nil
 	case engine.Resting:
 		return name + ": every Claude account is at its usage limit; resumes by " + state.Until.In(request.Zone.Location()).Format("Mon 15:04"), nil
 	case engine.Closed:

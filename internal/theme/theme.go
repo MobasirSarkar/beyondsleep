@@ -6,11 +6,11 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/safetext"
 )
 
-var keyNames = [keyCount]string{"base", "arena", "mission", "player", "checkpoint", "lives", "win", "boss", "recap", "bug"}
+var keyNames = [keyCount]string{"base", "arena", "mission", "player", "win", "boss", "recap", "bug"}
 
-var missionWords = [keyCount]string{"Base", "Arena", "Mission", "Player", "Checkpoint", "Lives", "Win", "Boss level", "Daily recap", "Bug report"}
+var missionWords = [keyCount]string{"Base", "Arena", "Mission", "Player", "Win", "Boss level", "Daily recap", "Bug report"}
 
-var plainWords = [keyCount]string{"Home", "Sandbox", "Goal", "Agent", "Final check", "Retries", "Done", "Approval", "Morning report", "Setup problem"}
+var plainWords = [keyCount]string{"Home", "Sandbox", "Goal", "Agent", "Done", "Approval", "Morning report", "Setup problem"}
 
 func (e *ParseError) Error() string {
 	return fmt.Sprintf("theme: %q: %s", e.Input, e.Reason)

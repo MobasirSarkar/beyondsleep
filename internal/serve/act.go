@@ -18,9 +18,8 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
 
-func (newPlay) isWork()       {}
-func (resumePlay) isWork()    {}
-func (checkpointRun) isWork() {}
+func (newPlay) isWork()    {}
+func (resumePlay) isWork() {}
 
 func (s *Server) prepareActions(next step, now time.Time) (step, error) {
 	for _, action := range next.decision.Actions {
@@ -67,10 +66,7 @@ func pendingFor(current sqlite.Mission, action engine.Action) (*pendingStart, er
 	case engine.ResumePlayer:
 		base.session, base.kind, base.work = a.Session, sqlite.PlayRun{}, resumePlay{message: a.Message}
 		return &base, nil
-	case engine.StartCheckpoint:
-		base.session, base.kind, base.work = id.New[id.Session](), sqlite.CheckpointRun{}, checkpointRun{pr: a.PR, head: a.Head}
-		return &base, nil
-	case engine.StopPlayer, engine.StopCheckpoint:
+	case engine.StopPlayer:
 		return nil, nil
 	}
 	return nil, fmt.Errorf("serve: unknown action %T", action)
@@ -79,11 +75,11 @@ func pendingFor(current sqlite.Mission, action engine.Action) (*pendingStart, er
 func (s *Server) stopRuns(next step) {
 	for _, action := range next.decision.Actions {
 		switch action.(type) {
-		case engine.StopPlayer, engine.StopCheckpoint:
+		case engine.StopPlayer:
 			if active, present := s.running[next.mission.ID]; present {
 				active.cancel()
 			}
-		case engine.StartPlayer, engine.ResumePlayer, engine.StartCheckpoint:
+		case engine.StartPlayer, engine.ResumePlayer:
 		}
 	}
 }
@@ -105,7 +101,7 @@ func (s *Server) launch(ctx context.Context, start pendingStart) {
 // at once as limited, so the mission rests instead of failing on the API.
 func (s *Server) playOnAccount(ctx context.Context, start pendingStart) (claude.Result, claude.Usage) {
 	if resting, allResting := start.account.(account.AllResting); allResting {
-		return claude.Result{Exit: claude.Stopped{}, Cost: claude.UnknownCost{}, Output: claude.NoOutput{}}, claude.UsageLimitReached{Until: resting.Until}
+		return claude.Result{Exit: claude.Stopped{}, Cost: claude.UnknownCost{}}, claude.UsageLimitReached{Until: resting.Until}
 	}
 	check := s.usageCheckFor(start, time.Now())
 	result := s.play(ctx, start, check)
@@ -161,19 +157,11 @@ func (s *Server) prepare(ctx context.Context, start pendingStart) (prepared, err
 }
 
 func (s *Server) invocationFor(request invocationRequest) (claude.Invocation, error) {
-	start, target, worktree := request.start, request.target, request.worktree
-	switch w := start.work.(type) {
-	case newPlay, resumePlay:
-		play, err := s.playRequestFor(request)
-		if err != nil {
-			return claude.Invocation{}, err
-		}
-		return claude.PlayInvocation(play)
-	case checkpointRun:
-		text := prompt.Checkpoint(prompt.CheckpointRequest{File: start.mission.File, FullName: target.FullName, PR: w.pr, Head: w.head})
-		return claude.CheckpointInvocation(claude.CheckpointRequest{Session: start.session, Dir: worktree.Dir, Prompt: text, Budget: start.budget, Env: accountEnv(start.account)}), nil
+	play, err := s.playRequestFor(request)
+	if err != nil {
+		return claude.Invocation{}, err
 	}
-	return claude.Invocation{}, fmt.Errorf("serve: unknown work %T", start.work)
+	return claude.PlayInvocation(play)
 }
 
 func (s *Server) playRequestFor(request invocationRequest) (claude.PlayRequest, error) {
@@ -195,8 +183,6 @@ func (s *Server) playRequestFor(request invocationRequest) (claude.PlayRequest, 
 			return claude.PlayRequest{}, err
 		}
 		text, begin = resumed, claude.ResumeSession{}
-	case checkpointRun:
-		return claude.PlayRequest{}, fmt.Errorf("serve: a final check is not a play run")
 	}
 	packs, err := s.deps.Packs()
 	if err != nil {

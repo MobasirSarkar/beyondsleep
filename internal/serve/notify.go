@@ -47,12 +47,8 @@ func stateName(state engine.State) (string, error) {
 		return "playing", nil
 	case engine.WaitingCI:
 		return "waiting_ci", nil
-	case engine.Checkpoint:
-		return "checkpoint", nil
 	case engine.Won:
 		return "won", nil
-	case engine.Failed:
-		return "failed", nil
 	case engine.Stuck:
 		return "stuck", nil
 	case engine.Resting:

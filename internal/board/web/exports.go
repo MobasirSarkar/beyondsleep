@@ -130,8 +130,6 @@ func missionExport(c clockView) []exportColumn[status.Mission] {
 		{"title", "Title", func(m status.Mission) string { return m.Title }},
 		{"repo", "Repo", func(m status.Mission) string { return m.Repo }},
 		{"state", "State", func(m status.Mission) string { return stateTag(m.State).Text }},
-		{"lives_left", "Lives left", func(m status.Mission) string { return strconv.FormatInt(m.LivesLeft, 10) }},
-		{"lives_start", "Lives at start", func(m status.Mission) string { return strconv.FormatInt(m.LivesStart, 10) }},
 		{"deadline", "Deadline", func(m status.Mission) string { return c.full(m.Deadline) }},
 		{"pr_url", "PR", func(m status.Mission) string { return m.State.PRURL }},
 		{"player", "Player", func(m status.Mission) string { return board.PlayerName(m.Run) }},

@@ -17,7 +17,6 @@ const (
 	defaultBy         = "07:00"
 	defaultBudget     = "20"
 	defaultPace       = "use the time"
-	defaultLives      = "2"
 	defaultPlayerView = "tab"
 )
 

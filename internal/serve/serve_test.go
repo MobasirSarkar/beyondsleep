@@ -84,7 +84,7 @@ func TestMain(m *testing.M) {
 func TestFullLifecycleEndsInWon(t *testing.T) {
 	h := newHarness(t, 2)
 	h.addMission(t, "digest")
-	h.players.next = []func(claude.Invocation) claude.Result{finished, finished, verdict(`[{"index":0,"verdict":"met","evidence":"sent"},{"index":1,"verdict":"met","evidence":"green"}]`)}
+	h.players.next = []func(claude.Invocation) claude.Result{finished, finished}
 	h.ci.pullRequest = engine.PullRequestOpened{PR: mustPR(t, 5), Head: sha("a")}
 
 	h.step(t, "Playing")
@@ -94,23 +94,21 @@ func TestFullLifecycleEndsInWon(t *testing.T) {
 	h.step(t, "Playing")
 	h.step(t, "WaitingCI")
 	h.ci.checks = github.CIPassed{Head: sha("b")}
-	h.step(t, "Checkpoint")
 	h.step(t, "Won")
 
+	if won := h.mission(t, "digest").State.(engine.Won); won.Head != sha("b") {
+		t.Errorf("won at %s, want the green head", won.Head)
+	}
 	calls := h.players.calls()
-	if len(calls) != 3 {
-		t.Fatalf("got %d claude runs, want 3", len(calls))
+	if len(calls) != 2 {
+		t.Fatalf("got %d claude runs, want 2: a green head starts no further run", len(calls))
 	}
 	if !has(calls[1].Args, "--resume") || !strings.Contains(calls[1].Prompt, "--- FAIL: TestDigest") {
 		t.Errorf("CI red must resume the same session with the log: %v", calls[1].Args)
 	}
-	if !has(calls[2].Args, "--json-schema") || !strings.Contains(calls[2].Prompt, strings.Repeat("b", 40)) {
-		t.Errorf("checkpoint must check the green head: %v", calls[2].Args)
-	}
 	for i, call := range calls {
-		players := i < 2
-		if has(call.Args, "/base/packs/team") != players || has(call.Args, "/state/guidance.md") != players {
-			t.Errorf("run %d: packs reach players only, never the checkpoint: %v", i, call.Args)
+		if !has(call.Args, "/base/packs/team") || !has(call.Args, "/state/guidance.md") {
+			t.Errorf("run %d: every player gets the packs and the guidance: %v", i, call.Args)
 		}
 	}
 	if calls[0].Env[1] == calls[1].Env[1] {
@@ -118,36 +116,10 @@ func TestFullLifecycleEndsInWon(t *testing.T) {
 	}
 }
 
-func TestAVerdictOnAMovedHeadIsDroppedWithoutALife(t *testing.T) {
-	h := newHarness(t, 2)
-	h.addMission(t, "digest")
-	stale := verdict(`[{"index":0,"verdict":"unmet","evidence":"not at this head"},{"index":1,"verdict":"unmet","evidence":"CI running"}]`)
-	passed := verdict(`[{"index":0,"verdict":"met","evidence":"sent"},{"index":1,"verdict":"met","evidence":"green"}]`)
-	h.players.next = []func(claude.Invocation) claude.Result{finished, stale, passed}
-	h.ci.pullRequest = engine.PullRequestOpened{PR: mustPR(t, 5), Head: sha("a")}
-
-	h.step(t, "Playing")
-	h.step(t, "WaitingCI")
-	h.ci.checks = github.CIPassed{Head: sha("a")}
-	h.step(t, "Checkpoint")
-	h.ci.checks = github.CIPending{Head: sha("c")}
-	h.step(t, "WaitingCI")
-	if lives := h.mission(t, "digest").LivesLeft.String(); lives != "2" {
-		t.Fatalf("a moved head cost a life: %s left", lives)
-	}
-	h.ci.checks = github.CIPassed{Head: sha("c")}
-	h.step(t, "Checkpoint")
-	h.step(t, "Won")
-	calls := h.players.calls()
-	if len(calls) != 3 || !strings.Contains(calls[2].Prompt, strings.Repeat("c", 40)) {
-		t.Fatalf("the second check must judge the new head: %d runs", len(calls))
-	}
-}
-
 func TestHistoryKeepsWhyEachChangeHappened(t *testing.T) {
 	h := newHarness(t, 2)
-	h.addMission(t, "history")
-	h.players.next = []func(claude.Invocation) claude.Result{finished, finished, verdict(`[{"index":0,"verdict":"unmet","evidence":"no mail"},{"index":1,"verdict":"met","evidence":"green"}]`)}
+	h.addMission(t, "digest")
+	h.players.next = []func(claude.Invocation) claude.Result{finished, finished}
 	h.ci.pullRequest = engine.PullRequestOpened{PR: mustPR(t, 5), Head: sha("a")}
 	h.step(t, "Playing")
 	h.step(t, "WaitingCI")
@@ -155,8 +127,7 @@ func TestHistoryKeepsWhyEachChangeHappened(t *testing.T) {
 	h.step(t, "Playing")
 	h.step(t, "WaitingCI")
 	h.ci.checks = github.CIPassed{Head: sha("b")}
-	h.step(t, "Checkpoint")
-	h.step(t, "Playing")
+	h.step(t, "Won")
 
 	size, _ := sqlite.ParsePageSize(50)
 	page, err := h.store.Reader.EventsAfter(t.Context(), sqlite.FromStart{}, size)
@@ -165,7 +136,6 @@ func TestHistoryKeepsWhyEachChangeHappened(t *testing.T) {
 	}
 	var kinds []string
 	var red engine.CIRed
-	var failed engine.CheckpointFailed
 	for _, event := range page.Events {
 		observed, isObserved := event.Cause.(sqlite.Observed)
 		if !isObserved {
@@ -176,19 +146,13 @@ func TestHistoryKeepsWhyEachChangeHappened(t *testing.T) {
 		if o, isRed := observed.Observation.(engine.CIRed); isRed {
 			red = o
 		}
-		if o, isFailed := observed.Observation.(engine.CheckpointFailed); isFailed {
-			failed = o
-		}
 	}
-	want := []string{"sqlite.MissionQueued", "engine.SlotOpen", "engine.PlayerExited", "engine.CIRed", "engine.PlayerExited", "engine.CIGreen", "engine.CheckpointFailed"}
+	want := []string{"sqlite.MissionQueued", "engine.SlotOpen", "engine.PlayerExited", "engine.CIRed", "engine.PlayerExited", "engine.CIGreen"}
 	if !slices.Equal(kinds, want) {
 		t.Fatalf("event causes:\n got %v\nwant %v", kinds, want)
 	}
 	if len(red.Checks) != 1 || red.Checks[0].String() != "lint" {
 		t.Errorf("CI red keeps the failing check: got %v", red.Checks)
-	}
-	if len(failed.Goals) != 2 || failed.Goals[0].Evidence.String() != "no mail" {
-		t.Errorf("checkpoint keeps every goal with evidence: got %+v", failed.Goals)
 	}
 }
 
@@ -219,7 +183,7 @@ func TestRestartResumesALostPlayerAndClosesItsOpenRun(t *testing.T) {
 	current := h.mission(t, "lost")
 	session := id.New[id.Session]()
 	h.commit(t, sqlite.Batch{
-		Changes:   []sqlite.Change{{Mission: missionID, Expected: current.Version, State: engine.Playing{Session: session, Since: time.Now()}, LivesLeft: current.LivesLeft, Cause: engine.SlotOpen{Session: session}, At: time.Now()}},
+		Changes:   []sqlite.Change{{Mission: missionID, Expected: current.Version, State: engine.Playing{Session: session, Since: time.Now()}, Cause: engine.SlotOpen{Session: session}, At: time.Now()}},
 		RunStarts: []sqlite.RunStart{{Run: id.New[id.Run](), Mission: missionID, Session: session, Kind: sqlite.PlayRun{}, Slot: slotOne, At: time.Now()}},
 	})
 	h.players.next = []func(claude.Invocation) claude.Result{finished}
@@ -395,7 +359,7 @@ func (f *fakePlayers) Run(ctx context.Context, invocation claude.Invocation, sta
 		select {
 		case <-block:
 		case <-ctx.Done():
-			return claude.Result{Exit: claude.Crashed{Detail: "stopped"}, Cost: claude.UnknownCost{}, Output: claude.NoOutput{}}, nil
+			return claude.Result{Exit: claude.Crashed{Detail: "stopped"}, Cost: claude.UnknownCost{}}, nil
 		}
 	}
 	return behave(invocation), nil
@@ -456,13 +420,7 @@ func (f fakeWorktrees) Prepare(_ context.Context, request gitwork.WorktreeReques
 }
 
 func finished(claude.Invocation) claude.Result {
-	return claude.Result{Exit: claude.Finished{}, Cost: claude.UnknownCost{}, Output: claude.NoOutput{}}
-}
-
-func verdict(lines string) func(claude.Invocation) claude.Result {
-	return func(claude.Invocation) claude.Result {
-		return claude.Result{Exit: claude.Finished{}, Cost: claude.UnknownCost{}, Output: claude.StructuredOutput{JSON: []byte(`{"lines":` + lines + `}`)}}
-	}
+	return claude.Result{Exit: claude.Finished{}, Cost: claude.UnknownCost{}}
 }
 
 func has(args []string, want string) bool {

@@ -14,8 +14,6 @@ const MaxFileSize = 64 << 10
 
 const MaxHorizon = 30 * 24 * time.Hour
 
-const maxLives = 9
-
 const (
 	maxDoneWhenLines = 50
 	codeFence        = "```"
@@ -54,7 +52,6 @@ type Defaults struct {
 	By     clock.TimeOfDay
 	Budget money.USD
 	Pace   Pace
-	Lives  Lives
 }
 
 type DoneWhenLine struct{ text string }
@@ -78,7 +75,6 @@ type File struct {
 	Deadline Deadline
 	Budget   money.USD
 	Pace     Pace
-	Lives    Lives
 	Bosses   []BossID
 }
 
@@ -101,18 +97,8 @@ type settings struct {
 	deadline Deadline
 	budget   money.USD
 	pace     Pace
-	lives    Lives
 	bosses   []BossID
 }
-
-type Lives struct{ left uint8 }
-
-//sumtype:decl
-type LifeUse interface{ isLifeUse() }
-
-type LivesLeft struct{ Lives Lives }
-
-type OutOfLives struct{}
 
 //sumtype:decl
 type Pace interface{ isPace() }

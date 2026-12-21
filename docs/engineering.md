@@ -40,11 +40,9 @@ No implicit state. Every state is a named type.
 | `Queued` | since |
 | `Playing` | session, run, started |
 | `WaitingCI` | session, pull request, head commit |
-| `Checkpoint` | pull request, head commit, lives |
-| `Won` | pull request |
+| `Won` | pull request, head commit |
 | `AtBoss` | pull request, request |
 | `Shipped` | pull request |
-| `Failed` | pull request, unmet done-when lines |
 | `Stuck` | reason |
 
 ### Observations
@@ -74,7 +72,6 @@ Parse, don't validate. Raw input becomes a type once, at the edge.
 | mission row | `id.Mission` (UUIDv7) |
 | claude session | `id.Session` (UUIDv7) |
 | run, request, event | `id.Run`, `id.Request`, `id.Event` (UUIDv7) |
-| retries | `mission.Lives` (`Use()` returns `LivesLeft` or `OutOfLives`) |
 | budget | `money.USD` |
 | deadline | `mission.Deadline` |
 | pull request, commit | `repo.PRNumber`, `repo.CommitSHA` |
@@ -92,7 +89,7 @@ Parse, don't validate. Raw input becomes a type once, at the edge.
 - Names say what a thing is or does, in plain words. A reader who has not seen the code understands them.
 - Package names: short, lowercase, one word, a noun: `mission`, `sqlite`, `recap`.
 - No stutter: `mission.Parse`, not `mission.ParseMission`; `recap.Writer`, not `recap.RecapWriter`.
-- Types are nouns, functions are verbs: `Lives`, `UseLife`, `StartPlayer`.
+- Types are nouns, functions are verbs: `Deadline`, `StartPlayer`.
 - No abbreviations except the common ones: `ID`, `URL`, `PR`, `CI`, `SHA`, `USD`.
 - Error values are `ErrX`; error types are `XError`.
 - No two names that differ by one letter or mean nearly the same thing in one package.

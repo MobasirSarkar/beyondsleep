@@ -130,8 +130,8 @@ func TestEveryPageRendersFromFixtures(t *testing.T) {
 	server, _, _ := fixture(t)
 	for path, wants := range map[string][]string{
 		"/":                  {"Clears tonight", "Read the mail outbox in tests", "Send the daily digest email", `data-region="stats"`, "Arena live"},
-		"/missions":          {"9 missions on arena", "Export any table as CSV", "out of lives", "waiting CI"},
-		"/needs":             {"4 missions wait for you", "Port 5432 refuses connections", "The deadline passed.", "The mission used up its limit.", "beyond start missions/nightly-sync.md"},
+		"/missions":          {"9 missions on arena", "Export any table as CSV", "stuck", "waiting CI"},
+		"/needs":             {"4 missions wait for you", "Port 5432 refuses connections", "The deadline passed.", "The mission used up its limit.", "The player crashed."},
 		"/bugs":              {"API-001", "Digest email never sends", "in progress", "4 bug files"},
 		"/library":           {"Realtime quality", "Join trace", "research/realtime/"},
 		"/reports":           {"External · team.example.com", "Confidential", "Older export", "Beyond · night"},
@@ -170,7 +170,7 @@ func TestMissionFiltersAndDetail(t *testing.T) {
 	if !strings.Contains(won.body, `data-filter-apply disabled>`) {
 		t.Error("Apply must render disabled: the page already shows the applied filters, and enabling it first makes it flicker")
 	}
-	if response := local(t, server, "/missions?lives_left.max=x"); response.status != http.StatusBadRequest || !strings.Contains(response.body, "That filter does not work") {
+	if response := local(t, server, "/missions?deadline.from=x"); response.status != http.StatusBadRequest || !strings.Contains(response.body, "That filter does not work") {
 		t.Errorf("bad filter: %d", response.status)
 	}
 	digest := arena.snapshot.Missions[0]

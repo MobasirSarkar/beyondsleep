@@ -86,7 +86,7 @@ func (w *mirrorWriter) Write(chunk []byte) (int, error) {
 
 func readResult(stdout io.Reader) (Result, error) {
 	reader := bufio.NewReaderSize(stdout, readBufferBytes)
-	found := Result{Exit: Crashed{Detail: "claude printed no result"}, Cost: UnknownCost{}, Output: NoOutput{}}
+	found := Result{Exit: Crashed{Detail: "claude printed no result"}, Cost: UnknownCost{}}
 	line := make([]byte, 0, readBufferBytes)
 	overflow := false
 	for {
@@ -122,7 +122,7 @@ func readResult(stdout io.Reader) (Result, error) {
 
 func classify(ctx context.Context, result Result, err error, stderr string) (Result, error) {
 	if ctx.Err() != nil {
-		return Result{Exit: Stopped{}, Cost: result.Cost, Output: NoOutput{}}, nil
+		return Result{Exit: Stopped{}, Cost: result.Cost}, nil
 	}
 	if _, finished := result.Exit.(Finished); finished && err != nil {
 		result.Exit = Crashed{Detail: fmt.Sprintf("%v: %s", err, stderr)}

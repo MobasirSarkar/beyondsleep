@@ -58,7 +58,6 @@ type frame struct {
 
 type stageTally struct {
 	stage    string
-	lives    int64
 	failures int
 }
 

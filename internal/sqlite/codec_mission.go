@@ -43,7 +43,7 @@ func encodeMission(file mission.File) (missionColumns, error) {
 	}, nil
 }
 
-func decodeMission(columns missionColumns, lives mission.Lives) (mission.File, error) {
+func decodeMission(columns missionColumns) (mission.File, error) {
 	var file mission.File
 	var err error
 	if file.Slug, err = mission.ParseSlug(columns.slug); err != nil {
@@ -75,7 +75,6 @@ func decodeMission(columns missionColumns, lives mission.Lives) (mission.File, e
 	if file.Pace, err = mission.ParsePace(columns.pace); err != nil {
 		return mission.File{}, err
 	}
-	file.Lives = lives
 	return file, nil
 }
 

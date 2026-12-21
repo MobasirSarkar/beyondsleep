@@ -9,7 +9,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/MobasirSarkar/beyondsleep/internal/claude"
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/github"
 	"github.com/MobasirSarkar/beyondsleep/internal/orca"
@@ -165,15 +164,10 @@ func TestATabPlayerTakesItsTurnsInOneTab(t *testing.T) {
 		t.Errorf("spend: got %s, want each turn's share of the session cost to add up to 2.25", spent)
 	}
 	h.ci.checks = github.CIPassed{Head: sha("b")}
-	h.players.next = []func(claude.Invocation) claude.Result{verdict(`[{"index":0,"verdict":"met","evidence":"sent"},{"index":1,"verdict":"met","evidence":"green"}]`)}
-	h.step(t, "Checkpoint")
-	if call := h.players.calls(); len(call) != 1 || !has(call[0].Args, "--json-schema") {
-		t.Fatalf("the final check stays headless: %v", call)
-	}
 	h.step(t, "Won")
 	h.step(t, "Won")
-	if _, closed := viewer.counts(); closed != 2 {
-		t.Errorf("closed %d tabs; want the check's log tab and the player's tab once the mission is won", closed)
+	if _, closed := viewer.counts(); closed != 1 {
+		t.Errorf("closed %d tabs; want the player's tab closed once the mission is won", closed)
 	}
 }
 

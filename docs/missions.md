@@ -46,9 +46,8 @@ YAML between `---` lines. Every field is optional except `repo`. A missing field
 | `repo` | string | Name of a repo in the config `repos` list |
 | `base` | string | Branch to start from. Default: the repo's `base`. |
 | `by` | time `"HH:MM"` or RFC 3339 | Deadline. The player is told it. After it passes, the engine stops the player and reports. |
-| `max_budget_usd` | number | The total for every run of the mission: players, resumes and checkpoints. Each run gets what is left as `claude -p --max-budget-usd`. With less than $1 left, no new run starts and the mission goes stuck. Claude Code estimates spend and can pass it by one turn. Runs whose cost Claude did not report count as nothing. |
+| `max_budget_usd` | number | The total for every run of the mission: players and resumes. Each run gets what is left as `claude -p --max-budget-usd`. With less than $1 left, no new run starts and the mission goes stuck. Claude Code estimates spend and can pass it by one turn. Runs whose cost Claude did not report count as nothing. |
 | `pace` | `use the time` or `finish fast` | Told to the player with the deadline |
-| `lives` | integer | Retries after a failed checkpoint. Default 2. |
 | `boss` | list of boss-level ids | Steps to queue after the win, in order. Each id must exist in a [pack](packs.md#boss-levels). Empty: the mission ends at the win and the pull request waits for you. |
 
 The mission id is the file name without `.md`.
@@ -59,10 +58,10 @@ The mission id is the file name without `.md`.
 |---|---|---|
 | `# <title>` | yes | One line. Shown on the board and in the recap. |
 | `## Why` | yes | The reason. Players make better choices when they know it. |
-| `## Done when` | yes | A bullet list. The checkpoint tests each line. Write lines a reviewer can check from the pull request, CI and the repo. |
+| `## Done when` | yes | A bullet list. It tells the player what finished looks like. Nothing scores it: green CI wins the mission. Write lines a reviewer can check from the pull request, CI and the repo. |
 | `## Context` | no | Facts the player cannot find in the repo: where things live, decisions already made, links. |
 
-Other sections, such as `## Anti-patterns`, pass to the player and the checkpoint unchanged.
+Other sections, such as `## Anti-patterns`, pass to the player unchanged.
 
 ## Lifecycle
 
@@ -72,12 +71,7 @@ stateDiagram-v2
   queued --> playing: a player slot is free
   playing --> waiting_ci: push
   waiting_ci --> playing: CI red, resume with the log
-  waiting_ci --> checkpoint: CI green
-  checkpoint --> playing: a line not met, one life used
-  checkpoint --> waiting_ci: the head moved or CI is no longer green
-  checkpoint --> failed: no lives left
-  failed --> playing: beyond resume
-  checkpoint --> won: every line met
+  waiting_ci --> won: CI green on the head
   won --> boss: boss list not empty
   won --> [*]: boss list empty
   boss --> shipped: you approve each step
@@ -95,13 +89,11 @@ stateDiagram-v2
 | `queued` | Waiting for a free player slot |
 | `playing` | A Claude session is working |
 | `waiting_ci` | The session ended its turn; the engine waits for CI. No tokens are used. |
-| `checkpoint` | A separate read-only session tests each done-when line against the pull request. It gets the whole mission file. Each tick checks that the head it judges is still the pull request's and still green; if not, the check stops and the mission waits for CI again, without using a life. |
-| `won` | Every line met and CI green |
+| `won` | CI green on the pull request's head |
 | `boss` | A boss-level step waits for you |
 | `shipped` | Every boss-level step approved and run |
-| `failed` | The checkpoint failed with no lives left. The recap lists the unmet lines. |
 | `stuck` | A bug report, a crash, a spent budget, no pull request, or the deadline passed. The recap says why. |
-| `resting` | The player's Claude account hit its usage limit. The mission resumes its session on its own, on another account with usage left or when the limit lifts. It uses no life. |
+| `resting` | The player's Claude account hit its usage limit. The mission resumes its session on its own, on another account with usage left or when the limit lifts. |
 | `closed` | You ended it with `beyond done` and no pull request. Any state but `closed` can close. |
 
 ## Resuming a stuck mission
@@ -112,11 +104,9 @@ Fix what stopped the player, then run this on the Arena:
 beyond resume <mission> "<what you fixed>"
 ```
 
-The same Claude session continues in the same worktree, with your note. A resume costs no life: lives count only the checkpoint's retries. It also wakes a `resting` mission before its account's limit lifts.
+The same Claude session continues in the same worktree, with your note. It also wakes a `resting` mission before its account's limit lifts.
 
 A mission whose deadline has passed needs a new one: `beyond resume --by 18:00 <mission> "<note>"`. `--by` takes `HH:MM`, the next such time, or an RFC 3339 time.
-
-A failed mission resumes with the unmet lines and your note. It has no lives left, so its next unmet checkpoint fails it again. `--lives 2` gives it two more retries; the number must be more than now.
 
 A mission stuck on its budget needs more: `beyond resume --budget 60 <mission> "<note>"` sets a new total, which must be more than the current one. The flag goes before the mission name.
 
@@ -128,7 +118,7 @@ When a mission's work lands without Beyond, for example you finished it yourself
 beyond done --pr 470 phoenix-tests-1-design "finished by hand and merged"
 ```
 
-Beyond checks on GitHub that the pull request is merged and comes from the mission's branch, `beyond/<mission>`. Then it stops any running player or checkpoint and sets the mission to `won` with that pull request. Lives, budget and the deadline do not matter. This also closes a `failed` or `stuck` mission whose pull request you merged anyway. A mission already `won` cannot be marked done again.
+Beyond checks on GitHub that the pull request is merged and comes from the mission's branch, `beyond/<mission>`. Then it stops any running player and sets the mission to `won` with that pull request. Budget and the deadline do not matter. This also closes a `stuck` mission whose pull request you merged anyway. A mission already `won` cannot be marked done again.
 
 When the work needs no pull request, or you drop it, leave out `--pr`:
 
@@ -136,7 +126,7 @@ When the work needs no pull request, or you drop it, leave out `--pr`:
 beyond done phoenix-tests-1-design "folded into another mission"
 ```
 
-The mission becomes `closed`, from any state. Beyond stops its player or checkpoint and keeps its branch.
+The mission becomes `closed`, from any state. Beyond stops its player and keeps its branch.
 
 ## Cleanup
 
@@ -147,7 +137,7 @@ Every 10 minutes `serve` removes the worktrees of missions that ended for good:
 | `won`, pull request merged | Removed, even with changes left in it | Deleted |
 | `won`, pull request still open | Kept for your review | Kept |
 | `closed` | Removed when clean; kept if it has uncommitted changes | Kept |
-| `failed`, `stuck`, `resting` | Kept to resume | Kept |
+| `stuck`, `resting` | Kept to resume | Kept |
 
 The pull request and the remote branch stay on GitHub. A removed worktree leaves Orca's sidebar on Orca's next scan. A player tab closes once its mission stops playing.
 

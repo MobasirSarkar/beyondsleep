@@ -22,16 +22,15 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 	needs := board.Needs(snapshot.Missions, snapshot.Events)
 	tonight := lastNight(snapshot.Series.Nights)
 	week := snapshot.Series.Nights[max(0, len(snapshot.Series.Nights)-7):]
-	stats := ui.Grid{Columns: ui.Four{}, Items: []ui.Component{
-		ui.StatCard{Label: "Clears tonight", Value: strconv.Itoa(tonight.Clears), Foot: fmt.Sprintf("%d stuck, %d out of lives", tonight.Stuck, tonight.Failed), Tone: ui.Violet{}, Link: ui.WithLink{Link: ui.Link{Href: "/missions?state=won"}}},
+	stats := ui.Grid{Columns: ui.Three{}, Items: []ui.Component{
+		ui.StatCard{Label: "Clears tonight", Value: strconv.Itoa(tonight.Clears), Foot: fmt.Sprintf("%d stuck, %d closed", tonight.Stuck, tonight.Closed), Tone: ui.Violet{}, Link: ui.WithLink{Link: ui.Link{Href: "/missions?state=won"}}},
 		ui.StatCard{Label: "Needs you", Value: strconv.Itoa(len(needs)), Foot: oldestNeed(needs, c.now), Tone: ui.Pink{}, Link: ui.WithLink{Link: ui.Link{Href: "/needs"}}},
-		ui.StatCard{Label: "Lives lost tonight", Value: strconv.FormatInt(tonight.LivesLost, 10), Foot: fmt.Sprintf("%d this week", livesLost(week)), Tone: ui.Sage{}, Link: ui.WithLink{Link: ui.Link{Href: "/history"}}},
-		ui.StatCard{Label: "Player time tonight", Value: strconv.FormatFloat(playerHours(snapshot.Series.Hours, tonight), 'f', 1, 64), Unit: "h", Foot: fmt.Sprintf("%d still going", len(active(snapshot.Missions))), Tone: ui.Neutral{}, Link: ui.WithLink{Link: ui.Link{Href: "/missions?state=playing&state=waiting_ci&state=checkpoint&state=queued"}}},
+		ui.StatCard{Label: "Player time tonight", Value: strconv.FormatFloat(playerHours(snapshot.Series.Hours, tonight), 'f', 1, 64), Unit: "h", Foot: fmt.Sprintf("%d still going", len(active(snapshot.Missions))), Tone: ui.Neutral{}, Link: ui.WithLink{Link: ui.Link{Href: "/missions?state=playing&state=waiting_ci&state=queued"}}},
 	}}
 	clears, total := 0, 0
 	for _, night := range week {
 		clears += night.Clears
-		total += night.Clears + night.Stuck + night.Failed
+		total += night.Clears + night.Stuck + night.Closed
 	}
 	charts := ui.Grid{Columns: ui.Three{}, Items: []ui.Component{
 		ui.ChartCard{Label: "Clear rate this week", Chart: ui.Gauge{Label: "Clear rate this week", Value: float64(clears), Max: float64(total), Caption: fmt.Sprintf("%d of %d missions won", clears, total)}},
@@ -46,7 +45,7 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 	if len(cards) == 0 {
 		needsBody = ui.Card{Body: []ui.Component{ui.EmptyState{Icon: ui.IconCheckCircle, Title: "Nothing needs you", Action: ui.NoLink{}}}}
 	}
-	going := s.missionTable(active(snapshot.Missions), c, "Nothing is playing", "/missions?state=playing&state=waiting_ci&state=checkpoint&state=queued")
+	going := s.missionTable(active(snapshot.Missions), c, "Nothing is playing", "/missions?state=playing&state=waiting_ci&state=queued")
 	won := s.missionTable(byState(snapshot.Missions, "won"), c, "No wins yet", "/missions?state=won")
 	s.page(w, r, frame{key: "overview", title: "Overview", tools: s.reportTools("Night report", "night", url.Values{}), subtitle: "Morning check: what won, what needs you, what is still going.", body: []ui.Component{
 		ui.Region{ID: "stats", Body: []ui.Component{stats}},
@@ -103,14 +102,6 @@ func lastNight(nights []status.Night) status.Night {
 	return nights[len(nights)-1]
 }
 
-func livesLost(nights []status.Night) int64 {
-	total := int64(0)
-	for _, night := range nights {
-		total += night.LivesLost
-	}
-	return total
-}
-
 func playerHours(hours []status.Hour, tonight status.Night) float64 {
 	starts, err := time.Parse(time.RFC3339, tonight.Starts)
 	if err != nil {
@@ -136,7 +127,7 @@ func active(missions []status.Mission) []status.Mission {
 	var going []status.Mission
 	for _, m := range missions {
 		switch m.State.Name {
-		case "queued", "playing", "waiting_ci", "checkpoint", "resting":
+		case "queued", "playing", "waiting_ci", "resting":
 			going = append(going, m)
 		}
 	}

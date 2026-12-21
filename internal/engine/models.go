@@ -28,19 +28,10 @@ type ResumePlayer struct {
 
 type StopPlayer struct{ Session id.Session }
 
-type StartCheckpoint struct {
-	PR   repo.PRNumber
-	Head repo.CommitSHA
-}
-
-type StopCheckpoint struct{}
-
 //sumtype:decl
 type ResumeMessage interface{ isResumeMessage() }
 
 type CIFailed struct{ Log CILog }
-
-type CheckpointUnmet struct{ Unmet mission.DoneWhen }
 
 type EngineRestarted struct{}
 
@@ -50,12 +41,6 @@ type SetupFixed struct{ Note mission.Text }
 // once an account has usage again.
 type UsageRestored struct{}
 
-// RetryUnmet resumes a failed mission the owner sent back to work.
-type RetryUnmet struct {
-	Note  mission.Text
-	Unmet mission.DoneWhen
-}
-
 type FailedChecks []CheckName
 
 type CheckName struct{ text string }
@@ -64,7 +49,6 @@ type CILog struct{ tail string }
 
 type Input struct {
 	State       State
-	Lives       mission.Lives
 	Deadline    mission.Deadline
 	Left        money.USD
 	Observation Observation
@@ -73,7 +57,6 @@ type Input struct {
 
 type Decision struct {
 	State   State
-	Lives   mission.Lives
 	Actions []Action
 }
 
@@ -114,15 +97,7 @@ type CIRed struct {
 
 type CIGreen struct{ Head repo.CommitSHA }
 
-type CheckpointActive struct{}
-
-type CheckpointPassed struct{ Goals mission.Goals }
-
-type CheckpointFailed struct{ Goals mission.Goals }
-
 type PlayerLost struct{}
-
-type CheckpointLost struct{}
 
 // RestOver says a Claude account has usage again; StillResting says none has.
 type RestOver struct{}
@@ -200,20 +175,9 @@ type WaitingCI struct {
 	Head    repo.CommitSHA
 }
 
-type Checkpoint struct {
-	Session id.Session
-	PR      repo.PRNumber
-	Head    repo.CommitSHA
-}
-
 type Won struct {
 	PR   repo.PRNumber
 	Head repo.CommitSHA
-}
-
-type Failed struct {
-	PR    repo.PRNumber
-	Unmet mission.DoneWhen
 }
 
 type Stuck struct{ Reason StuckReason }

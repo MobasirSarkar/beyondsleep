@@ -69,15 +69,14 @@ func hitLimit(t *testing.T, h *harness, until time.Time) func(claude.Invocation)
 		if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
 			t.Error(err)
 		}
-		return claude.Result{Exit: claude.Crashed{Detail: "usage limit"}, Cost: claude.UnknownCost{}, Output: claude.NoOutput{}}
+		return claude.Result{Exit: claude.Crashed{Detail: "usage limit"}, Cost: claude.UnknownCost{}}
 	}
 }
 
-func TestAUsageLimitRestsTheMissionAndResumesOnAnotherAccountWithoutALife(t *testing.T) {
+func TestAUsageLimitRestsTheMissionAndResumesOnAnotherAccount(t *testing.T) {
 	h := newHarness(t, 1)
 	first, second := twoAccounts(t, h)
 	h.addMission(t, "digest")
-	lives := h.mission(t, "digest").LivesLeft
 	h.players.next = []func(claude.Invocation) claude.Result{hitLimit(t, h, time.Now().Add(2*time.Hour)), finished}
 
 	h.step(t, "Playing")
@@ -93,9 +92,6 @@ func TestAUsageLimitRestsTheMissionAndResumesOnAnotherAccountWithoutALife(t *tes
 	}
 	if !has(calls[1].Args, "--resume") || !has(calls[1].Args, sessionArg(calls[0].Args)) {
 		t.Errorf("the rest must resume the same session: %v", calls[1].Args)
-	}
-	if got := h.mission(t, "digest").LivesLeft; got != lives {
-		t.Errorf("lives: got %s, want %s: a usage limit costs no life", got, lives)
 	}
 	rests, err := h.store.Reader.AccountRests(t.Context())
 	if err != nil {
@@ -152,7 +148,7 @@ func TestCleanupRemovesAWonMissionOnlyOnceItsPullRequestIsMerged(t *testing.T) {
 	h := newHarness(t, 1)
 	missionID := h.addMission(t, "digest")
 	current := h.mission(t, "digest")
-	h.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: current.Version, State: engine.Won{PR: mustPR(t, 5), Head: sha("a")}, LivesLeft: current.LivesLeft, Cause: engine.SlotOpen{Session: id.New[id.Session]()}, At: time.Now()}}})
+	h.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: current.Version, State: engine.Won{PR: mustPR(t, 5), Head: sha("a")}, Cause: engine.SlotOpen{Session: id.New[id.Session]()}, At: time.Now()}}})
 
 	h.server.cleanUp(t.Context(), time.Now())
 	if len(h.removed) != 0 {
@@ -173,7 +169,7 @@ func TestResumeByMovesAPassedDeadline(t *testing.T) {
 	h := newHarness(t, 1)
 	stuckOnABug(t, h, "broken")
 	current := h.mission(t, "broken")
-	h.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: current.ID, Expected: current.Version, State: engine.Stuck{Reason: engine.StuckDeadline{At: time.Now().Add(-time.Minute)}}, LivesLeft: current.LivesLeft, Cause: engine.SlotsFull{}, At: time.Now()}}})
+	h.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: current.ID, Expected: current.Version, State: engine.Stuck{Reason: engine.StuckDeadline{At: time.Now().Add(-time.Minute)}}, Cause: engine.SlotsFull{}, At: time.Now()}}})
 	h.commit(t, sqlite.Batch{Deadlines: []sqlite.NewDeadline{{Mission: current.ID, Deadline: mission.NewDeadline(time.Now().Add(-time.Minute))}}})
 
 	refused := h.server.resume(t.Context(), resumeOf(t, "broken", "more time"))

@@ -1,5 +1,5 @@
 {
-	"version": 1,
+	"version": 2,
 	"generated_at": "2026-12-10T20:00:00Z",
 	"zone": "Asia/Kolkata",
 	"night_starts": "22:00",
@@ -14,8 +14,6 @@
 				"name": "stuck",
 				"reason": "crashed"
 			},
-			"lives_left": 2,
-			"lives_start": 2,
 			"deadline": "2026-12-11T07:00:00Z",
 			"done_when": [
 				"a digest is sent",
@@ -44,8 +42,6 @@
 				"pr_url": "https://github.com/example/api/pull/42",
 				"head": "0123456789abcdef0123456789abcdef01234567"
 			},
-			"lives_left": 1,
-			"lives_start": 2,
 			"deadline": "2026-12-11T07:00:00Z",
 			"done_when": [
 				"a digest is sent",
@@ -66,7 +62,6 @@
 				"name": "queued",
 				"since": "2026-12-10T17:00:00Z"
 			},
-			"lives_left": 2,
 			"cause": {
 				"kind": "queued"
 			}
@@ -80,7 +75,6 @@
 				"name": "queued",
 				"since": "2026-12-10T14:00:00Z"
 			},
-			"lives_left": 2,
 			"cause": {
 				"kind": "queued"
 			}
@@ -94,7 +88,6 @@
 				"name": "stuck",
 				"reason": "crashed"
 			},
-			"lives_left": 2,
 			"cause": {
 				"kind": "player_exited",
 				"outcome": "crashed"
@@ -110,21 +103,13 @@
 				"session": "019b0a00-0000-7000-8000-000000000002",
 				"since": "2026-12-10T19:00:00Z"
 			},
-			"lives_left": 1,
 			"cause": {
-				"kind": "checkpoint_failed",
-				"goals": [
-					{
-						"goal": "a digest is sent",
-						"result": "unmet",
-						"evidence": "no digest in the outbox"
-					},
-					{
-						"goal": "CI is green",
-						"result": "met",
-						"evidence": "checks green"
-					}
-				]
+				"kind": "ci_red",
+				"head": "0123456789abcdef0123456789abcdef01234567",
+				"checks": [
+					"test"
+				],
+				"log_tail": "FAIL digest_test.go"
 			}
 		},
 		{
@@ -138,7 +123,6 @@
 				"pr_url": "https://github.com/example/api/pull/42",
 				"head": "0123456789abcdef0123456789abcdef01234567"
 			},
-			"lives_left": 1,
 			"cause": {
 				"kind": "ci_green",
 				"head": "0123456789abcdef0123456789abcdef01234567"
@@ -155,341 +139,279 @@
 				"starts": "2026-11-27T16:30:00Z",
 				"clears": 0,
 				"stuck": 0,
-				"failed": 0,
-				"lives_lost": 0
+				"closed": 0
 			},
 			{
 				"starts": "2026-11-28T16:30:00Z",
 				"clears": 0,
 				"stuck": 0,
-				"failed": 0,
-				"lives_lost": 0
+				"closed": 0
 			},
 			{
 				"starts": "2026-11-29T16:30:00Z",
 				"clears": 0,
 				"stuck": 0,
-				"failed": 0,
-				"lives_lost": 0
+				"closed": 0
 			},
 			{
 				"starts": "2026-11-30T16:30:00Z",
 				"clears": 0,
 				"stuck": 0,
-				"failed": 0,
-				"lives_lost": 0
+				"closed": 0
 			},
 			{
 				"starts": "2026-12-01T16:30:00Z",
 				"clears": 0,
 				"stuck": 0,
-				"failed": 0,
-				"lives_lost": 0
+				"closed": 0
 			},
 			{
 				"starts": "2026-12-02T16:30:00Z",
 				"clears": 0,
 				"stuck": 0,
-				"failed": 0,
-				"lives_lost": 0
+				"closed": 0
 			},
 			{
 				"starts": "2026-12-03T16:30:00Z",
 				"clears": 0,
 				"stuck": 0,
-				"failed": 0,
-				"lives_lost": 0
+				"closed": 0
 			},
 			{
 				"starts": "2026-12-04T16:30:00Z",
 				"clears": 0,
 				"stuck": 0,
-				"failed": 0,
-				"lives_lost": 0
+				"closed": 0
 			},
 			{
 				"starts": "2026-12-05T16:30:00Z",
 				"clears": 0,
 				"stuck": 0,
-				"failed": 0,
-				"lives_lost": 0
+				"closed": 0
 			},
 			{
 				"starts": "2026-12-06T16:30:00Z",
 				"clears": 0,
 				"stuck": 0,
-				"failed": 0,
-				"lives_lost": 0
+				"closed": 0
 			},
 			{
 				"starts": "2026-12-07T16:30:00Z",
 				"clears": 0,
 				"stuck": 0,
-				"failed": 0,
-				"lives_lost": 0
+				"closed": 0
 			},
 			{
 				"starts": "2026-12-08T16:30:00Z",
 				"clears": 0,
 				"stuck": 0,
-				"failed": 0,
-				"lives_lost": 0
+				"closed": 0
 			},
 			{
 				"starts": "2026-12-09T16:30:00Z",
 				"clears": 0,
 				"stuck": 1,
-				"failed": 0,
-				"lives_lost": 0
+				"closed": 0
 			},
 			{
 				"starts": "2026-12-10T16:30:00Z",
 				"clears": 1,
 				"stuck": 0,
-				"failed": 0,
-				"lives_lost": 1
+				"closed": 0
 			}
 		],
 		"hours": [
 			{
 				"starts": "2026-12-08T20:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-08T21:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-08T22:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-08T23:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T00:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T01:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T02:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T03:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T04:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T05:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T06:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T07:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T08:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T09:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T10:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T11:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T12:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T13:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T14:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T15:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T16:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T17:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T18:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T19:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T20:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T21:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T22:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-09T23:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T00:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T01:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T02:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T03:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T04:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T05:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T06:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T07:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T08:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T09:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T10:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T11:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T12:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T13:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T14:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T15:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T16:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T17:30:00Z",
-				"player_minutes": 0,
-				"checkpoint_minutes": 0
+				"player_minutes": 0
 			},
 			{
 				"starts": "2026-12-10T18:30:00Z",
-				"player_minutes": 30,
-				"checkpoint_minutes": 0
+				"player_minutes": 30
 			},
 			{
 				"starts": "2026-12-10T19:30:00Z",
-				"player_minutes": 30,
-				"checkpoint_minutes": 0
+				"player_minutes": 30
 			}
 		]
 	},

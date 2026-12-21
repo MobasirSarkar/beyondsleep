@@ -12,13 +12,3 @@ func NewEvidence(raw string) Evidence {
 func (e Evidence) String() string {
 	return e.text
 }
-
-func (g Goals) Unmet() DoneWhen {
-	var unmet DoneWhen
-	for _, goal := range g {
-		if _, missed := goal.Result.(GoalUnmet); missed {
-			unmet = append(unmet, goal.Goal)
-		}
-	}
-	return unmet
-}

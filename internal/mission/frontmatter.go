@@ -10,7 +10,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
 
-var frontMatterKeys = []string{"repo", "base", "by", "max_budget_usd", "pace", "lives", "boss"}
+var frontMatterKeys = []string{"repo", "base", "by", "max_budget_usd", "pace", "boss"}
 
 func parseFrontMatter(head string, request ParseRequest) (settings, error) {
 	fields, err := yamlnode.ParseDocument(head, frontMatterKeys)
@@ -37,15 +37,11 @@ func parseFrontMatter(head string, request ParseRequest) (settings, error) {
 	if err != nil {
 		return settings{}, err
 	}
-	lives, err := readLives(fields.Field("lives"), request.Defaults.Lives)
-	if err != nil {
-		return settings{}, err
-	}
 	bosses, err := readBosses(fields.Field("boss"))
 	if err != nil {
 		return settings{}, err
 	}
-	return settings{repo: repoName, base: base, deadline: deadline, budget: budget, pace: pace, lives: lives, bosses: bosses}, nil
+	return settings{repo: repoName, base: base, deadline: deadline, budget: budget, pace: pace, bosses: bosses}, nil
 }
 
 func readRepo(field yamlnode.Field) (repo.Name, error) {
@@ -119,16 +115,6 @@ func readPace(field yamlnode.Field, fallback Pace) (Pace, error) {
 		return parseText(value.Node, ParsePace)
 	}
 	return nil, fieldError("pace", fmt.Errorf("unreadable"))
-}
-
-func readLives(field yamlnode.Field, fallback Lives) (Lives, error) {
-	switch value := field.(type) {
-	case yamlnode.Missing:
-		return fallback, nil
-	case yamlnode.Present:
-		return parseText(value.Node, ParseLivesText)
-	}
-	return Lives{}, fieldError("lives", fmt.Errorf("unreadable"))
 }
 
 func readBosses(field yamlnode.Field) ([]BossID, error) {

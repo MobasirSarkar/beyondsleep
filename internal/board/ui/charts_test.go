@@ -66,7 +66,7 @@ func TestEveryChartHasADataTable(t *testing.T) {
 	points := []ui.Point{{Label: "22:00", Value: 3}}
 	for name, chart := range map[string]ui.Component{
 		"area":  ui.AreaSeries{Label: "Player minutes", Points: points},
-		"trend": ui.TrendLine{Label: "Lives lost", Points: points},
+		"trend": ui.TrendLine{Label: "Player hours", Points: points},
 		"bars":  ui.StackedBars{Label: "Clears", Series: []ui.BarSeries{{Label: "Won", Tone: ui.ChartViolet{}}}, Bars: []ui.Bar{{Label: "Mon", Values: []float64{2}}}},
 	} {
 		html := render(t, renderer, chart)
@@ -82,10 +82,6 @@ func TestEveryChartHasADataTable(t *testing.T) {
 
 func TestSmallComponentsRenderTheirValues(t *testing.T) {
 	renderer := mustRenderer(t)
-	hearts := render(t, renderer, ui.Hearts{Left: 1, Total: 3})
-	if strings.Count(hearts, `class="full"`) != 1 || strings.Count(hearts, `class="empty-h"`) != 2 || !strings.Contains(hearts, "1 of 3 lives left") {
-		t.Errorf("hearts:\n%s", hearts)
-	}
 	progress := render(t, renderer, ui.Progress{Value: 1, Max: 4, Tone: ui.Behind{}, Label: "1 of 4"})
 	if !strings.Contains(progress, `class="fill" width="27.5"`) || !strings.Contains(progress, `prog bad`) {
 		t.Errorf("progress:\n%s", progress)

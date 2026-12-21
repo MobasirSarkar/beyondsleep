@@ -25,10 +25,9 @@ func nightSeries(req Request) ([]Night, error) {
 			nights[k].Clears++
 		case "stuck":
 			nights[k].Stuck++
-		case "failed":
-			nights[k].Failed++
+		case "closed":
+			nights[k].Closed++
 		}
-		nights[k].LivesLost += livesLost(fact)
 	}
 	return nights, nil
 }
@@ -60,22 +59,12 @@ func hourSeries(req Request) ([]Hour, error) {
 			case sqlite.PlayRun:
 				hours[k].PlayerMinutes += minutes
 			case sqlite.CheckpointRun:
-				hours[k].CheckpointMinutes += minutes
 			default:
 				return nil, fmt.Errorf("status: unknown run kind %T", span.Kind)
 			}
 		}
 	}
 	return hours, nil
-}
-
-func livesLost(fact sqlite.StateFact) int64 {
-	after, knownAfter := fact.Lives.(sqlite.KnownLives)
-	before, knownBefore := fact.Before.(sqlite.KnownLives)
-	if !knownAfter || !knownBefore {
-		return 0
-	}
-	return max(0, before.Lives.Int64()-after.Lives.Int64())
 }
 
 func bucketOf(starts []time.Time, at time.Time) int {

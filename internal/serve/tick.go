@@ -87,7 +87,6 @@ func (s *Server) plan(ctx context.Context, current sqlite.Mission, completed map
 	left := current.File.Budget.Minus(spent)
 	decision, err := engine.Decide(engine.Input{
 		State:       current.State,
-		Lives:       current.LivesLeft,
 		Deadline:    current.File.Deadline,
 		Left:        left,
 		Observation: observed,
@@ -100,7 +99,7 @@ func (s *Server) plan(ctx context.Context, current sqlite.Mission, completed map
 	next.batch.RunEnds = append(next.batch.RunEnds, s.endedRuns(current, completed, now)...)
 	if changed(current, decision) {
 		next.batch.Changes = append(next.batch.Changes, sqlite.Change{
-			Mission: current.ID, Expected: current.Version, State: decision.State, LivesLeft: decision.Lives, Cause: observed, At: now,
+			Mission: current.ID, Expected: current.Version, State: decision.State, Cause: observed, At: now,
 		})
 	}
 	return s.prepareActions(next, now)
@@ -130,7 +129,7 @@ func (s *Server) commit(ctx context.Context, next step) error {
 		s.launch(ctx, start)
 	}
 	if len(next.batch.Changes) > 0 {
-		source := rowSource{mission: next.mission, state: next.decision.State, lives: next.decision.Lives}
+		source := rowSource{mission: next.mission, state: next.decision.State}
 		s.showRow(ctx, source)
 		if !sameState(next.mission.State, next.decision.State) {
 			s.notify(ctx, source)
@@ -153,7 +152,7 @@ func (s *Server) endedRuns(current sqlite.Mission, completed map[id.Mission]fini
 }
 
 func changed(current sqlite.Mission, decision engine.Decision) bool {
-	return !sameState(current.State, decision.State) || current.LivesLeft != decision.Lives
+	return !sameState(current.State, decision.State)
 }
 
 func sameState(a, b engine.State) bool {

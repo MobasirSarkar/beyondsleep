@@ -11,7 +11,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 )
 
-func TestResumeRestartsAStuckPlayerWithoutALife(t *testing.T) {
+func TestResumeRestartsAStuckPlayer(t *testing.T) {
 	note, err := mission.ParseText("pkg-config and libssl-dev are installed")
 	if err != nil {
 		t.Fatal(err)
@@ -28,9 +28,6 @@ func TestResumeRestartsAStuckPlayerWithoutALife(t *testing.T) {
 		resume := decision.Actions[0].(engine.ResumePlayer)
 		if resume.Session != session || resume.Message != (engine.SetupFixed{Note: note}) {
 			t.Errorf("%T: resume %#v", reason, resume)
-		}
-		if decision.Lives != mustLives(2) {
-			t.Errorf("%T: lives %v, want 2 kept", reason, decision.Lives)
 		}
 	}
 }
@@ -55,18 +52,15 @@ func TestResumeRefuses(t *testing.T) {
 	}
 }
 
-func TestResumeNeedsNoLives(t *testing.T) {
+func TestResumeRestartsStuckAndRestingMissions(t *testing.T) {
 	asked := engine.ResumeAsked{Session: session}
 	for name, state := range map[string]engine.State{
 		"stuck on a deadline moved later": engine.Stuck{Reason: engine.StuckDeadline{At: now}},
-		"stuck with no lives":             engine.Stuck{Reason: engine.StuckCrashed{}},
-		"failed":                          engine.Failed{PR: pr, Unmet: unmet},
+		"stuck after a crash":             engine.Stuck{Reason: engine.StuckCrashed{}},
 		"resting":                         engine.Resting{Session: session, Until: now.Add(time.Hour)},
 	} {
-		in := input(state, asked)
-		in.Lives = mustLives(0)
-		decision, err := engine.Decide(in)
-		if err != nil || summary(decision) != "Playing [ResumePlayer]" || decision.Lives != mustLives(0) {
+		decision, err := engine.Decide(input(state, asked))
+		if err != nil || summary(decision) != "Playing [ResumePlayer]" {
 			t.Errorf("%s: got %s, %v", name, summary(decision), err)
 		}
 	}
@@ -81,7 +75,6 @@ func TestASpentBudgetStopsEveryNewRun(t *testing.T) {
 	starts := map[string]engine.Input{
 		"first player": input(engine.Queued{Since: now}, engine.SlotOpen{Session: session}),
 		"CI red":       input(engine.WaitingCI{Session: session, PR: pr, Head: headA}, engine.CIRed{Head: headA, Log: engine.NewCILog("FAIL")}),
-		"CI green":     input(engine.WaitingCI{Session: session, PR: pr, Head: headA}, engine.CIGreen{Head: headB}),
 		"player lost":  input(engine.Playing{Session: session, Since: now}, engine.PlayerLost{}),
 	}
 	for name, in := range starts {
@@ -95,15 +88,17 @@ func TestASpentBudgetStopsEveryNewRun(t *testing.T) {
 			if _, spent := stuck.Reason.(engine.StuckBudgetSpent); !isStuck || !spent || len(decision.Actions) != 0 {
 				t.Fatalf("got %s, want Stuck on budget with no actions", summary(decision))
 			}
-			if decision.Lives != in.Lives {
-				t.Error("a spent budget must not cost a life")
-			}
 		})
 	}
 	waiting := input(engine.WaitingCI{Session: session, PR: pr, Head: headA}, engine.CIPending{})
 	waiting.Left = mustUSD("0")
 	if decision, err := engine.Decide(waiting); err != nil || summary(decision) != "WaitingCI []" {
 		t.Fatalf("waiting costs nothing and must go on: %s, %v", summary(decision), err)
+	}
+	green := input(engine.WaitingCI{Session: session, PR: pr, Head: headA}, engine.CIGreen{Head: headB})
+	green.Left = mustUSD("0")
+	if decision, err := engine.Decide(green); err != nil || summary(decision) != "Won []" {
+		t.Fatalf("a green head starts no run, so a spent budget must not stop the win: %s, %v", summary(decision), err)
 	}
 }
 
@@ -119,27 +114,25 @@ func TestResumeNeedsBudgetLeft(t *testing.T) {
 	}
 }
 
-func TestDoneEndsAnyLiveMissionWithoutALife(t *testing.T) {
+func TestDoneEndsAnyLiveMission(t *testing.T) {
 	asked := engine.DoneAsked{PR: pr, Head: headB}
 	cases := map[string]struct {
 		state engine.State
 		want  string
 	}{
-		"queued":     {engine.Queued{Since: now}, "Won []"},
-		"playing":    {engine.Playing{Session: session, Since: now}, "Won [StopPlayer]"},
-		"waiting":    {engine.WaitingCI{Session: session, PR: pr, Head: headA}, "Won []"},
-		"checkpoint": {engine.Checkpoint{Session: session, PR: pr, Head: headA}, "Won [StopCheckpoint]"},
-		"stuck":      {engine.Stuck{Reason: engine.StuckDeadline{At: now}}, "Won []"},
-		"failed":     {engine.Failed{PR: pr, Unmet: unmet}, "Won []"},
-		"resting":    {engine.Resting{Session: session, Until: now}, "Won []"},
+		"queued":  {engine.Queued{Since: now}, "Won []"},
+		"playing": {engine.Playing{Session: session, Since: now}, "Won [StopPlayer]"},
+		"waiting": {engine.WaitingCI{Session: session, PR: pr, Head: headA}, "Won []"},
+		"stuck":   {engine.Stuck{Reason: engine.StuckDeadline{At: now}}, "Won []"},
+		"resting": {engine.Resting{Session: session, Until: now}, "Won []"},
 	}
 	for name, tc := range cases {
 		in := input(tc.state, asked)
 		in.Deadline = mission.NewDeadline(now.Add(-time.Minute))
 		in.Left = mustUSD("0")
 		decision, err := engine.Decide(in)
-		if err != nil || summary(decision) != tc.want || decision.Lives != in.Lives {
-			t.Errorf("%s: got %s, %v; want %s with lives kept", name, summary(decision), err, tc.want)
+		if err != nil || summary(decision) != tc.want {
+			t.Errorf("%s: got %s, %v; want %s", name, summary(decision), err, tc.want)
 		}
 	}
 	for _, ended := range []engine.State{engine.Won{PR: pr, Head: headA}, engine.Closed{}} {
@@ -156,11 +149,10 @@ func TestCloseEndsAnyMissionWithoutAPullRequest(t *testing.T) {
 	}
 	asked := engine.CloseAsked{Note: note}
 	cases := map[engine.State]string{
-		engine.Queued{Since: now}:                                "Closed []",
-		engine.Playing{Session: session, Since: now}:             "Closed [StopPlayer]",
-		engine.Checkpoint{Session: session, PR: pr, Head: headA}: "Closed [StopCheckpoint]",
-		engine.Resting{Session: session, Until: now}:             "Closed []",
-		engine.Stuck{Reason: engine.StuckCrashed{}}:              "Closed []",
+		engine.Queued{Since: now}:                    "Closed []",
+		engine.Playing{Session: session, Since: now}: "Closed [StopPlayer]",
+		engine.Resting{Session: session, Until: now}: "Closed []",
+		engine.Stuck{Reason: engine.StuckCrashed{}}:  "Closed []",
 
 		engine.Won{PR: pr, Head: headA}: "Closed []",
 	}
@@ -177,37 +169,19 @@ func TestCloseEndsAnyMissionWithoutAPullRequest(t *testing.T) {
 	}
 }
 
-func TestResumeRetriesAFailedMissionWithItsUnmetLines(t *testing.T) {
-	note, err := mission.ParseText("the checker judged a stale head")
-	if err != nil {
-		t.Fatal(err)
-	}
-	in := input(engine.Failed{PR: pr, Unmet: unmet}, engine.ResumeAsked{Session: session, Note: note})
-	in.Lives = mustLives(0)
-	decision, err := engine.Decide(in)
-	if err != nil || summary(decision) != "Playing [ResumePlayer]" {
-		t.Fatalf("got %s, %v", summary(decision), err)
-	}
-	resume := decision.Actions[0].(engine.ResumePlayer)
-	retry, isRetry := resume.Message.(engine.RetryUnmet)
-	if !isRetry || retry.Note != note || len(retry.Unmet) != 1 || retry.Unmet[0] != unmet[0] {
-		t.Errorf("resume message %#v", resume.Message)
-	}
-}
-
-func TestAUsageLimitRestsWithoutALifeThenResumesTheSameSession(t *testing.T) {
+func TestAUsageLimitRestsThenResumesTheSameSession(t *testing.T) {
 	until := now.Add(3 * time.Hour)
 	exited := engine.PlayerExited{Outcome: engine.UsageLimited{Until: until}, PullRequest: engine.NoPullRequest{}}
 	decision, err := engine.Decide(input(engine.Playing{Session: session, Since: now}, exited))
-	if err != nil || summary(decision) != "Resting [StopPlayer]" || decision.Lives != mustLives(2) {
-		t.Fatalf("got %s lives %v, %v; want Resting [StopPlayer] with lives kept", summary(decision), decision.Lives, err)
+	if err != nil || summary(decision) != "Resting [StopPlayer]" {
+		t.Fatalf("got %s, %v; want Resting [StopPlayer]", summary(decision), err)
 	}
 	decision, err = engine.Decide(input(decision.State, engine.RestOver{}))
 	if err != nil || summary(decision) != "Playing [ResumePlayer]" {
 		t.Fatalf("got %s, %v", summary(decision), err)
 	}
 	resume := decision.Actions[0].(engine.ResumePlayer)
-	if resume.Session != session || resume.Message != (engine.UsageRestored{}) || decision.Lives != mustLives(2) {
-		t.Errorf("resume %#v lives %v", resume, decision.Lives)
+	if resume.Session != session || resume.Message != (engine.UsageRestored{}) {
+		t.Errorf("resume %#v", resume)
 	}
 }

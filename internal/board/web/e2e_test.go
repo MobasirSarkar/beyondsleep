@@ -81,7 +81,7 @@ func TestPagesInARealBrowser(t *testing.T) {
 	t.Cleanup(server.Close)
 	browser := launch(t, chrome)
 	mission := arena.snapshot.Missions[0].ID
-	pages := []string{"/", "/missions", "/missions?state=won&sort=-lives_left", "/missions/" + mission, "/needs", "/bugs", "/bugs?severity=high",
+	pages := []string{"/", "/missions", "/missions?state=won&sort=-deadline", "/missions/" + mission, "/needs", "/bugs", "/bugs?severity=high",
 		"/bugs/view/api/2026-12-01-API-001-digest-email-never-sends.md", "/library", "/library/view/research/realtime/README.md",
 		"/library/view/research/realtime/2026-12-02-join-trace.html", "/reports", "/history", "/history?nights=14", "/base", "/quality", "/ui", "/search?q=digest", "/bugs/new"}
 	for _, width := range []int{1440, 375} {

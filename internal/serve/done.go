@@ -49,7 +49,7 @@ func (s *Server) done(ctx context.Context, request doneRequest) Response {
 	}
 	now := time.Now()
 	asked := engine.DoneAsked{PR: request.pr, Head: merged.Head, Note: request.note}
-	decision, err := engine.Decide(engine.Input{State: current.State, Lives: current.LivesLeft, Deadline: current.File.Deadline, Observation: asked, Now: now})
+	decision, err := engine.Decide(engine.Input{State: current.State, Deadline: current.File.Deadline, Observation: asked, Now: now})
 	if refused, isRefused := errors.AsType[*engine.NotDoneError](err); isRefused {
 		return failure("cannot mark done: " + refused.Why)
 	}
@@ -57,7 +57,7 @@ func (s *Server) done(ctx context.Context, request doneRequest) Response {
 		return failure(err.Error())
 	}
 	next := step{mission: current, decision: decision}
-	next.batch.Changes = []sqlite.Change{{Mission: current.ID, Expected: current.Version, State: decision.State, LivesLeft: decision.Lives, Cause: asked, At: now}}
+	next.batch.Changes = []sqlite.Change{{Mission: current.ID, Expected: current.Version, State: decision.State, Cause: asked, At: now}}
 	if err := s.commit(ctx, next); err != nil {
 		s.deps.Logger.Error("done: commit", "mission", request.slug.String(), "err", err)
 		return failure("could not record it; check the mission and try again")
@@ -79,7 +79,7 @@ func (s *Server) close(ctx context.Context, request closeRequest) Response {
 	}
 	now := time.Now()
 	asked := engine.CloseAsked{Note: request.note}
-	decision, err := engine.Decide(engine.Input{State: current.State, Lives: current.LivesLeft, Deadline: current.File.Deadline, Observation: asked, Now: now})
+	decision, err := engine.Decide(engine.Input{State: current.State, Deadline: current.File.Deadline, Observation: asked, Now: now})
 	if refused, isRefused := errors.AsType[*engine.NotDoneError](err); isRefused {
 		return failure("cannot close: " + refused.Why)
 	}
@@ -87,7 +87,7 @@ func (s *Server) close(ctx context.Context, request closeRequest) Response {
 		return failure(err.Error())
 	}
 	next := step{mission: current, decision: decision}
-	next.batch.Changes = []sqlite.Change{{Mission: current.ID, Expected: current.Version, State: decision.State, LivesLeft: decision.Lives, Cause: asked, At: now}}
+	next.batch.Changes = []sqlite.Change{{Mission: current.ID, Expected: current.Version, State: decision.State, Cause: asked, At: now}}
 	if err := s.commit(ctx, next); err != nil {
 		s.deps.Logger.Error("close: commit", "mission", request.slug.String(), "err", err)
 		return failure("could not record it; check the mission and try again")

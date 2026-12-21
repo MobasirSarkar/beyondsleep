@@ -76,9 +76,6 @@ func TestNewMissionRoundTrips(t *testing.T) {
 	if !reflect.DeepEqual(found.State, engine.State(engine.Queued{Since: now})) {
 		t.Fatalf("state: got %#v, want Queued", found.State)
 	}
-	if found.LivesLeft != file.Lives {
-		t.Fatalf("lives left: got %s, want %s", found.LivesLeft, file.Lives)
-	}
 	if _, noRun := found.Run.(sqlite.NoOpenRun); !noRun {
 		t.Fatalf("run: got %#v, want NoOpenRun", found.Run)
 	}
@@ -88,14 +85,11 @@ func TestEveryStateRoundTrips(t *testing.T) {
 	session := id.New[id.Session]()
 	pr := mustPR(t, 12)
 	head := mustSHA(t)
-	unmet := mission.DoneWhen{mustLine(t, "CI is green")}
 	states := []engine.State{
 		engine.Queued{Since: now},
 		engine.Playing{Session: session, Since: now},
 		engine.WaitingCI{Session: session, PR: pr, Head: head},
-		engine.Checkpoint{Session: session, PR: pr, Head: head},
 		engine.Won{PR: pr, Head: head},
-		engine.Failed{PR: pr, Unmet: unmet},
 		engine.Stuck{Reason: engine.StuckNoPullRequest{}},
 		engine.Stuck{Reason: engine.StuckCrashed{}},
 		engine.Stuck{Reason: engine.StuckBudgetSpent{}},
@@ -111,7 +105,7 @@ func TestEveryStateRoundTrips(t *testing.T) {
 
 	for _, state := range states {
 		current := store.mission(t, file.Slug)
-		store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: current.Version, State: state, LivesLeft: current.LivesLeft, Cause: engine.SlotOpen{Session: id.New[id.Session]()}, At: now}}})
+		store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: current.Version, State: state, Cause: engine.SlotOpen{Session: id.New[id.Session]()}, At: now}}})
 		if got := store.mission(t, file.Slug).State; !reflect.DeepEqual(got, state) {
 			t.Errorf("got %#v, want %#v", got, state)
 		}
@@ -126,8 +120,8 @@ func TestStaleVersionIsRejected(t *testing.T) {
 	stale := store.mission(t, file.Slug).Version
 
 	playing := engine.Playing{Session: id.New[id.Session](), Since: now}
-	store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: stale, State: playing, LivesLeft: file.Lives, Cause: engine.SlotOpen{Session: id.New[id.Session]()}, At: now}}})
-	err := store.Writer.Commit(t.Context(), sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: stale, State: engine.Queued{Since: now}, LivesLeft: file.Lives, Cause: engine.SlotOpen{Session: id.New[id.Session]()}, At: now}}})
+	store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: stale, State: playing, Cause: engine.SlotOpen{Session: id.New[id.Session]()}, At: now}}})
+	err := store.Writer.Commit(t.Context(), sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: stale, State: engine.Queued{Since: now}, Cause: engine.SlotOpen{Session: id.New[id.Session]()}, At: now}}})
 	if _, typed := errors.AsType[*sqlite.VersionConflictError](err); !typed {
 		t.Fatalf("got %v, want *sqlite.VersionConflictError", err)
 	}
@@ -219,7 +213,7 @@ func TestActiveMissionsSkipsFinishedOnes(t *testing.T) {
 	}})
 	version := store.mission(t, done.Slug).Version
 	won := engine.Won{PR: mustPR(t, 3), Head: mustSHA(t)}
-	store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: doneID, Expected: version, State: won, LivesLeft: done.Lives, Cause: engine.SlotOpen{Session: id.New[id.Session]()}, At: now}}})
+	store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: doneID, Expected: version, State: won, Cause: engine.SlotOpen{Session: id.New[id.Session]()}, At: now}}})
 
 	list, err := store.Reader.ActiveMissions(t.Context())
 	if err != nil {
@@ -375,7 +369,6 @@ func sampleFile(t *testing.T, slug string) mission.File {
 	}
 	by, _ := clock.ParseTimeOfDay("07:00")
 	budget, _ := money.ParseUSD("20")
-	lives, _ := mission.ParseLives(2)
 	parsedSlug, err := mission.ParseSlug(slug)
 	if err != nil {
 		t.Fatal(err)
@@ -383,7 +376,7 @@ func sampleFile(t *testing.T, slug string) mission.File {
 	file, err := mission.Parse(mission.ParseRequest{
 		Raw:      []byte("---\nrepo: api\nbase: develop\nboss: [prod-tag]\n---\n# Digest\n## Why\nThe team asked.\n## Done when\n- a digest is sent\n- CI is green\n## Context\nUse Oban.\n## Notes\nShort.\n"),
 		Slug:     parsedSlug,
-		Defaults: mission.Defaults{By: by, Budget: budget, Pace: mission.UseTheTime{}, Lives: lives},
+		Defaults: mission.Defaults{By: by, Budget: budget, Pace: mission.UseTheTime{}},
 		Now:      now,
 		Zone:     zone,
 	})
@@ -411,15 +404,6 @@ func mustSHA(t *testing.T) repo.CommitSHA {
 	return sha
 }
 
-func mustLine(t *testing.T, raw string) mission.DoneWhenLine {
-	t.Helper()
-	line, err := mission.ParseDoneWhenLine(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return line
-}
-
 func TestOneGroupIsOneTransactionWithAtomicBatches(t *testing.T) {
 	store := openStore(t)
 	good := sampleFile(t, "grouped")
@@ -427,7 +411,7 @@ func TestOneGroupIsOneTransactionWithAtomicBatches(t *testing.T) {
 	missing := id.New[id.Mission]()
 	results, err := sqlite.ApplyGroupForTest(t.Context(), store.Store, []sqlite.Batch{
 		{NewMissions: []sqlite.NewMission{{ID: missionID, File: good, At: now}}},
-		{Changes: []sqlite.Change{{Mission: missing, State: engine.Queued{Since: now}, LivesLeft: good.Lives, Cause: engine.SlotOpen{Session: id.New[id.Session]()}, At: now}}},
+		{Changes: []sqlite.Change{{Mission: missing, State: engine.Queued{Since: now}, Cause: engine.SlotOpen{Session: id.New[id.Session]()}, At: now}}},
 	})
 	if err != nil {
 		t.Fatalf("group: %v", err)
@@ -473,7 +457,7 @@ func TestNewCausesRoundTripInHistory(t *testing.T) {
 	}
 	for _, cause := range causes {
 		current := store.mission(t, file.Slug)
-		store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: current.Version, State: engine.Closed{}, LivesLeft: current.LivesLeft, Cause: cause, At: now}}})
+		store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: current.Version, State: engine.Closed{}, Cause: cause, At: now}}})
 	}
 	page := events(t, store, sqlite.FromStart{}, 10)
 	if len(page.Events) != len(causes)+1 || len(page.Corrupt) != 0 {

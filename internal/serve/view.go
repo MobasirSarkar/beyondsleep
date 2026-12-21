@@ -54,15 +54,10 @@ func (s *Server) showPlayingRow(ctx context.Context, start pendingStart) {
 	if _, isPlay := start.kind.(sqlite.PlayRun); !isPlay {
 		return
 	}
-	s.showRow(ctx, rowSource{mission: start.mission, state: engine.Playing{Session: start.session, Since: time.Now()}, lives: start.mission.LivesLeft})
+	s.showRow(ctx, rowSource{mission: start.mission, state: engine.Playing{Session: start.session, Since: time.Now()}})
 }
 
 func titleOf(start pendingStart) string {
-	switch start.kind.(type) {
-	case sqlite.CheckpointRun:
-		return "Checkpoint: " + start.mission.File.Slug.String()
-	case sqlite.PlayRun:
-	}
 	return "Mission: " + start.mission.File.Slug.String()
 }
 

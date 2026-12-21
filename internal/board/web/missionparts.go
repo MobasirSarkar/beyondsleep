@@ -21,9 +21,6 @@ func needCard(need board.Need, now time.Time, host string) ui.NeedCard {
 	case board.BugReport:
 		card.Said = ui.Said{Label: "The player said", Text: kind.Request, Quote: ui.Quoted{}}
 		card.Steps = ui.Steps{Items: []ui.StepItem{open, {Text: "Fix the setup on the Arena", Action: ui.JustDo{}}, {Text: "Queue the mission again", Action: ui.RunCommand{Command: "beyond start missions/" + m.Slug + ".md"}}}}
-	case board.OutOfLives:
-		card.Said = ui.Said{Label: "Unmet goals", Text: strings.Join(kind.Unmet, "; "), Quote: ui.Plain{}}
-		card.Steps = ui.Steps{Items: []ui.StepItem{open, {Text: "Split or reword the goals, then queue it again", Action: ui.RunCommand{Command: "beyond start missions/" + m.Slug + ".md"}}}}
 	case board.Stuck:
 		card.Said = ui.Said{Label: "Why it stopped", Text: board.StuckReason(kind.Reason), Quote: ui.Plain{}}
 		card.Steps = ui.Steps{Items: []ui.StepItem{open, {Text: "Queue the mission again", Action: ui.RunCommand{Command: "beyond start missions/" + m.Slug + ".md"}}}}
@@ -44,7 +41,7 @@ func stateTag(state status.State) ui.Tag {
 	case "won":
 		return ui.Tag{Text: "won", Tone: ui.Green{}}
 	case "failed":
-		return ui.Tag{Text: "out of lives", Tone: ui.Amber{}}
+		return ui.Tag{Text: "failed", Tone: ui.Amber{}}
 	case "stuck":
 		return ui.Tag{Text: "stuck", Tone: ui.Red{}}
 	case "resting":
@@ -119,21 +116,17 @@ func walkthrough(events []status.Event, c clockView) ui.Component {
 
 func causeText(event status.Event) string {
 	cause := event.Cause
-	lives := ""
-	if event.LivesLeft != nil {
-		lives = " · " + plural(*event.LivesLeft, "life", "lives") + " left"
-	}
 	switch cause.Kind {
 	case "queued":
-		return "queued from the mission file" + lives
+		return "queued from the mission file"
 	case "slot_open":
-		return "a player slot opened" + lives
+		return "a player slot opened"
 	case "slots_full":
-		return "every player slot is busy" + lives
+		return "every player slot is busy"
 	case "player_active":
-		return "the player is working" + lives
+		return "the player is working"
 	case "player_lost":
-		return "the player process was lost" + lives
+		return "the player process was lost"
 	case "player_exited":
 		text := "the player finished"
 		if cause.Outcome != "finished" {
@@ -142,27 +135,27 @@ func causeText(event status.Event) string {
 		if cause.PR != 0 {
 			text += fmt.Sprintf(", PR #%d", cause.PR)
 		}
-		return text + lives
+		return text
 	case "ci_pending":
-		return "CI is running" + lives
+		return "CI is running"
 	case "ci_red":
-		return "CI red: " + strings.Join(cause.Checks, ", ") + lives
+		return "CI red: " + strings.Join(cause.Checks, ", ")
 	case "ci_green":
-		return "CI green on " + shortHead(cause.Head) + lives
+		return "CI green on " + shortHead(cause.Head)
 	case "checkpoint_active":
-		return "the checkpoint is checking the goals" + lives
+		return "the checkpoint is checking the goals"
 	case "checkpoint_passed":
-		return "every goal met" + lives
+		return "every goal met"
 	case "checkpoint_failed":
-		return plural(int64(countGoals(cause.Goals, "unmet")), "goal", "goals") + " unmet" + lives
+		return plural(int64(countGoals(cause.Goals, "unmet")), "goal", "goals") + " unmet"
 	case "checkpoint_lost":
-		return "the checkpoint process was lost" + lives
+		return "the checkpoint process was lost"
 	case "resume_asked":
-		return "resumed by hand after the setup was fixed" + lives
+		return "resumed by hand after the setup was fixed"
 	case "done_asked":
-		return fmt.Sprintf("marked done by hand: PR #%d merged", cause.PR) + lives
+		return fmt.Sprintf("marked done by hand: PR #%d merged", cause.PR)
 	}
-	return strings.ReplaceAll(cause.Kind, "_", " ") + lives
+	return strings.ReplaceAll(cause.Kind, "_", " ")
 }
 
 func goals(m status.Mission, events []status.Event) ui.Component {

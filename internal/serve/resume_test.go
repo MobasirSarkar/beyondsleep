@@ -10,7 +10,6 @@ import (
 
 	"github.com/MobasirSarkar/beyondsleep/internal/claude"
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
-	"github.com/MobasirSarkar/beyondsleep/internal/github"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/sqlite"
 	"github.com/MobasirSarkar/beyondsleep/pkg/dirusers"
@@ -35,13 +34,12 @@ func resumeOf(t *testing.T, slug, note string) resumeRequest {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return resumeRequest{slug: parsed, note: text(t, note), budget: keepBudget{}, lives: keepLives{}, deadline: keepDeadline{}}
+	return resumeRequest{slug: parsed, note: text(t, note), budget: keepBudget{}, deadline: keepDeadline{}}
 }
 
 func TestResumeReplaysTheSameSessionWithTheNote(t *testing.T) {
 	h := newHarness(t, 1)
 	stuckOnABug(t, h, "broken")
-	before := h.mission(t, "broken").LivesLeft
 
 	response := h.server.resume(t.Context(), resumeOf(t, "broken", "installed pkg-config and libssl-dev"))
 	h.server.players.Wait()
@@ -51,9 +49,6 @@ func TestResumeReplaysTheSameSessionWithTheNote(t *testing.T) {
 	after := h.mission(t, "broken")
 	if _, playing := after.State.(engine.Playing); !playing {
 		t.Fatalf("state: got %T, want Playing", after.State)
-	}
-	if after.LivesLeft != before {
-		t.Errorf("lives: got %s, want %s: an owner's resume costs no life", after.LivesLeft, before)
 	}
 	calls := h.players.calls()
 	if len(calls) != 2 {
@@ -139,59 +134,4 @@ func TestOnlyTheOwnerResumesOverTheSocket(t *testing.T) {
 	if err != nil || !strings.HasPrefix(response.Message, "resumed broken") {
 		t.Fatalf("owner resume: %+v, %v", response, err)
 	}
-}
-
-func failedAtTheCheckpoint(t *testing.T, h *harness, slug string) {
-	t.Helper()
-	h.addMission(t, slug)
-	unmet := verdict(`[{"index":0,"verdict":"unmet","evidence":"no email"},{"index":1,"verdict":"met","evidence":"green"}]`)
-	h.players.next = []func(claude.Invocation) claude.Result{finished, unmet, finished, unmet, finished, unmet}
-	h.ci.pullRequest = engine.PullRequestOpened{PR: mustPR(t, 5), Head: sha("a")}
-	h.ci.checks = github.CIPassed{Head: sha("a")}
-	for range 3 {
-		h.step(t, "Playing")
-		h.step(t, "WaitingCI")
-		h.step(t, "Checkpoint")
-	}
-	h.step(t, "Failed")
-}
-
-func TestResumeRetriesAFailedMissionAndLivesAddCheckpointRetries(t *testing.T) {
-	h := newHarness(t, 1)
-	failedAtTheCheckpoint(t, h, "digest")
-	request := resumeOf(t, "digest", "the checker judged a stale head")
-	request.lives = setLives{lives: mustLives(t, 2)}
-	response := h.server.resume(t.Context(), request)
-	h.server.players.Wait()
-	if response.Status != StatusOK {
-		t.Fatalf("resume: %+v", response)
-	}
-	after := h.mission(t, "digest")
-	if _, playing := after.State.(engine.Playing); !playing || after.LivesLeft.String() != "2" {
-		t.Fatalf("got %T with %s lives, want Playing with 2", after.State, after.LivesLeft)
-	}
-	calls := h.players.calls()
-	last := calls[len(calls)-1]
-	if !has(last.Args, "--resume") || !strings.Contains(last.Prompt, "- a digest is sent") || !strings.Contains(last.Prompt, "stale head") {
-		t.Errorf("retry must resume the session with the unmet lines and the note:\n%s", last.Prompt)
-	}
-}
-
-func TestResumeLivesMustRise(t *testing.T) {
-	h := newHarness(t, 1)
-	stuckOnABug(t, h, "broken")
-	request := resumeOf(t, "broken", "fixed")
-	request.lives = setLives{lives: h.mission(t, "broken").LivesLeft}
-	if response := h.server.resume(t.Context(), request); !strings.Contains(response.Message, "more than") {
-		t.Fatalf("got %+v, want a refusal", response)
-	}
-}
-
-func mustLives(t *testing.T, count int64) mission.Lives {
-	t.Helper()
-	lives, err := mission.ParseLives(count)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return lives
 }

@@ -66,21 +66,13 @@ func toughestStages(events []status.Event, nights []status.Night) []stageTally {
 	if len(nights) > 0 {
 		since, _ = time.Parse(time.RFC3339, nights[0].Starts)
 	}
-	lastLives := map[string]int64{}
 	byStage := map[string]*stageTally{}
 	ordered := slices.Clone(events)
 	slices.SortFunc(ordered, func(a, b status.Event) int { return strings.Compare(a.ID, b.ID) })
 	for _, event := range ordered {
 		at, err := time.Parse(time.RFC3339, event.At)
-		lost := int64(0)
-		if event.LivesLeft != nil {
-			if before, seen := lastLives[event.Mission]; seen && *event.LivesLeft < before {
-				lost = before - *event.LivesLeft
-			}
-			lastLives[event.Mission] = *event.LivesLeft
-		}
 		failure := event.Cause.Kind == "ci_red" || event.Cause.Kind == "checkpoint_failed" || event.To.Name == "stuck"
-		if err != nil || at.Before(since) || (lost == 0 && !failure) {
+		if err != nil || at.Before(since) || !failure {
 			continue
 		}
 		entry, found := byStage[event.From]
@@ -88,29 +80,25 @@ func toughestStages(events []status.Event, nights []status.Night) []stageTally {
 			entry = &stageTally{stage: event.From}
 			byStage[event.From] = entry
 		}
-		entry.lives += lost
-		if failure {
-			entry.failures++
-		}
+		entry.failures++
 	}
 	tallies := []stageTally{}
 	for _, entry := range byStage {
 		tallies = append(tallies, *entry)
 	}
 	slices.SortFunc(tallies, func(a, b stageTally) int {
-		return cmp.Or(cmp.Compare(b.lives, a.lives), cmp.Compare(b.failures, a.failures), strings.Compare(a.stage, b.stage))
+		return cmp.Or(cmp.Compare(b.failures, a.failures), strings.Compare(a.stage, b.stage))
 	})
 	return tallies
 }
 
 func toughest(events []status.Event, nights []status.Night) ui.Component {
-	table := ui.Table{Caption: "Toughest stages", Pager: ui.Pager{Prev: ui.NoLink{}, Next: ui.NoLink{}}, Empty: ui.EmptyState{Icon: ui.IconTrophy, Title: "No lives lost in this range", Action: ui.NoLink{}}, Columns: []ui.Column{
+	table := ui.Table{Caption: "Toughest stages", Pager: ui.Pager{Prev: ui.NoLink{}, Next: ui.NoLink{}}, Empty: ui.EmptyState{Icon: ui.IconTrophy, Title: "No setbacks in this range", Action: ui.NoLink{}}, Columns: []ui.Column{
 		{Label: "Stage", Align: ui.Left{}, Sort: ui.NotSortable{}, Mobile: ui.Always{}},
-		{Label: "Lives lost", Align: ui.Right{}, Sort: ui.NotSortable{}, Mobile: ui.Always{}},
 		{Label: "Setbacks", Align: ui.Right{}, Sort: ui.NotSortable{}, Mobile: ui.Always{}},
 	}}
 	for _, entry := range toughestStages(events, nights) {
-		table.Rows = append(table.Rows, ui.Row{Cells: []ui.Component{stateTag(status.State{Name: entry.stage}), ui.Mono{Text: strconv.FormatInt(entry.lives, 10)}, ui.Mono{Text: strconv.Itoa(entry.failures)}}})
+		table.Rows = append(table.Rows, ui.Row{Cells: []ui.Component{stateTag(status.State{Name: entry.stage}), ui.Mono{Text: strconv.Itoa(entry.failures)}}})
 	}
 	return table
 }

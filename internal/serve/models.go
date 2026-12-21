@@ -99,11 +99,6 @@ type newPlay struct{}
 
 type resumePlay struct{ message engine.ResumeMessage }
 
-type checkpointRun struct {
-	pr   repo.PRNumber
-	head repo.CommitSHA
-}
-
 //sumtype:decl
 type caller interface{ isCaller() }
 
@@ -263,7 +258,6 @@ type logView struct {
 type rowSource struct {
 	mission sqlite.Mission
 	state   engine.State
-	lives   mission.Lives
 }
 
 type rowPaths struct {
@@ -381,7 +375,6 @@ type resumeRequest struct {
 	slug     mission.Slug
 	note     mission.Text
 	budget   budgetChange
-	lives    livesChange
 	deadline deadlineChange
 }
 
@@ -421,14 +414,6 @@ type budgetChange interface{ isBudgetChange() }
 type keepBudget struct{}
 
 type raiseBudget struct{ total money.USD }
-
-//sumtype:decl
-type livesChange interface{ isLivesChange() }
-
-type keepLives struct{}
-
-// setLives gives a mission this many lives left, before the resume uses one.
-type setLives struct{ lives mission.Lives }
 
 // Requests that change a mission's state go through the serve loop.
 //
@@ -493,7 +478,6 @@ type Request struct {
 	Problem string `json:"problem,omitzero"`
 	Note    string `json:"note,omitzero"`
 	Budget  string `json:"budget,omitzero"`
-	Lives   string `json:"lives,omitzero"`
 	By      string `json:"by,omitzero"`
 	PR      int64  `json:"pr,omitzero"`
 	PID     int64  `json:"pid,omitzero"`

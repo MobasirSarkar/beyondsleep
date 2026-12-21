@@ -58,7 +58,7 @@ func TestSnapshotContract(t *testing.T) {
 	if err := value.Indent(); err != nil {
 		t.Fatal(err)
 	}
-	golden := filepath.Join("testdata", "status_v1.json")
+	golden := filepath.Join("testdata", "status_v2.json")
 	if *update {
 		if err := os.WriteFile(golden, append(value, '\n'), 0o600); err != nil {
 			t.Fatal(err)
@@ -83,7 +83,7 @@ func TestNightsUseTheLocalNightStart(t *testing.T) {
 	if last.Starts != "2026-12-10T16:30:00Z" {
 		t.Fatalf("last night starts: got %s, want 22:00 Kolkata on 10 Dec", last.Starts)
 	}
-	if last.Clears != 1 || last.LivesLost != 1 || previous.Stuck != 1 {
+	if last.Clears != 1 || previous.Stuck != 1 {
 		t.Fatalf("buckets: last %+v, previous %+v", last, previous)
 	}
 }
@@ -113,16 +113,11 @@ func seed(t *testing.T) seeded {
 		t.Fatal(err)
 	}
 	commit(t, store, sqlite.Batch{NewMissions: []sqlite.NewMission{{ID: missionID, File: file, At: now.Add(-3 * time.Hour)}, {ID: other, File: otherFile, At: now.Add(-6 * time.Hour)}}})
-	commit(t, store, sqlite.Batch{Changes: []sqlite.Change{{Mission: other, Expected: version(t, store, otherFile.Slug), State: engine.Stuck{Reason: engine.StuckCrashed{}}, LivesLeft: file.Lives,
+	commit(t, store, sqlite.Batch{Changes: []sqlite.Change{{Mission: other, Expected: version(t, store, otherFile.Slug), State: engine.Stuck{Reason: engine.StuckCrashed{}},
 		Cause: engine.PlayerExited{Outcome: engine.Crashed{}, PullRequest: engine.NoPullRequest{}}, At: now.Add(-4 * time.Hour)}}})
-	lost, err := mission.ParseLives(file.Lives.Int64() - 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	goals := mission.Goals{{Goal: file.DoneWhen[0], Result: mission.GoalUnmet{}, Evidence: mission.NewEvidence("no digest in the outbox")}, {Goal: file.DoneWhen[1], Result: mission.GoalMet{}, Evidence: mission.NewEvidence("checks green")}}
-	commit(t, store, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: version(t, store, file.Slug), State: engine.Playing{Session: sessionID, Since: now.Add(-time.Hour)}, LivesLeft: lost,
-		Cause: engine.CheckpointFailed{Goals: goals}, At: now.Add(-2 * time.Hour)}}})
-	commit(t, store, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: version(t, store, file.Slug), State: engine.Won{PR: pr, Head: head}, LivesLeft: lost,
+	commit(t, store, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: version(t, store, file.Slug), State: engine.Playing{Session: sessionID, Since: now.Add(-time.Hour)},
+		Cause: engine.CIRed{Head: head, Checks: engine.FailedChecks{engine.NewCheckName("test")}, Log: engine.NewCILog("FAIL digest_test.go")}, At: now.Add(-2 * time.Hour)}}})
+	commit(t, store, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: version(t, store, file.Slug), State: engine.Won{PR: pr, Head: head},
 		Cause: engine.CIGreen{Head: head}, At: now.Add(-90 * time.Minute)}}})
 	slot, err := sqlite.ParseSlot(2)
 	if err != nil {
@@ -224,7 +219,6 @@ func sampleFileNamed(t *testing.T, name string) mission.File {
 	zone, _ := clock.ParseZone("UTC")
 	by, _ := clock.ParseTimeOfDay("07:00")
 	budget, _ := money.ParseUSD("20")
-	lives, _ := mission.ParseLives(2)
 	slug, err := mission.ParseSlug(name)
 	if err != nil {
 		t.Fatal(err)
@@ -232,7 +226,7 @@ func sampleFileNamed(t *testing.T, name string) mission.File {
 	file, err := mission.Parse(mission.ParseRequest{
 		Raw:      []byte("---\nrepo: api\nbase: develop\nboss: [prod-tag]\n---\n# Digest\n## Why\nThe team asked.\n## Done when\n- a digest is sent\n- CI is green\n## Context\nUse Oban.\n## Notes\nShort.\n"),
 		Slug:     slug,
-		Defaults: mission.Defaults{By: by, Budget: budget, Pace: mission.UseTheTime{}, Lives: lives},
+		Defaults: mission.Defaults{By: by, Budget: budget, Pace: mission.UseTheTime{}},
 		Now:      now,
 		Zone:     zone,
 	})
