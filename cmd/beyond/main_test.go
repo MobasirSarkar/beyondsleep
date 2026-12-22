@@ -30,6 +30,9 @@ func TestRunRefusesBadUsage(t *testing.T) {
 		"resume bad flag": {"resume", "--deadline", "3", "digest", "fixed"},
 		"close no reason": {"done", "digest"},
 		"done no reason":  {"done", "--pr", "470", "digest"},
+		"events extra":    {"events", "api"},
+		"events bad id":   {"events", "--after", "yesterday"},
+		"pushed too few":  {"pushed", "base", "main"},
 		"unknown flag":    {"status", "--force"},
 	} {
 		t.Run(name, func(t *testing.T) {

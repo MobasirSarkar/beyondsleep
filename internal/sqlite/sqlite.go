@@ -41,6 +41,18 @@ func (s *Store) AccountRests(ctx context.Context) (account.Rests, error) {
 	return s.Reader.AccountRests(ctx)
 }
 
+func (s *Store) StreamAfter(ctx context.Context, cursor EventCursor, size PageSize) (StreamPage, error) {
+	return s.Reader.StreamAfter(ctx, cursor, size)
+}
+
+func (s *Store) LatestEvent(ctx context.Context) (EventCursor, error) {
+	return s.Reader.LatestEvent(ctx)
+}
+
+func (s *Store) Changed() <-chan struct{} {
+	return s.Writer.Changed()
+}
+
 func (s *Store) Commit(ctx context.Context, batch Batch) error {
 	return s.Writer.Commit(ctx, batch)
 }

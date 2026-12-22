@@ -47,6 +47,11 @@ func applyBatch(ctx context.Context, tx *sql.Tx, batch Batch) error {
 			return err
 		}
 	}
+	for _, item := range batch.Heads {
+		if err := moveBranch(ctx, tx, item); err != nil {
+			return err
+		}
+	}
 	for _, item := range batch.Rests {
 		if err := restAccount(ctx, tx, item); err != nil {
 			return err

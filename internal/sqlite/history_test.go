@@ -226,6 +226,10 @@ func TestVersionOneDatabaseUpgradesInPlace(t *testing.T) {
 	if err := sqlite.ExecForTest(t.Context(), store, "UPDATE events SET cause = 'resume_asked'"); err != nil {
 		t.Fatal(err)
 	}
+	move := "INSERT INTO branch_moves (id, repo, branch, at, cause, from_commit, to_commit, pr) VALUES ('" + id.New[id.Event]().String() + "', 'api', 'main', '2026-12-22T00:00:00Z', 'found', '', '" + strings.Repeat("a", 40) + "', 0)"
+	if err := sqlite.ExecForTest(t.Context(), store, move); err != nil {
+		t.Fatalf("an upgraded database must hold branch moves: %v", err)
+	}
 	orphan := "INSERT INTO events (id, mission_id, at, from_state, to_state) VALUES ('" + id.New[id.Event]().String() + "', '" + id.New[id.Mission]().String() + "', '2026-12-02T00:00:00Z', 'new', 'queued')"
 	for range 8 {
 		if err := sqlite.ExecForTest(t.Context(), store, orphan); err == nil {

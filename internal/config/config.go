@@ -8,7 +8,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/pkg/yamlnode"
 )
 
-var topLevelKeys = []string{"timezone", "players", "night", "recap", "defaults", "repos", "packs", "theme", "orca", "notify"}
+var topLevelKeys = []string{"timezone", "players", "night", "recap", "defaults", "repos", "follow", "packs", "theme", "orca", "notify"}
 
 func (e *FileError) Error() string {
 	return fmt.Sprintf("beyond.yaml: %s: %v", e.Part, e.Err)
@@ -57,6 +57,10 @@ func readConfig(fields yamlnode.Map, systemZone clock.Zone) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	follow, err := readFollow(fields.Field("follow"), repos)
+	if err != nil {
+		return Config{}, err
+	}
 	packs, err := readPacks(fields.Field("packs"))
 	if err != nil {
 		return Config{}, err
@@ -82,6 +86,7 @@ func readConfig(fields yamlnode.Map, systemZone clock.Zone) (Config, error) {
 		RecapSend:  recap.send,
 		Defaults:   defaults,
 		Repos:      repos,
+		Follow:     follow,
 		Packs:      packs,
 		Theme:      chosenTheme,
 		Watch:      watch,

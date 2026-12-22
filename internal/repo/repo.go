@@ -31,6 +31,14 @@ func (f FullName) String() string {
 	return f.owner + "/" + f.name
 }
 
+func (f FullName) Owner() string {
+	return f.owner
+}
+
+func (f FullName) Name() string {
+	return f.name
+}
+
 func isOwner(raw string) bool {
 	return len(raw) > 0 && len(raw) <= maxOwnerLength && raw[0] != '-' &&
 		strings.IndexFunc(raw, func(char rune) bool { return !isAlphaNumeric(char) && char != '-' }) < 0

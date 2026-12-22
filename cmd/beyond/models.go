@@ -25,6 +25,8 @@ const (
 	commandWatch  = "watch"
 	commandResume = "resume"
 	commandDone   = "done"
+	commandEvents = "events"
+	commandPushed = "pushed"
 
 	commandPlayer     = "player"
 	commandTurnEnded  = "turn-ended"
@@ -44,6 +46,8 @@ usage:
   beyond resume <mission> <what was fixed> resume a stuck mission (spends a life)
          [--budget <usd>]                  raise the mission's total budget
   beyond done --pr <n> <mission> <why>    mark a mission won by a PR you merged by hand
+  beyond events [--after <event id>]      print each mission change, push and merge as it happens
+  beyond pushed <repo> <branch> <commit>  report a push GitHub cannot see (a git hook runs this)
   beyond bug <problem>                    report a broken setup (players only)
   beyond watch <run log>                  print a running player's log (Orca tabs run this)
   beyond player --socket <path> <token>   run a player's Claude Code (Orca tabs run this)

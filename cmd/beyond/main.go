@@ -51,6 +51,10 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return resumeCommand(ctx, rest, out)
 	case commandDone:
 		return doneCommand(ctx, rest, out)
+	case commandEvents:
+		return eventsCommand(ctx, rest, out)
+	case commandPushed:
+		return pushedCommand(ctx, rest, out)
 	case commandBoard:
 		return boardCommand(ctx, rest, out)
 	case commandWatch:

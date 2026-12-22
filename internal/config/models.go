@@ -37,10 +37,12 @@ type Config struct {
 	RecapSend  RecapSend
 	Defaults   mission.Defaults
 	Repos      Repos
-	Packs      []PackDir
-	Theme      theme.Theme
-	Watch      Watch
-	Notify     Notify
+	// Follow holds repos whose branch moves are events but that no mission can use.
+	Follow Repos
+	Packs  []PackDir
+	Theme  theme.Theme
+	Watch  Watch
+	Notify Notify
 }
 
 type FileError struct {
