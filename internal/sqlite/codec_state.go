@@ -55,6 +55,8 @@ func stuckRow(reason engine.StuckReason) (string, stateData, error) {
 		return "stuck", stateData{Reason: "bug_reported", Request: r.Request.String()}, nil
 	case engine.StuckDeadline:
 		return "stuck", stateData{Reason: "deadline", At: formatTime(r.At)}, nil
+	case engine.StuckStillRed:
+		return "stuck", stateData{Reason: "still_red", Head: r.Head.String()}, nil
 	}
 	return "", stateData{}, &StoreError{Operation: "encode state", Err: fmt.Errorf("unknown stuck reason %T", reason)}
 }
@@ -145,6 +147,9 @@ func decodeStuck(data stateData) (engine.State, error) {
 	case "deadline":
 		at, err := parseTime(data.At)
 		return engine.Stuck{Reason: engine.StuckDeadline{At: at}}, err
+	case "still_red":
+		head, err := repo.ParseCommitSHA(data.Head)
+		return engine.Stuck{Reason: engine.StuckStillRed{Head: head}}, err
 	}
 	return nil, fmt.Errorf("unknown stuck reason %q", data.Reason)
 }

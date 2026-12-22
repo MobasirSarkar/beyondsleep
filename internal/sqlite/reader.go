@@ -6,7 +6,9 @@ import (
 	"errors"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/account"
+	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
@@ -224,6 +226,23 @@ func (r *Reader) LastPlaySession(ctx context.Context, missionID id.Mission) (Ses
 		return nil, &CorruptRowError{Table: "finished_runs", Row: raw, Err: err}
 	}
 	return SessionFound{Session: session}, nil
+}
+
+// LastRed reads the newest red CI the mission's player was resumed for.
+func (r *Reader) LastRed(ctx context.Context, missionID id.Mission) (engine.LastRed, error) {
+	var event, raw string
+	err := r.db.QueryRowContext(ctx, "SELECT id, json_extract(cause_data, '$.head') FROM events WHERE mission_id = ? AND cause = 'ci_red' AND to_state = 'playing' ORDER BY id DESC LIMIT 1", missionID.String()).Scan(&event, &raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return engine.NeverRed{}, nil
+	}
+	if err != nil {
+		return nil, &StoreError{Operation: "read last red CI", Err: err}
+	}
+	head, err := repo.ParseCommitSHA(raw)
+	if err != nil {
+		return nil, &CorruptRowError{Table: "events", Row: event, Err: err}
+	}
+	return engine.RedAt{Head: head}, nil
 }
 
 // MissionSpend counts runs whose cost Claude did not report as nothing.

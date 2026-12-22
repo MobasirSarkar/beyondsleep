@@ -136,6 +136,9 @@ func decideWaitingCI(state WaitingCI, in Input) (Decision, error) {
 	case CIPending:
 		return stay(in), nil
 	case CIRed:
+		if leftRed(state, observed, in.LastRed) {
+			return move(in, Stuck{Reason: StuckStillRed{Head: observed.Head}}), nil
+		}
 		resume := ResumePlayer{Session: state.Session, Message: CIFailed{Log: observed.Log}}
 		return move(in, Playing{Session: state.Session, Since: in.Now}, resume), nil
 	case CIGreen:
@@ -149,6 +152,18 @@ func decideWaitingCI(state WaitingCI, in Input) (Decision, error) {
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
+}
+
+// leftRed says the player already had this red commit and pushed nothing since.
+// GitHub can show the old head for a moment after a push, so the head the
+// player left has to match too.
+func leftRed(state WaitingCI, red CIRed, last LastRed) bool {
+	switch seen := last.(type) {
+	case RedAt:
+		return seen.Head == red.Head && state.Head == red.Head
+	case NeverRed:
+	}
+	return false
 }
 
 func decideResting(state Resting, in Input) (Decision, error) {

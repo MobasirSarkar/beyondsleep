@@ -129,7 +129,7 @@ func TestNeedsComeFromStuckMissions(t *testing.T) {
 	if report, isReport := needs[1].Kind.(board.BugReport); !isReport || report.Request != "port refused" {
 		t.Errorf("bug report kind: %#v", needs[1].Kind)
 	}
-	for _, reason := range []string{"no_pull_request", "crashed", "budget_spent", "bug_reported", "deadline", "new_reason"} {
+	for _, reason := range []string{"no_pull_request", "crashed", "budget_spent", "bug_reported", "deadline", "still_red", "new_reason"} {
 		if text := board.StuckReason(reason); text == "" || text == reason {
 			t.Errorf("reason %s: %q", reason, text)
 		}

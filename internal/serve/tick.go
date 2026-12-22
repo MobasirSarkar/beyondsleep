@@ -87,11 +87,16 @@ func (s *Server) plan(ctx context.Context, current sqlite.Mission, completed map
 	if err != nil {
 		return step{}, err
 	}
+	lastRed, err := s.deps.Store.LastRed(ctx, current.ID)
+	if err != nil {
+		return step{}, err
+	}
 	left := current.File.Budget.Minus(spent)
 	decision, err := engine.Decide(engine.Input{
 		State:       current.State,
 		Deadline:    current.File.Deadline,
 		Left:        left,
+		LastRed:     lastRed,
 		Observation: observed,
 		Now:         now,
 	})

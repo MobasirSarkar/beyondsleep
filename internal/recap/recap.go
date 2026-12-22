@@ -88,6 +88,8 @@ func stuckText(reason engine.StuckReason, request Request) (string, error) {
 		return "the player reported a setup problem: " + request.Bugs[r.Request].String(), nil
 	case engine.StuckDeadline:
 		return "not done by " + r.At.In(request.Zone.Location()).Format("Mon 15:04"), nil
+	case engine.StuckStillRed:
+		return "CI is still red and the player pushed no fix", nil
 	}
 	return "", fmt.Errorf("recap: unknown stuck reason %T", reason)
 }

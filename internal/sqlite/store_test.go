@@ -96,6 +96,7 @@ func TestEveryStateRoundTrips(t *testing.T) {
 		engine.Stuck{Reason: engine.StuckBudgetSpent{}},
 		engine.Stuck{Reason: engine.StuckBugReported{Request: id.New[id.Request]()}},
 		engine.Stuck{Reason: engine.StuckDeadline{At: now}},
+		engine.Stuck{Reason: engine.StuckStillRed{Head: head}},
 		engine.Resting{Session: session, Until: now.Add(time.Hour)},
 		engine.Closed{Note: mustText(t, "finished by hand")},
 	}
