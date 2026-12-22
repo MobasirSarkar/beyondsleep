@@ -139,7 +139,7 @@ func TestPagesInARealBrowser(t *testing.T) {
 
 	browser.open(t, server.URL+"/bugs/new")
 	browser.eval(t, `window.boardMarker = "bug"; const f = document.querySelector('form[action="/bugs/new"]'); f.title.value = "Badge list loads twice"; f.repo.value = "api"; f.where.value = "lib/badges.ex:10"; f.what.value = "Two queries run."; f.check.value = "Count queries."; setTimeout(() => f.requestSubmit()); "ok"`)
-	if got := browser.waitFor(t, `location.pathname === "/bugs/view/api/2026-12-11-api-003-badge-list-loads-twice.md"`); got != "bug" {
+	if got := browser.waitFor(t, `location.pathname === "/bugs/view/api/2026-12-11-api-003-badge-list-loads-twice.md" && document.querySelector('form[action="/missions/drafts"]')?.["htmx-internal-data"]?.boosted`); got != "bug" {
 		t.Errorf("a new bug opens without a full load: %s", got)
 	}
 	browser.eval(t, `setTimeout(() => document.querySelector('form[action="/missions/drafts"]').requestSubmit()); "ok"`)
