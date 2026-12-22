@@ -3,6 +3,7 @@
 package proc
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -61,25 +62,12 @@ func TabEnv(lookup func(string) (string, bool)) []string {
 }
 
 func Output(ctx context.Context, request Request) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, request.Binary, request.Args...)
-	cmd.Dir = request.Dir
-	cmd.Env = request.Env
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
-	cmd.WaitDelay = stopGrace
 	var stderr bytes.Buffer
-	cmd.Stderr = &limitedWriter{buffer: &stderr, limit: maxStderrBytes}
-	stdout, err := cmd.StdoutPipe()
+	cmd, stdout, err := start(ctx, request, &stderr)
 	if err != nil {
-		return nil, &ExitError{Binary: request.Binary, Args: request.Args, Err: err}
+		return nil, err
 	}
-	if err := cmd.Start(); err != nil {
-		return nil, &ExitError{Binary: request.Binary, Args: request.Args, Err: err}
-	}
-	limit := request.Limit
-	if limit <= 0 {
-		limit = maxOutputBytes
-	}
+	limit := request.limit()
 	output, readErr := io.ReadAll(io.LimitReader(stdout, int64(limit)+1))
 	_, _ = io.Copy(io.Discard, stdout)
 	waitErr := cmd.Wait()
@@ -90,6 +78,63 @@ func Output(ctx context.Context, request Request) ([]byte, error) {
 		return nil, &TooLargeError{Binary: request.Binary, Limit: limit}
 	}
 	return output, nil
+}
+
+// Lines calls handle for each line as the process prints it, until the process
+// ends or handle fails. Limit is the longest line.
+func Lines(ctx context.Context, request Request, handle func(line []byte) error) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var stderr bytes.Buffer
+	cmd, stdout, err := start(ctx, request, &stderr)
+	if err != nil {
+		return err
+	}
+	lines := bufio.NewScanner(stdout)
+	lines.Buffer(nil, request.limit())
+	var stopped error
+	for stopped == nil && lines.Scan() {
+		stopped = handle(lines.Bytes())
+	}
+	if stopped == nil {
+		stopped = lines.Err()
+	}
+	if stopped != nil {
+		cancel()
+	}
+	waitErr := cmd.Wait()
+	if stopped != nil {
+		return stopped
+	}
+	if waitErr != nil {
+		return &ExitError{Binary: request.Binary, Args: request.Args, Stderr: strings.TrimSpace(stderr.String()), Err: waitErr}
+	}
+	return nil
+}
+
+func start(ctx context.Context, request Request, stderr *bytes.Buffer) (*exec.Cmd, io.Reader, error) {
+	cmd := exec.CommandContext(ctx, request.Binary, request.Args...)
+	cmd.Dir = request.Dir
+	cmd.Env = request.Env
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = stopGrace
+	cmd.Stderr = &limitedWriter{buffer: stderr, limit: maxStderrBytes}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, nil, &ExitError{Binary: request.Binary, Args: request.Args, Err: err}
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, nil, &ExitError{Binary: request.Binary, Args: request.Args, Err: err}
+	}
+	return cmd, stdout, nil
+}
+
+func (r Request) limit() int {
+	if r.Limit <= 0 {
+		return maxOutputBytes
+	}
+	return r.Limit
 }
 
 func (w *limitedWriter) Write(chunk []byte) (int, error) {

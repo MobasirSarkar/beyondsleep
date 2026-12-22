@@ -10,6 +10,7 @@ import (
 
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
+	"github.com/MobasirSarkar/beyondsleep/internal/stream"
 )
 
 const (
@@ -52,6 +53,32 @@ func TestArenaRefusesBadInput(t *testing.T) {
 	_, err = mustArena(t, "dev-vm", "beyond").Sync(t.Context(), source.FromTheStart{})
 	if arenaErr, typed := errors.AsType[*source.ArenaError](err); !typed || arenaErr.Step != "decode" {
 		t.Fatalf("unknown member: got %v", err)
+	}
+}
+
+func TestArenaFollowHandsOverEachEventAndSaysWhyItEnded(t *testing.T) {
+	line := `{"kind":"mission","id":"` + firstEvent + `","at":"2026-12-22T10:00:00Z","mission":"digest","from":"queued","to":"playing"}`
+	for name, test := range map[string]struct{ script, want string }{
+		"engine stopped": {"echo '" + line + "'; echo 'beyond serve ended the event stream' >&2; exit 1", "beyond serve ended the event stream"},
+		"clean end":      {"echo '" + line + "'", "the event stream ended"},
+		"not an event":   {"echo '" + line + "'; echo 'Welcome to Ubuntu'; sleep 30", "unreadable event"},
+	} {
+		dir := t.TempDir()
+		install(t, dir, "#!/bin/sh\necho \"$*\" > "+dir+"/calls.log\n"+test.script+"\n")
+		var got []stream.Event
+		err := mustArena(t, "dev-vm", "beyond").Follow(t.Context(), func(event stream.Event) error {
+			got = append(got, event)
+			return nil
+		})
+		if arenaErr, typed := errors.AsType[*source.ArenaError](err); !typed || arenaErr.Step != "events" || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s: got %v", name, err)
+		}
+		if len(got) != 1 || got[0].Mission != "digest" {
+			t.Errorf("%s: events %+v", name, got)
+		}
+		if calls := readLog(t, filepath.Join(dir, "calls.log")); calls[0] != "-o BatchMode=yes -o ConnectTimeout=10 -- dev-vm beyond events" {
+			t.Errorf("%s: ssh %q", name, calls)
+		}
 	}
 }
 

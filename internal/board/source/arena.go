@@ -8,6 +8,7 @@ import (
 	"regexp"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
+	"github.com/MobasirSarkar/beyondsleep/internal/stream"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 	"github.com/MobasirSarkar/beyondsleep/pkg/proc"
 )
@@ -71,7 +72,7 @@ func (a Arena) fetch(ctx context.Context, cursor Cursor) (status.Snapshot, error
 	if after, isAfter := cursor.(AfterEventID); isAfter {
 		remote += " --since " + after.Event.String()
 	}
-	out, err := proc.Output(ctx, proc.Request{Binary: "ssh", Args: []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", a.host, remote}, Limit: snapshotLimit})
+	out, err := proc.Output(ctx, a.ssh(remote, snapshotLimit))
 	if _, tooLarge := errors.AsType[*proc.TooLargeError](err); tooLarge {
 		return status.Snapshot{}, &ArenaError{Step: "read", Err: err}
 	}
@@ -86,4 +87,27 @@ func (a Arena) fetch(ctx context.Context, cursor Cursor) (status.Snapshot, error
 		return status.Snapshot{}, &ArenaError{Step: "version", Err: fmt.Errorf("arena sends version %d, board reads %d: install the same beyond build on both", snapshot.Version, status.Version)}
 	}
 	return snapshot, nil
+}
+
+// Follow calls handle for each line of the Arena's event stream until ctx ends,
+// handle fails or the stream ends.
+func (a Arena) Follow(ctx context.Context, handle func(stream.Event) error) error {
+	err := proc.Lines(ctx, a.ssh("beyond events", stream.MaxLineBytes), func(line []byte) error {
+		event, err := stream.Parse(line)
+		if err != nil {
+			return &ArenaError{Step: "events", Err: err}
+		}
+		return handle(event)
+	})
+	if err == nil {
+		err = errors.New("the event stream ended")
+	}
+	if _, named := errors.AsType[*ArenaError](err); named {
+		return err
+	}
+	return &ArenaError{Step: "events", Err: err}
+}
+
+func (a Arena) ssh(remote string, limit int) proc.Request {
+	return proc.Request{Binary: "ssh", Args: []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", a.host, remote}, Limit: limit}
 }
