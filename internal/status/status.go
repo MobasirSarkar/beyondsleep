@@ -166,6 +166,8 @@ func stuckState(reason engine.StuckReason) (State, error) {
 		return State{Name: "stuck", Reason: "bug_reported", Request: r.Request.String()}, nil
 	case engine.StuckDeadline:
 		return State{Name: "stuck", Reason: "deadline", At: stamp(r.At)}, nil
+	case engine.StuckStillRed:
+		return State{Name: "stuck", Reason: "still_red", Head: r.Head.String()}, nil
 	}
 	return State{}, fmt.Errorf("status: unknown stuck reason %T", reason)
 }

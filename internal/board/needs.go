@@ -59,6 +59,8 @@ func StuckReason(reason string) string {
 		return "The player reported a broken setup."
 	case "deadline":
 		return "The deadline passed."
+	case "still_red":
+		return "CI is still red and the player pushed no fix."
 	}
 	return "The mission stopped: " + reason
 }

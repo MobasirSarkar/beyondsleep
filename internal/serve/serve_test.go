@@ -117,6 +117,30 @@ func TestFullLifecycleEndsInWon(t *testing.T) {
 	}
 }
 
+func TestAPlayerThatPushesNoFixForRedCIStopsTheMission(t *testing.T) {
+	h := newHarness(t, 2)
+	h.addMission(t, "digest")
+	h.players.next = []func(claude.Invocation) claude.Result{finished, finished, finished, finished}
+	h.ci.pullRequest = engine.PullRequestOpened{PR: mustPR(t, 5), Head: sha("a")}
+	h.step(t, "Playing")
+	h.step(t, "WaitingCI")
+	h.ci.checks = github.CIFailed{Head: sha("a"), Checks: []github.FailedCheck{{Name: "lint"}}}
+	h.step(t, "Playing")
+	h.ci.pullRequest = engine.PullRequestOpened{PR: mustPR(t, 5), Head: sha("b")}
+	h.step(t, "WaitingCI")
+	h.ci.checks = github.CIFailed{Head: sha("b"), Checks: []github.FailedCheck{{Name: "lint"}}}
+	h.step(t, "Playing")
+	h.step(t, "WaitingCI")
+	h.step(t, "Stuck")
+
+	if got, want := h.mission(t, "digest").State, (engine.Stuck{Reason: engine.StuckStillRed{Head: sha("b")}}); got != want {
+		t.Errorf("got %#v, want %#v", got, want)
+	}
+	if calls := len(h.players.calls()); calls != 3 {
+		t.Errorf("got %d claude runs, want 3: one to play and one for each red commit", calls)
+	}
+}
+
 func TestHistoryKeepsWhyEachChangeHappened(t *testing.T) {
 	h := newHarness(t, 2)
 	h.addMission(t, "digest")

@@ -50,18 +50,18 @@ func TestEveryStateAndObservationPair(t *testing.T) {
 		engine.ParentMerged{Parent: mustSlug("first"), Head: headA, Onto: mustBranch("main")},
 	}
 	valid := map[string]string{
-		"Queued+SlotOpen":      "Playing [StartPlayer]",
-		"Queued+SlotsFull":     "Queued []",
-		"Playing+PlayerActive": "Playing []",
-		"Playing+PlayerExited": "WaitingCI []",
-		"WaitingCI+CIPending":  "WaitingCI []",
-		"WaitingCI+CIRed":      "Playing [ResumePlayer]",
-		"WaitingCI+CIGreen":    "Won []",
+		"Queued+SlotOpen":        "Playing [StartPlayer]",
+		"Queued+SlotsFull":       "Queued []",
+		"Playing+PlayerActive":   "Playing []",
+		"Playing+PlayerExited":   "WaitingCI []",
+		"WaitingCI+CIPending":    "WaitingCI []",
+		"WaitingCI+CIRed":        "Playing [ResumePlayer]",
+		"WaitingCI+CIGreen":      "Won []",
 		"WaitingCI+ParentOpen":   "WaitingCI []",
 		"WaitingCI+ParentMerged": "Playing [ResumePlayer]",
-		"Playing+PlayerLost":   "Playing [ResumePlayer]",
-		"Resting+RestOver":     "Playing [ResumePlayer]",
-		"Resting+StillResting": "Resting []",
+		"Playing+PlayerLost":     "Playing [ResumePlayer]",
+		"Resting+RestOver":       "Playing [ResumePlayer]",
+		"Resting+StillResting":   "Resting []",
 	}
 
 	for _, state := range states {
@@ -234,7 +234,7 @@ func TestCILogKeepsTheTailOnARuneBoundary(t *testing.T) {
 }
 
 func input(state engine.State, observation engine.Observation) engine.Input {
-	return engine.Input{State: state, Deadline: deadline, Left: mustUSD("20"), Observation: observation, Now: now}
+	return engine.Input{State: state, Deadline: deadline, Left: mustUSD("20"), LastRed: engine.NeverRed{}, Observation: observation, Now: now}
 }
 
 func summary(decision engine.Decision) string {
@@ -258,6 +258,32 @@ func mustPR(raw int64) repo.PRNumber {
 		panic(err)
 	}
 	return number
+}
+
+func TestARedCommitIsHandedToThePlayerOnce(t *testing.T) {
+	cases := map[string]struct {
+		left, red repo.CommitSHA
+		last      engine.LastRed
+		want      string
+	}{
+		"first red":                  {headA, headA, engine.NeverRed{}, "Playing [ResumePlayer]"},
+		"red again, nothing pushed":  {headA, headA, engine.RedAt{Head: headA}, "Stuck []"},
+		"red on the pushed fix":      {headB, headB, engine.RedAt{Head: headA}, "Playing [ResumePlayer]"},
+		"GitHub still shows the old": {headB, headA, engine.RedAt{Head: headA}, "Playing [ResumePlayer]"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			in := input(engine.WaitingCI{Session: session, PR: pr, Head: tc.left}, engine.CIRed{Head: tc.red})
+			in.LastRed = tc.last
+			decision, err := engine.Decide(in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := summary(decision); got != tc.want {
+				t.Fatalf("got %s, want %s", got, tc.want)
+			}
+		})
+	}
 }
 
 func TestAMergedParentResumesThePlayerToRestack(t *testing.T) {

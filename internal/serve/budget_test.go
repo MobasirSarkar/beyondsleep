@@ -38,7 +38,9 @@ func spendToStuck(t *testing.T, h *harness) {
 	h.step(t, "WaitingCI")
 	h.ci.checks = github.CIFailed{Head: sha("a"), Checks: []github.FailedCheck{{Name: "test"}}}
 	h.step(t, "Playing")
+	h.ci.pullRequest = engine.PullRequestOpened{PR: mustPR(t, 5), Head: sha("b")}
 	h.step(t, "WaitingCI")
+	h.ci.checks = github.CIFailed{Head: sha("b"), Checks: []github.FailedCheck{{Name: "test"}}}
 	h.step(t, "Stuck")
 }
 

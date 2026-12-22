@@ -127,6 +127,7 @@ type Store interface {
 	BugReportForRun(ctx context.Context, run id.Run) (sqlite.BugReportLookup, error)
 	MissionBySlug(ctx context.Context, slug mission.Slug) (sqlite.Mission, error)
 	LastPlaySession(ctx context.Context, missionID id.Mission) (sqlite.SessionLookup, error)
+	LastRed(ctx context.Context, missionID id.Mission) (engine.LastRed, error)
 	MissionSpend(ctx context.Context, missionID id.Mission) (money.USD, error)
 	EndedMissions(ctx context.Context) (sqlite.MissionList, error)
 	AccountRests(ctx context.Context) (account.Rests, error)

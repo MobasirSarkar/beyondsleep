@@ -17,7 +17,7 @@ func TestResumeRestartsAStuckPlayer(t *testing.T) {
 		t.Fatal(err)
 	}
 	asked := engine.ResumeAsked{Session: session, Note: note}
-	for _, reason := range []engine.StuckReason{engine.StuckBugReported{Request: request}, engine.StuckCrashed{}, engine.StuckBudgetSpent{}, engine.StuckNoPullRequest{}} {
+	for _, reason := range []engine.StuckReason{engine.StuckBugReported{Request: request}, engine.StuckCrashed{}, engine.StuckBudgetSpent{}, engine.StuckNoPullRequest{}, engine.StuckStillRed{Head: headA}} {
 		decision, err := engine.Decide(input(engine.Stuck{Reason: reason}, asked))
 		if err != nil {
 			t.Fatalf("%T: %v", reason, err)

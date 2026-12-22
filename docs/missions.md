@@ -71,7 +71,8 @@ stateDiagram-v2
   [*] --> queued
   queued --> playing: a player slot is free
   playing --> waiting_ci: push
-  waiting_ci --> playing: CI red, resume with the log
+  waiting_ci --> playing: every check ended, CI red, resume with the log
+  waiting_ci --> stuck: CI still red on the same commit
   waiting_ci --> won: CI green on the head
   won --> boss: boss list not empty
   won --> [*]: boss list empty
@@ -93,7 +94,7 @@ stateDiagram-v2
 | `won` | CI green on the pull request's head |
 | `boss` | A boss-level step waits for you |
 | `shipped` | Every boss-level step approved and run |
-| `stuck` | A bug report, a crash, a spent budget, no pull request, or the deadline passed. The recap says why. |
+| `stuck` | A bug report, a crash, a spent budget, no pull request, CI still red on a commit the player already had a turn to fix, or the deadline passed. The recap says why. |
 | `resting` | The player's Claude account hit its usage limit. The mission resumes its session on its own, on another account with usage left or when the limit lifts. |
 | `closed` | You ended it with `beyond done` and no pull request. Any state but `closed` can close. |
 

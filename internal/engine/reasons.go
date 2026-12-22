@@ -5,3 +5,7 @@ func (StuckCrashed) isStuckReason()       {}
 func (StuckBudgetSpent) isStuckReason()   {}
 func (StuckBugReported) isStuckReason()   {}
 func (StuckDeadline) isStuckReason()      {}
+func (StuckStillRed) isStuckReason()      {}
+
+func (NeverRed) isLastRed() {}
+func (RedAt) isLastRed()    {}

@@ -55,10 +55,20 @@ type CheckName struct{ text string }
 
 type CILog struct{ tail string }
 
+// LastRed is the last commit whose red CI the player was resumed to fix.
+//
+//sumtype:decl
+type LastRed interface{ isLastRed() }
+
+type NeverRed struct{}
+
+type RedAt struct{ Head repo.CommitSHA }
+
 type Input struct {
 	State       State
 	Deadline    mission.Deadline
 	Left        money.USD
+	LastRed     LastRed
 	Observation Observation
 	Now         time.Time
 }
@@ -178,6 +188,10 @@ type StuckBudgetSpent struct{}
 type StuckBugReported struct{ Request id.Request }
 
 type StuckDeadline struct{ At time.Time }
+
+// StuckStillRed is a player that was given a red commit and ended its turn
+// without pushing another one. Resuming it again would only repeat that turn.
+type StuckStillRed struct{ Head repo.CommitSHA }
 
 //sumtype:decl
 type State interface{ isState() }

@@ -94,6 +94,8 @@ func stuckNote(reason engine.StuckReason, zone *time.Location) (string, error) {
 		return "the player reported a setup problem", nil
 	case engine.StuckDeadline:
 		return "not done by " + r.At.In(zone).Format("Mon 15:04"), nil
+	case engine.StuckStillRed:
+		return "CI is still red and the player pushed no fix", nil
 	}
 	return "", fmt.Errorf("serve: unknown stuck reason %T", reason)
 }
