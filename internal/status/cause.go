@@ -55,6 +55,10 @@ func observedCause(observation engine.Observation) (Cause, error) {
 		return Cause{Kind: "rest_over"}, nil
 	case engine.StillResting:
 		return Cause{Kind: "still_resting"}, nil
+	case engine.ParentOpen:
+		return Cause{Kind: "parent_open"}, nil
+	case engine.ParentMerged:
+		return Cause{Kind: "parent_merged", Head: o.Head.String(), Parent: o.Parent.String(), Onto: o.Onto.String()}, nil
 	}
 	return Cause{}, fmt.Errorf("status: unknown observation %T", observation)
 }

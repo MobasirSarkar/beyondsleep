@@ -103,10 +103,10 @@ func insertMission(ctx context.Context, tx *sql.Tx, item NewMission) error {
 	}
 	at := formatTime(item.At)
 	_, err = tx.ExecContext(ctx, `INSERT INTO missions
-		(id, slug, repo, base, title, why, done_when, context, extra, deadline, budget, pace, bosses, state, state_data, version, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+		(id, slug, repo, base, title, why, done_when, context, extra, deadline, budget, pace, bosses, after_missions, state, state_data, version, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
 		item.ID.String(), columns.slug, columns.repo, columns.base, columns.title, columns.why, columns.doneWhen,
-		columns.context, columns.extra, columns.deadline, columns.budget, columns.pace, columns.bosses,
+		columns.context, columns.extra, columns.deadline, columns.budget, columns.pace, columns.bosses, columns.after,
 		tag, data, at, at)
 	if err != nil {
 		return &StoreError{Operation: "insert mission " + columns.slug, Err: err}

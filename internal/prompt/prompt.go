@@ -58,6 +58,14 @@ func resumeText(message engine.ResumeMessage) (string, error) {
 			fenced("note", m.Note.String()) + "\nCheck the state of your branch and pull request, then continue the mission.\n", nil
 	case engine.UsageRestored:
 		return "Your run stopped because its Claude account hit its usage limit. It now runs on an account with usage left. Check the state of your branch and pull request, then continue.\n", nil
+	case engine.Restack:
+		return fmt.Sprintf("Your pull request #%[1]s is stacked on the branch of mission %[2]s, which has now merged into %[3]s. Move your work onto %[3]s:\n"+
+			"1. git fetch origin\n"+
+			"2. git rebase --onto origin/%[3]s %[4]s\n"+
+			"3. Resolve any conflicts in favour of what merged, then run the checks the repo uses.\n"+
+			"4. git push --force-with-lease\n"+
+			"5. gh pr edit %[1]s --base %[3]s\n"+
+			"CI runs again on the new base.\n", m.PR, m.Parent, m.Onto, m.Head), nil
 	case engine.EngineRestarted:
 		return "The engine restarted while you were working. Check the state of your branch and pull request, then continue.\n", nil
 	}

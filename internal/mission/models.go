@@ -76,6 +76,7 @@ type File struct {
 	Budget   money.USD
 	Pace     Pace
 	Bosses   []BossID
+	After    []Slug
 }
 
 type ParseRequest struct {
@@ -98,6 +99,7 @@ type settings struct {
 	budget   money.USD
 	pace     Pace
 	bosses   []BossID
+	after    []Slug
 }
 
 //sumtype:decl

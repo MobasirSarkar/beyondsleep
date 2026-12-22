@@ -13,6 +13,8 @@ func (DoneAsked) isObservation()    {}
 func (CloseAsked) isObservation()   {}
 func (RestOver) isObservation()     {}
 func (StillResting) isObservation() {}
+func (ParentOpen) isObservation()   {}
+func (ParentMerged) isObservation() {}
 
 func (Finished) isOutcome()     {}
 func (Crashed) isOutcome()      {}

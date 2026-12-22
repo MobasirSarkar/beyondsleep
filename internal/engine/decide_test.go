@@ -46,6 +46,8 @@ func TestEveryStateAndObservationPair(t *testing.T) {
 		engine.PlayerLost{},
 		engine.RestOver{},
 		engine.StillResting{},
+		engine.ParentOpen{},
+		engine.ParentMerged{Parent: mustSlug("first"), Head: headA, Onto: mustBranch("main")},
 	}
 	valid := map[string]string{
 		"Queued+SlotOpen":      "Playing [StartPlayer]",
@@ -55,6 +57,8 @@ func TestEveryStateAndObservationPair(t *testing.T) {
 		"WaitingCI+CIPending":  "WaitingCI []",
 		"WaitingCI+CIRed":      "Playing [ResumePlayer]",
 		"WaitingCI+CIGreen":    "Won []",
+		"WaitingCI+ParentOpen":   "WaitingCI []",
+		"WaitingCI+ParentMerged": "Playing [ResumePlayer]",
 		"Playing+PlayerLost":   "Playing [ResumePlayer]",
 		"Resting+RestOver":     "Playing [ResumePlayer]",
 		"Resting+StillResting": "Resting []",
@@ -254,6 +258,35 @@ func mustPR(raw int64) repo.PRNumber {
 		panic(err)
 	}
 	return number
+}
+
+func TestAMergedParentResumesThePlayerToRestack(t *testing.T) {
+	merged := engine.ParentMerged{Parent: mustSlug("first"), Head: headA, Onto: mustBranch("main")}
+	decision, err := engine.Decide(input(engine.WaitingCI{Session: session, PR: pr, Head: headB}, merged))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resume := decision.Actions[0].(engine.ResumePlayer)
+	want := engine.Restack{PR: pr, Parent: merged.Parent, Head: headA, Onto: merged.Onto}
+	if resume.Session != session || resume.Message != want {
+		t.Errorf("resume %#v, want the same session restacking %#v", resume, want)
+	}
+}
+
+func mustSlug(raw string) mission.Slug {
+	slug, err := mission.ParseSlug(raw)
+	if err != nil {
+		panic(err)
+	}
+	return slug
+}
+
+func mustBranch(raw string) repo.Branch {
+	branch, err := repo.ParseBranch(raw)
+	if err != nil {
+		panic(err)
+	}
+	return branch
 }
 
 func mustSHA(char string) repo.CommitSHA {

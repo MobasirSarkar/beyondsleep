@@ -60,6 +60,7 @@ func TestOpenRejectsUnsafePaths(t *testing.T) {
 func TestNewMissionRoundTrips(t *testing.T) {
 	store := openStore(t)
 	file := sampleFile(t, "daily-digest")
+	file.After = []mission.Slug{sampleFile(t, "schema-change").Slug, sampleFile(t, "mailer-setup").Slug}
 	missionID := id.New[id.Mission]()
 	store.commit(t, sqlite.Batch{NewMissions: []sqlite.NewMission{{ID: missionID, File: file, At: now}}})
 
@@ -454,6 +455,8 @@ func TestNewCausesRoundTripInHistory(t *testing.T) {
 		engine.StillResting{},
 		engine.RestOver{},
 		engine.CloseAsked{Note: mustText(t, "dropped")},
+		engine.ParentOpen{},
+		engine.ParentMerged{Parent: sampleFile(t, "first").Slug, Head: mustSHA(t), Onto: mustBranch(t, "main")},
 	}
 	for _, cause := range causes {
 		current := store.mission(t, file.Slug)
@@ -493,4 +496,13 @@ func TestRestsKeepTheLaterEndAndDeadlinesMove(t *testing.T) {
 	if got := store.mission(t, file.Slug).File.Deadline.Time(); !got.Equal(later.Time()) {
 		t.Errorf("deadline %v, want %v", got, later.Time())
 	}
+}
+
+func mustBranch(t *testing.T, raw string) repo.Branch {
+	t.Helper()
+	branch, err := repo.ParseBranch(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return branch
 }

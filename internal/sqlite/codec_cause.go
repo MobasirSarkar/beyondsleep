@@ -51,6 +51,10 @@ func causeRow(observation engine.Observation) (string, causeData, error) {
 		return "rest_over", causeData{}, nil
 	case engine.StillResting:
 		return "still_resting", causeData{}, nil
+	case engine.ParentOpen:
+		return "parent_open", causeData{}, nil
+	case engine.ParentMerged:
+		return "parent_merged", causeData{Parent: o.Parent.String(), Head: o.Head.String(), Onto: o.Onto.String()}, nil
 	}
 	return "", causeData{}, &StoreError{Operation: "encode cause", Err: fmt.Errorf("unknown observation %T", observation)}
 }
@@ -144,8 +148,28 @@ func decodeObservation(tag string, data causeData) (engine.Observation, error) {
 		return engine.RestOver{}, nil
 	case "still_resting":
 		return engine.StillResting{}, nil
+	case "parent_open":
+		return engine.ParentOpen{}, nil
+	case "parent_merged":
+		return decodeParentMerged(data)
 	}
 	return nil, fmt.Errorf("unknown cause %q", tag)
+}
+
+func decodeParentMerged(data causeData) (engine.Observation, error) {
+	parent, err := mission.ParseSlug(data.Parent)
+	if err != nil {
+		return nil, err
+	}
+	head, err := repo.ParseCommitSHA(data.Head)
+	if err != nil {
+		return nil, err
+	}
+	onto, err := repo.ParseBranch(data.Onto)
+	if err != nil {
+		return nil, err
+	}
+	return engine.ParentMerged{Parent: parent, Head: head, Onto: onto}, nil
 }
 
 func decodePlayerExited(data causeData) (engine.Observation, error) {

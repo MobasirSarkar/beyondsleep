@@ -73,13 +73,16 @@ func buildMission(current sqlite.Mission, req Request) (Mission, error) {
 	built := Mission{
 		ID: current.ID.String(), Slug: current.File.Slug.String(), Title: current.File.Title.String(), Repo: current.File.Repo.String(),
 		RepoName: fullName, State: state,
-		Deadline: stamp(current.File.Deadline.Time()), DoneWhen: []string{}, Bosses: []string{},
+		Deadline: stamp(current.File.Deadline.Time()), DoneWhen: []string{}, Bosses: []string{}, After: []string{},
 	}
 	for _, line := range current.File.DoneWhen {
 		built.DoneWhen = append(built.DoneWhen, line.String())
 	}
 	for _, boss := range current.File.Bosses {
 		built.Bosses = append(built.Bosses, boss.String())
+	}
+	for _, slug := range current.File.After {
+		built.After = append(built.After, slug.String())
 	}
 	run, err := buildRun(current.Run)
 	if err != nil {
