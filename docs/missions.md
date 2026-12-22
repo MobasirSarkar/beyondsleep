@@ -49,6 +49,7 @@ YAML between `---` lines. Every field is optional except `repo`. A missing field
 | `max_budget_usd` | number | The total for every run of the mission: players and resumes. Each run gets what is left as `claude -p --max-budget-usd`. With less than $1 left, no new run starts and the mission goes stuck. Claude Code estimates spend and can pass it by one turn. Runs whose cost Claude did not report count as nothing. |
 | `pace` | `use the time` or `finish fast` | Told to the player with the deadline |
 | `boss` | list of boss-level ids | Steps to queue after the win, in order. Each id must exist in a [pack](packs.md#boss-levels). Empty: the mission ends at the win and the pull request waits for you. |
+| `after` | list of mission names, at most 8 | Missions that must be won before this one starts. Empty: it starts when a slot opens. See [Missions that wait for others](#missions-that-wait-for-others). |
 
 The mission id is the file name without `.md`.
 
@@ -95,6 +96,22 @@ stateDiagram-v2
 | `stuck` | A bug report, a crash, a spent budget, no pull request, or the deadline passed. The recap says why. |
 | `resting` | The player's Claude account hit its usage limit. The mission resumes its session on its own, on another account with usage left or when the limit lifts. |
 | `closed` | You ended it with `beyond done` and no pull request. Any state but `closed` can close. |
+
+## Missions that wait for others
+
+`after: [schema-change]` holds a mission in `queued` until `schema-change` is won. It takes no player slot while it waits.
+
+Where it starts depends on its parents' pull requests:
+
+| Parents | Start point |
+| --- | --- |
+| Every won parent merged, or in another repo | The mission's own base |
+| One won parent in the same repo, not merged | That parent's branch, `beyond/<parent>`; the pull request targets it |
+| Two or more not merged, or any parent not won | Waits |
+
+A stacked pull request cannot merge before its parent. Green CI on it keeps the mission in `waiting_ci`. Once the parent merges, the player resumes with exact commands: rebase onto the base, retarget the pull request with `gh pr edit`, and push. Green CI on the new base wins.
+
+A parent that is closed, missing or part of a cycle leaves the mission queued. Close it or edit its `after` list by hand.
 
 ## Resuming a stuck mission
 

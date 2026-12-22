@@ -44,6 +44,25 @@ func (c *Client) PRState(ctx context.Context, fullName repo.FullName, pr repo.PR
 	return ParsePRState(raw)
 }
 
+// Base is the branch a pull request merges into.
+func (c *Client) Base(ctx context.Context, fullName repo.FullName, pr repo.PRNumber) (repo.Branch, error) {
+	raw, err := c.gh(ctx, "pr", "view", pr.String(), "--repo", fullName.String(), "--json", "baseRefName")
+	if err != nil {
+		return repo.Branch{}, err
+	}
+	return ParseBase(raw)
+}
+
+func ParseBase(raw []byte) (repo.Branch, error) {
+	var view struct {
+		BaseRefName string `json:"baseRefName"`
+	}
+	if err := json.Unmarshal(raw, &view); err != nil {
+		return repo.Branch{}, fmt.Errorf("github: read pull request base: %w", err)
+	}
+	return repo.ParseBranch(view.BaseRefName)
+}
+
 func ParsePRState(raw []byte) (PRState, error) {
 	var view struct {
 		State       string `json:"state"`

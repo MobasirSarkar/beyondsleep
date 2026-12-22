@@ -115,3 +115,13 @@ func TestParsePullRequests(t *testing.T) {
 		t.Fatalf("two: got %v, want *github.MultiplePullRequestsError", err)
 	}
 }
+
+func TestParseBase(t *testing.T) {
+	base, err := github.ParseBase([]byte(`{"baseRefName":"beyond/first"}`))
+	if err != nil || base.String() != "beyond/first" {
+		t.Fatalf("got %v, %v; want beyond/first", base, err)
+	}
+	if _, err := github.ParseBase([]byte(`{"baseRefName":"../main"}`)); err == nil {
+		t.Fatal("a base that is no branch name must be refused")
+	}
+}

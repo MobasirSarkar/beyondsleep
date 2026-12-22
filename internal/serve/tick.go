@@ -76,6 +76,9 @@ func (s *Server) collectFinished() map[id.Mission]finishedRun {
 
 func (s *Server) plan(ctx context.Context, current sqlite.Mission, completed map[id.Mission]finishedRun, free *int) (step, error) {
 	now := time.Now()
+	if waits, err := s.waitsForOthers(ctx, current); waits || err != nil {
+		return step{mission: current}, err
+	}
 	observed, err := s.observe(ctx, current, completed, free)
 	if err != nil {
 		return step{}, err

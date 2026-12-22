@@ -140,7 +140,7 @@ func (s *Server) prepare(ctx context.Context, start pendingStart) (prepared, err
 	if err != nil {
 		return prepared{}, err
 	}
-	base, err := s.baseOf(ctx, start.mission.File, target)
+	base, err := s.baseFor(ctx, start.mission, target)
 	if err != nil {
 		return prepared{}, err
 	}

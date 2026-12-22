@@ -41,6 +41,14 @@ type SetupFixed struct{ Note mission.Text }
 // once an account has usage again.
 type UsageRestored struct{}
 
+// Restack moves a pull request off the branch of a mission that has merged.
+type Restack struct {
+	PR     repo.PRNumber
+	Parent mission.Slug
+	Head   repo.CommitSHA
+	Onto   repo.Branch
+}
+
 type FailedChecks []CheckName
 
 type CheckName struct{ text string }
@@ -96,6 +104,18 @@ type CIRed struct {
 }
 
 type CIGreen struct{ Head repo.CommitSHA }
+
+// ParentOpen is green CI on a pull request stacked on another mission's
+// branch whose pull request has not merged: it cannot merge yet, so it waits.
+type ParentOpen struct{}
+
+// ParentMerged says the mission a pull request is stacked on has merged. Head
+// is that mission's head when it merged; Onto is the branch it merged into.
+type ParentMerged struct {
+	Parent mission.Slug
+	Head   repo.CommitSHA
+	Onto   repo.Branch
+}
 
 type PlayerLost struct{}
 

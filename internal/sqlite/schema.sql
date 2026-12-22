@@ -12,6 +12,7 @@ CREATE TABLE missions (
   budget      TEXT NOT NULL,
   pace        TEXT NOT NULL CHECK (pace IN ('use the time', 'finish fast')),
   bosses      TEXT NOT NULL,
+  after_missions TEXT NOT NULL DEFAULT '[]',
   state       TEXT NOT NULL CHECK (state IN ('queued', 'playing', 'waiting_ci', 'won', 'stuck', 'resting', 'closed')),
   state_data  TEXT NOT NULL,
   version     INTEGER NOT NULL CHECK (version >= 1),
@@ -58,7 +59,7 @@ CREATE TABLE events (
   to_state    TEXT NOT NULL CHECK (to_state IN ('queued', 'playing', 'waiting_ci', 'checkpoint', 'won', 'failed', 'stuck', 'resting', 'closed')),
   lives_left  INTEGER CHECK (lives_left IS NULL OR lives_left BETWEEN 0 AND 9),
   state_data  TEXT NOT NULL DEFAULT '{}',
-  cause       TEXT NOT NULL DEFAULT 'unknown' CHECK (cause IN ('unknown', 'queued', 'slot_open', 'slots_full', 'player_active', 'player_exited', 'player_lost', 'ci_pending', 'ci_red', 'ci_green', 'checkpoint_active', 'checkpoint_passed', 'checkpoint_failed', 'checkpoint_lost', 'resume_asked', 'done_asked', 'close_asked', 'rest_over', 'still_resting')),
+  cause       TEXT NOT NULL DEFAULT 'unknown' CHECK (cause IN ('unknown', 'queued', 'slot_open', 'slots_full', 'player_active', 'player_exited', 'player_lost', 'ci_pending', 'ci_red', 'ci_green', 'checkpoint_active', 'checkpoint_passed', 'checkpoint_failed', 'checkpoint_lost', 'resume_asked', 'done_asked', 'close_asked', 'rest_over', 'still_resting', 'parent_open', 'parent_merged')),
   cause_data  TEXT NOT NULL DEFAULT '{}'
 ) STRICT;
 

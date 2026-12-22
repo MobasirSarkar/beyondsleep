@@ -8,6 +8,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/internal/prompt"
+	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/pkg/clock"
 	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
 )
@@ -42,6 +43,34 @@ func TestPlayersWaitForTheirBackgroundWork(t *testing.T) {
 	}
 	if !strings.Contains(text, "Never end your turn while background tasks") {
 		t.Fatalf("play prompt lacks the background rule:\n%s", text)
+	}
+}
+
+func TestRestackNamesTheExactCommands(t *testing.T) {
+	slug, err := mission.ParseSlug("first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr, err := repo.ParsePRNumber(6)
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, err := repo.ParseCommitSHA(strings.Repeat("a", 40))
+	if err != nil {
+		t.Fatal(err)
+	}
+	onto, err := repo.ParseBranch("main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := prompt.Resume(prompt.ResumeRequest{Message: engine.Restack{PR: pr, Parent: slug, Head: head, Onto: onto}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"mission first", "git rebase --onto origin/main " + head.String(), "git push --force-with-lease", "gh pr edit 6 --base main"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("restack prompt lacks %q:\n%s", want, text)
+		}
 	}
 }
 

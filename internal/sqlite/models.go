@@ -26,14 +26,14 @@ const unknownCost = "unknown"
 const timeLayout = time.RFC3339Nano
 
 const (
-	schemaVersion   = 6
+	schemaVersion   = 7
 	readConnections = 4
 	databaseMode    = 0o600
 	busyTimeoutMS   = 5000
 )
 
 const missionColumnsSQL = `m.id, m.slug, m.repo, m.base, m.title, m.why, m.done_when, m.context, m.extra,
-	m.deadline, m.budget, m.pace, m.bosses, m.state, m.state_data, m.version,
+	m.deadline, m.budget, m.pace, m.bosses, m.after_missions, m.state, m.state_data, m.version,
 	COALESCE(r.run_id, ''), COALESCE(r.session_id, ''), COALESCE(r.kind, ''), COALESCE(r.started_at, ''), COALESCE(r.slot, 0)`
 
 const missionFromSQL = ` FROM missions m LEFT JOIN open_runs r ON r.mission_id = m.id`
@@ -138,6 +138,8 @@ type causeData struct {
 	Note    string     `json:"note,omitzero"`
 	Budget  string     `json:"budget,omitzero"`
 	Until   string     `json:"until,omitzero"`
+	Parent  string     `json:"parent,omitzero"`
+	Onto    string     `json:"onto,omitzero"`
 }
 
 type goalData struct {
@@ -159,6 +161,7 @@ type missionColumns struct {
 	budget   string
 	pace     string
 	bosses   string
+	after    string
 }
 
 type stateData struct {

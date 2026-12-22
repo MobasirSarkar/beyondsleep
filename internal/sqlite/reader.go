@@ -126,7 +126,7 @@ func scanMission(source scanner) (Mission, error) {
 	var row missionRow
 	c := &row.columns
 	err := source.Scan(&row.id, &c.slug, &c.repo, &c.base, &c.title, &c.why, &c.doneWhen, &c.context, &c.extra,
-		&c.deadline, &c.budget, &c.pace, &c.bosses, &row.stateTag, &row.stateData, &row.version,
+		&c.deadline, &c.budget, &c.pace, &c.bosses, &c.after, &row.stateTag, &row.stateData, &row.version,
 		&row.runID, &row.sessionID, &row.runKind, &row.runStartedAt, &row.runSlot)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Mission{}, err

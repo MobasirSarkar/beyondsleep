@@ -94,6 +94,13 @@ func (s *Server) mission(w http.ResponseWriter, r *http.Request) {
 		}
 		facts = append(facts, ui.Cluster{Items: bosses})
 	}
+	if len(m.After) > 0 {
+		after := []ui.Component{}
+		for _, slug := range m.After {
+			after = append(after, ui.Tag{Text: "After: " + slug, Tone: ui.Neutral{}})
+		}
+		facts = append(facts, ui.Cluster{Items: after})
+	}
 	if m.BugReport != "" {
 		facts = append(facts, ui.Notes{Icon: ui.IconBug, Text: "The player said: " + m.BugReport})
 	}
