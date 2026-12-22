@@ -20,6 +20,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board/ui"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/web"
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
+	"github.com/MobasirSarkar/beyondsleep/internal/stream"
 	"github.com/MobasirSarkar/beyondsleep/pkg/leakcheck"
 )
 
@@ -45,6 +46,11 @@ func (a *fixtureArena) Sync(context.Context, source.Cursor) (status.Snapshot, er
 	snapshot.Missions = slices.Clone(snapshot.Missions)
 	snapshot.Events = slices.Clone(snapshot.Events)
 	return snapshot, a.err
+}
+
+func (a *fixtureArena) Follow(ctx context.Context, _ func(stream.Event) error) error {
+	<-ctx.Done()
+	return ctx.Err()
 }
 
 func (a *fixtureArena) Host() string { return "arena" }
@@ -108,7 +114,7 @@ func fixtureAt(t *testing.T, dir string) (http.Handler, *fixtureArena, *board.Fe
 		t.Fatal(err)
 	}
 	feed := board.NewFeed(arena, func() time.Time { return now })
-	feed.Poll(t.Context())
+	_ = feed.Refresh(t.Context())
 	return web.New(web.Options{Renderer: renderer, Clock: func() time.Time { return now }, Config: config, Feed: feed}), arena, feed
 }
 
@@ -221,7 +227,7 @@ func TestFilesAreServedOnlyWhenListed(t *testing.T) {
 func TestArenaHealthShowsOnEveryPage(t *testing.T) {
 	server, arena, feed := fixture(t)
 	arena.err = errors.New("ssh: connect to host arena: Connection refused")
-	feed.Poll(t.Context())
+	_ = feed.Refresh(t.Context())
 	page := local(t, server, "/missions")
 	if !strings.Contains(page.body, "Arena stale") || !strings.Contains(page.body, "Connection refused") || !strings.Contains(page.body, "Export any table as CSV") {
 		t.Errorf("a failed poll keeps the last snapshot and shows it is stale:\n%s", page.body)
@@ -286,7 +292,7 @@ func TestListLinksKeepTheQuery(t *testing.T) {
 		mission.Title = fmt.Sprintf("Mission %02d", index)
 		arena.snapshot.Missions = append(arena.snapshot.Missions, mission)
 	}
-	feed.Poll(t.Context())
+	_ = feed.Refresh(t.Context())
 	paged := local(t, server, "/missions?size=10&page=3&state=won").body
 	for _, want := range []string{`href="/missions?page=2&amp;size=10&amp;state=won"`, `href="/missions?page=4&amp;size=10&amp;state=won"`, `href="/missions?page=6&amp;size=10&amp;state=won"`, `aria-current="page">3<`, `class="gap"`, `value="won" checked`, "Showing <b>21–30</b> of <b>60</b>"} {
 		if !strings.Contains(paged, want) {

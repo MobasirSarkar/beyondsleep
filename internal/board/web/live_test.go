@@ -18,7 +18,7 @@ type sseEvent struct {
 	data string
 }
 
-func stream(t *testing.T, base, page string, version uint64) <-chan sseEvent {
+func openEvents(t *testing.T, base, page string, version uint64) <-chan sseEvent {
 	t.Helper()
 	query := url.Values{"page": {page}, "v": {strconv.FormatUint(version, 10)}}
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+"/events?"+query.Encode(), nil)
@@ -88,16 +88,16 @@ func TestLiveStreamPushesOnlyChangedRegions(t *testing.T) {
 	t.Cleanup(server.Close)
 	t.Cleanup(server.CloseClientConnections)
 
-	stale := collect(t, stream(t, server.URL, "/missions", 0))
+	stale := collect(t, openEvents(t, server.URL, "/missions", 0))
 	for _, want := range []string{"r-arena", "r-missions", "r-nav", "r-stale"} {
 		if _, sent := stale[want]; !sent {
 			t.Errorf("a client behind the feed gets every part; missing %s in %v", want, names(stale))
 		}
 	}
 
-	events := stream(t, server.URL, "/missions?state=won", feed.View().Version)
+	events := openEvents(t, server.URL, "/missions?state=won", feed.View().Version)
 	arena.snapshot.Missions[0].Title = "Send the weekly digest email"
-	feed.Poll(t.Context())
+	_ = feed.Refresh(t.Context())
 	changed := collect(t, events)
 	if !slices.Equal(names(changed), []string{"r-missions"}) || !strings.Contains(changed["r-missions"], "Send the weekly digest email") {
 		t.Fatalf("a title change pushes the mission table only: %v", names(changed))
@@ -106,16 +106,16 @@ func TestLiveStreamPushesOnlyChangedRegions(t *testing.T) {
 		t.Error("the pushed table keeps the page's filter")
 	}
 
-	overview := stream(t, server.URL, "/", feed.View().Version)
+	overview := openEvents(t, server.URL, "/", feed.View().Version)
 	arena.snapshot.Missions[0].Title = "Send the monthly digest email"
-	feed.Poll(t.Context())
+	_ = feed.Refresh(t.Context())
 	if wins := collect(t, overview)["r-wins"]; !strings.Contains(wins, "Send the monthly digest email") {
 		t.Errorf("regions inside cards update too: %q", wins)
 	}
 	collect(t, events)
 
 	arena.err = errors.New("ssh: connect to host arena: Connection refused")
-	feed.Poll(t.Context())
+	_ = feed.Refresh(t.Context())
 	down := collect(t, events)
 	if !slices.Equal(names(down), []string{"r-arena", "r-stale"}) || !strings.Contains(down["r-stale"], "Connection refused") {
 		t.Fatalf("a failed poll pushes the Arena badge and stale bar only: %v", names(down))

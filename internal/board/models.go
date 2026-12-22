@@ -2,23 +2,33 @@ package board
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
+	"github.com/MobasirSarkar/beyondsleep/internal/stream"
 )
 
 const gitOutputLimit = 1 << 20
 
 const (
 	configLimit    = 16 << 10
-	defaultRefresh = 15 * time.Second
-	minRefresh     = 5 * time.Second
 	defaultArenaIn = "beyond"
 )
 
 const keptEvents = 20_000
+
+const (
+	streamSilence = 45 * time.Second // three alive lines
+	retryFirst    = time.Second
+	retryMost     = 30 * time.Second
+	// Player time and the current night move with the clock, not with events.
+	snapshotAge = 10 * time.Minute
+)
+
+var errSilent = fmt.Errorf("no word from the arena for %s", streamSilence)
 
 const (
 	gitTimeout   = 5 * time.Second
@@ -35,7 +45,6 @@ const (
 
 type Config struct {
 	Arena     source.Arena
-	Refresh   time.Duration
 	Workspace string
 	Bugs      Place
 	Reports   Place
@@ -69,8 +78,9 @@ type Ready struct{ Title, Repo string }
 
 type Broken struct{ Problem string }
 
-type Syncer interface {
+type Arena interface {
 	Sync(ctx context.Context, cursor source.Cursor) (status.Snapshot, error)
+	Follow(ctx context.Context, handle func(stream.Event) error) error
 	Host() string
 }
 
@@ -96,7 +106,7 @@ type View struct {
 }
 
 type Feed struct {
-	arena Syncer
+	arena Arena
 	clock func() time.Time
 
 	mu       sync.RWMutex
@@ -105,6 +115,7 @@ type Feed struct {
 	corrupt  map[string]status.CorruptRow
 	cursor   source.Cursor
 	health   Health
+	synced   time.Time
 	changed  chan struct{}
 	version  uint64
 }

@@ -1,6 +1,7 @@
 package proc_test
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"os"
@@ -89,6 +90,34 @@ func TestTabEnvAddsOnlyOrcaHookVariables(t *testing.T) {
 	}
 	if strings.Contains(strings.Join(proc.AllowedEnv(lookup), " "), "ORCA_") {
 		t.Error("headless players and tools never get Orca's variables")
+	}
+}
+
+func TestLinesArriveWhileTheProcessRuns(t *testing.T) {
+	enough := errors.New("enough")
+	began := time.Now()
+	var got []string
+	err := proc.Lines(t.Context(), shell("echo one; echo two; sleep 30 & sleep 30"), func(line []byte) error {
+		got = append(got, string(line))
+		if len(got) == 2 {
+			return enough
+		}
+		return nil
+	})
+	if !errors.Is(err, enough) || strings.Join(got, " ") != "one two" || time.Since(began) > 5*time.Second {
+		t.Fatalf("got %q after %s, %v", got, time.Since(began), err)
+	}
+}
+
+func TestLinesReportsAFailureAndALineThatIsTooLong(t *testing.T) {
+	ignore := func([]byte) error { return nil }
+	if exit, typed := errors.AsType[*proc.ExitError](proc.Lines(t.Context(), shell("echo one; echo denied >&2; exit 3"), ignore)); !typed || exit.Stderr != "denied" {
+		t.Fatalf("got %#v", exit)
+	}
+	request := shell("head -c 2000 /dev/zero; sleep 30")
+	request.Limit = 1000
+	if err := proc.Lines(t.Context(), request, ignore); !errors.Is(err, bufio.ErrTooLong) {
+		t.Fatalf("got %v", err)
 	}
 }
 

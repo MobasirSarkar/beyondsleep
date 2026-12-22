@@ -13,6 +13,7 @@ import (
 	"github.com/MobasirSarkar/beyondsleep/internal/board"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
+	"github.com/MobasirSarkar/beyondsleep/internal/stream"
 )
 
 const (
@@ -35,6 +36,11 @@ func (a *scriptedArena) Sync(_ context.Context, cursor source.Cursor) (status.Sn
 	next := a.replies[0]
 	a.replies = a.replies[1:]
 	return next.snapshot, next.err
+}
+
+func (a *scriptedArena) Follow(ctx context.Context, _ func(stream.Event) error) error {
+	<-ctx.Done()
+	return ctx.Err()
 }
 
 func (a *scriptedArena) Host() string { return "arena" }
@@ -60,7 +66,7 @@ func TestFeedMergesPagesAndTracksHealth(t *testing.T) {
 	default:
 	}
 	waiting := feed.After(seen)
-	feed.Poll(t.Context())
+	_ = feed.Refresh(t.Context())
 	for name, changed := range map[string]<-chan struct{}{"a waiting reader": waiting, "a late reader": feed.After(seen)} {
 		select {
 		case <-changed:
@@ -74,9 +80,9 @@ func TestFeedMergesPagesAndTracksHealth(t *testing.T) {
 	if down, isDown := feed.View().Health.(board.Down); !isDown || down.Problem != "ssh: no route" {
 		t.Fatalf("a failure before any snapshot is down: %#v", feed.View().Health)
 	}
-	feed.Poll(t.Context())
+	_ = feed.Refresh(t.Context())
 	now = start.Add(time.Minute)
-	feed.Poll(t.Context())
+	_ = feed.Refresh(t.Context())
 	view := feed.View()
 	if len(view.Snapshot.Missions) != 2 || len(view.Snapshot.Events) != 2 || view.Snapshot.Events[0].ID != secondEvent || len(view.Snapshot.Corrupt) != 1 {
 		t.Fatalf("merged view: %+v", view.Snapshot)
@@ -85,8 +91,8 @@ func TestFeedMergesPagesAndTracksHealth(t *testing.T) {
 		t.Fatalf("health: %#v", view.Health)
 	}
 	now = start.Add(2 * time.Minute)
-	feed.Poll(t.Context())
-	feed.Poll(t.Context())
+	_ = feed.Refresh(t.Context())
+	_ = feed.Refresh(t.Context())
 	stale, isStale := feed.View().Health.(board.Stale)
 	if !isStale || !stale.At.Equal(start.Add(time.Minute)) || stale.Problem != "ssh: still down" || len(feed.View().Snapshot.Missions) != 2 {
 		t.Fatalf("a failure after a snapshot keeps it and goes stale: %#v", feed.View().Health)

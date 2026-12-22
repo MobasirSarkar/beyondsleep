@@ -150,12 +150,12 @@ func TestPagesInARealBrowser(t *testing.T) {
 	browser.open(t, server.URL+"/missions")
 	browser.eval(t, `window.boardMarker = "live"; "ok"`)
 	arena.snapshot.Missions[0].Title = "Send the weekly digest email"
-	feed.Poll(t.Context())
+	_ = feed.Refresh(t.Context())
 	if got := browser.waitFor(t, `document.querySelector("#r-missions").innerText.includes("Send the weekly digest email")`); got != "live" {
 		t.Errorf("a new snapshot swaps the mission table in place: %s", got)
 	}
 	arena.err = errors.New("ssh: connect to host arena: Connection refused")
-	feed.Poll(t.Context())
+	_ = feed.Refresh(t.Context())
 	if got := browser.waitFor(t, `document.querySelector("#r-stale").innerText.includes("Connection refused") && document.querySelector("#r-arena").textContent.includes("stale")`); got != "live" {
 		t.Errorf("a lost Arena shows as stale without a reload: %s", got)
 	}

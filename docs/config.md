@@ -181,6 +181,8 @@ Each time a mission changes state, `serve` sets its worktree's row in Orca's sid
 
 `serve` asks GitHub every 15 seconds where the branches in `repos` and `follow` point, in one call for all of them. If a branch moved several times between two checks, one event covers them all: `from` and `to` give the range. Moves made while `serve` was down are found when it starts.
 
+The mission board follows this stream. It reads the missions again only when one changed, after a lost connection, and every 10 minutes for the numbers that move with the clock.
+
 GitHub cannot see a push to a repo that lives on the arena. Its `post-receive` hook reports it with `beyond pushed <repo> <branch> <commit>`. `serve` refuses this for a repo it reads from GitHub.
 
 ## Where state lives

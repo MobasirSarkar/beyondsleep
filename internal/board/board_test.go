@@ -6,7 +6,6 @@ import (
 	"os"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/board"
 	"github.com/MobasirSarkar/beyondsleep/internal/board/query"
@@ -23,7 +22,7 @@ func TestConfigReadsPlacesInsideTheWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.Workspace != "/home/me/work" || config.Refresh != 15*time.Second || config.Arena.Host() != "dev-vm" {
+	if config.Workspace != "/home/me/work" || config.Arena.Host() != "dev-vm" {
 		t.Fatalf("config: %+v", config)
 	}
 	if !reflect.DeepEqual(config.Bugs, board.Place(board.At{Path: "/home/me/work/ms/bugs"})) || !reflect.DeepEqual(config.Reports, board.Place(board.NotSet{})) {
@@ -41,7 +40,6 @@ func TestConfigRefusals(t *testing.T) {
 		"relative space":    "arena:\n  host: a\nworkspace: w\n",
 		"escape":            "arena:\n  host: a\nworkspace: /w\nbugs: ../etc\n",
 		"absolute inside":   "arena:\n  host: a\nworkspace: /w\nbugs: /etc\n",
-		"fast refresh":      "arena:\n  host: a\nworkspace: /w\nrefresh: 1s\n",
 		"unknown key":       "arena:\n  host: a\nworkspace: /w\nmoney: 1\n",
 		"relative external": "arena:\n  host: a\nworkspace: /w\nexternal: [Downloads]\n",
 	} {

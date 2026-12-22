@@ -5,7 +5,6 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
@@ -13,7 +12,7 @@ import (
 )
 
 var (
-	configKeys = []string{"arena", "refresh", "workspace", "bugs", "reports", "pins", "missions", "external"}
+	configKeys = []string{"arena", "workspace", "bugs", "reports", "pins", "missions", "external"}
 	arenaKeys  = []string{"host", "dir"}
 )
 
@@ -40,10 +39,6 @@ func ParseConfig(raw []byte, home string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	refresh, err := readRefresh(fields.Field("refresh"))
-	if err != nil {
-		return Config{}, err
-	}
 	workspace, err := requiredText(fields.Field("workspace"), "workspace")
 	if err != nil {
 		return Config{}, err
@@ -52,7 +47,7 @@ func ParseConfig(raw []byte, home string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	config := Config{Arena: arena, Refresh: refresh, Workspace: workspace}
+	config := Config{Arena: arena, Workspace: workspace}
 	for key, target := range map[string]*Place{"bugs": &config.Bugs, "reports": &config.Reports, "pins": &config.Pins, "missions": &config.Missions} {
 		folder, err := readInside(fields.Field(key), key, workspace)
 		if err != nil {
@@ -91,22 +86,6 @@ func readArena(field yamlnode.Field) (source.Arena, error) {
 		return source.Arena{}, &ConfigError{Key: "arena", Err: err}
 	}
 	return arena, nil
-}
-
-func readRefresh(field yamlnode.Field) (time.Duration, error) {
-	present, isPresent := field.(yamlnode.Present)
-	if !isPresent {
-		return defaultRefresh, nil
-	}
-	text, err := present.Node.Text()
-	if err != nil {
-		return 0, &ConfigError{Key: "refresh", Err: err}
-	}
-	refresh, err := time.ParseDuration(text)
-	if err != nil || refresh < minRefresh {
-		return 0, &ConfigError{Key: "refresh", Err: fmt.Errorf("use a duration of at least %s, such as 15s", minRefresh)}
-	}
-	return refresh, nil
 }
 
 func readInside(field yamlnode.Field, key, workspace string) (Place, error) {

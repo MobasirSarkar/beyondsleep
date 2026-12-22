@@ -9,6 +9,7 @@ import (
 
 	"github.com/MobasirSarkar/beyondsleep/internal/board/source"
 	"github.com/MobasirSarkar/beyondsleep/internal/status"
+	"github.com/MobasirSarkar/beyondsleep/internal/stream"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
 
@@ -17,38 +18,114 @@ func (Fresh) isHealth()   {}
 func (Stale) isHealth()   {}
 func (Down) isHealth()    {}
 
-func NewFeed(arena Syncer, clock func() time.Time) *Feed {
+func NewFeed(arena Arena, clock func() time.Time) *Feed {
 	return &Feed{arena: arena, clock: clock, events: map[string]status.Event{}, corrupt: map[string]status.CorruptRow{}, cursor: source.FromTheStart{}, health: Waiting{}, changed: make(chan struct{})}
 }
 
-func (f *Feed) Run(ctx context.Context, every time.Duration) {
-	ticker := time.NewTicker(every)
-	defer ticker.Stop()
+// Run follows the Arena's event stream until ctx ends, and reads the missions
+// again when an event says they changed.
+func (f *Feed) Run(ctx context.Context) {
+	wait := retryFirst
 	for {
-		f.Poll(ctx)
+		err := f.listen(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		if f.isFresh() {
+			wait = retryFirst
+		}
+		f.lost(ctx, err)
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case <-time.After(wait):
 		}
+		wait = min(2*wait, retryMost)
 	}
 }
 
-func (f *Feed) Poll(ctx context.Context) {
+func (f *Feed) listen(ctx context.Context) error {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	silence := time.AfterFunc(streamSilence, func() { cancel(errSilent) })
+	defer silence.Stop()
+	err := f.arena.Follow(ctx, func(event stream.Event) error {
+		silence.Stop()
+		defer silence.Reset(streamSilence)
+		if f.isBehind(event) {
+			return f.Refresh(ctx)
+		}
+		f.heard()
+		return nil
+	})
+	if cause := context.Cause(ctx); cause != nil {
+		return cause
+	}
+	return err
+}
+
+func (f *Feed) isBehind(event stream.Event) bool {
+	if !f.isFresh() {
+		return true
+	}
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	if f.clock().Sub(f.synced) >= snapshotAge {
+		return true
+	}
+	after, isAfter := f.cursor.(source.AfterEventID)
+	return event.Kind == stream.KindMission && (!isAfter || event.ID > after.Event.String())
+}
+
+func (f *Feed) isFresh() bool {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	_, fresh := f.health.(Fresh)
+	return fresh
+}
+
+// Refresh reads the missions and the events since the last read.
+func (f *Feed) Refresh(ctx context.Context) error {
 	f.mu.RLock()
 	cursor := f.cursor
 	f.mu.RUnlock()
 	snapshot, err := f.arena.Sync(ctx, cursor)
+	if err != nil {
+		f.fail(err)
+		return err
+	}
 	now := f.clock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err != nil {
-		f.health = failedHealth(f.health, err.Error())
-		f.notify()
-		return
-	}
 	f.merge(snapshot)
+	f.synced, f.health = now, Fresh{At: now}
+	f.notify()
+	return nil
+}
+
+func (f *Feed) heard() {
+	now := f.clock()
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.health = Fresh{At: now}
+	f.notify()
+}
+
+// The missions can be read while the engine is stopped, so a board that has
+// none yet still shows them.
+func (f *Feed) lost(ctx context.Context, problem error) {
+	switch f.View().Health.(type) {
+	case Waiting, Down:
+		_ = f.Refresh(ctx)
+	case Fresh, Stale:
+	}
+	f.fail(problem)
+}
+
+func (f *Feed) fail(problem error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.health = failedHealth(f.health, problem.Error())
 	f.notify()
 }
 

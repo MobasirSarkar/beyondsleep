@@ -164,7 +164,7 @@ func TestNightReportsKeepToTheirWindow(t *testing.T) {
 	late := arena.snapshot.Events[0]
 	late.ID, late.At, late.Cause = "01a26200-0000-7fff-8fff-000000000099", "2026-12-11T01:00:00Z", status.Cause{Kind: "ci_pending"}
 	arena.snapshot.Events = append(arena.snapshot.Events, late)
-	feed.Poll(t.Context())
+	_ = feed.Refresh(t.Context())
 	if before := local(t, server, "/make/night.md?night=2026-12-09").body; strings.Contains(before, "2026-12-11T01:00:00Z") {
 		t.Error("an event after the night ends belongs to the next night")
 	}

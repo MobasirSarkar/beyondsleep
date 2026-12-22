@@ -64,7 +64,7 @@ func boardCommand(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	group.Go(func() error {
-		feed.Run(groupCtx, settings.Refresh)
+		feed.Run(groupCtx)
 		return nil
 	})
 	group.Go(func() error {
