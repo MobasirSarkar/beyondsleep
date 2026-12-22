@@ -71,7 +71,8 @@ stateDiagram-v2
   [*] --> queued
   queued --> playing: a player slot is free
   playing --> waiting_ci: push
-  waiting_ci --> playing: CI red, resume with the log
+  waiting_ci --> playing: every check ended, CI red, resume with the log
+  waiting_ci --> stuck: CI still red on the same commit
   waiting_ci --> won: CI green on the head
   won --> boss: boss list not empty
   won --> [*]: boss list empty

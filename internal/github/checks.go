@@ -62,12 +62,14 @@ func (t *tally) add(entry rollupEntry, outcome checkOutcome) {
 	}
 }
 
+// A failure counts once every check has ended: GitHub gives no log before
+// that, and a player gets one turn for each red commit.
 func (t tally) status(head repo.CommitSHA) CIStatus {
 	switch {
-	case len(t.failed) > 0:
-		return CIFailed{Head: head, Checks: t.failed}
 	case t.running > 0:
 		return CIPending{Head: head}
+	case len(t.failed) > 0:
+		return CIFailed{Head: head, Checks: t.failed}
 	}
 	return CIPassed{Head: head}
 }
