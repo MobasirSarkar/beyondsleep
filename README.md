@@ -80,6 +80,8 @@ How the engine is built, and the rules every change follows: [docs/engineering.m
 | `beyond boss <id> --param <name>=<value> --why <text>` | Player | Requests a boss level |
 | `beyond resume [--budget <usd>] [--by <time>] <mission> <what was fixed>` | You, on the arena | Resumes a stuck or resting mission in its same session; `--budget` raises the total, `--by` sets a new deadline |
 | `beyond done [--pr <n>] <mission> <why>` | You, on the arena | Ends a mission and stops its player: with `--pr`, won by a pull request you merged; without it, closed |
+| `beyond events [--after <event id>]` | You, on the arena | Prints each mission change, push and merge as it happens. See [events](docs/config.md#events). |
+| `beyond pushed <repo> <branch> <commit>` | A git hook, on the arena | Reports a push to a repo GitHub does not have |
 | `beyond bug <problem>` | Player | Reports a broken setup |
 
 ## Requirements

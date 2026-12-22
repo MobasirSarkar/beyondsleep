@@ -16,23 +16,11 @@ func (e *RemoteError) Error() string {
 }
 
 func Send(ctx context.Context, socketPath string, request Request) (Response, error) {
-	var dialer net.Dialer
-	conn, err := dialer.DialContext(ctx, "unix", socketPath)
+	conn, err := dial(ctx, socketPath, request)
 	if err != nil {
-		return Response{}, fmt.Errorf("connect to beyond serve at %s: %w", socketPath, err)
+		return Response{}, err
 	}
 	defer func() { _ = conn.Close() }()
-	if err := conn.SetDeadline(time.Now().Add(Deadline)); err != nil {
-		return Response{}, err
-	}
-	if err := json.MarshalWrite(conn, request); err != nil {
-		return Response{}, err
-	}
-	if unix, isUnix := conn.(*net.UnixConn); isUnix {
-		if err := unix.CloseWrite(); err != nil {
-			return Response{}, err
-		}
-	}
 	var response Response
 	if err := Read(conn, &response); err != nil {
 		return Response{}, err
@@ -41,6 +29,31 @@ func Send(ctx context.Context, socketPath string, request Request) (Response, er
 		return response, &RemoteError{Message: response.Message}
 	}
 	return response, nil
+}
+
+func dial(ctx context.Context, socketPath string, request Request) (net.Conn, error) {
+	var dialer net.Dialer
+	conn, err := dialer.DialContext(ctx, "unix", socketPath)
+	if err != nil {
+		return nil, fmt.Errorf("connect to beyond serve at %s: %w", socketPath, err)
+	}
+	if err := ask(conn, request); err != nil {
+		return nil, errors.Join(err, conn.Close())
+	}
+	return conn, nil
+}
+
+func ask(conn net.Conn, request Request) error {
+	if err := conn.SetDeadline(time.Now().Add(Deadline)); err != nil {
+		return err
+	}
+	if err := json.MarshalWrite(conn, request); err != nil {
+		return err
+	}
+	if unix, isUnix := conn.(*net.UnixConn); isUnix {
+		return unix.CloseWrite()
+	}
+	return nil
 }
 
 func Read(source io.Reader, into any) error {

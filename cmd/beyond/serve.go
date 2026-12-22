@@ -70,11 +70,13 @@ func serveCommand(ctx context.Context, args []string) error {
 		return errors.Join(err, store.Close())
 	}
 	defer func() { _ = runs.Close() }()
+	gh := github.NewClient(ghBinary, env)
 	server := serve.New(serve.Dependencies{
 		Config:     settings,
 		Store:      store,
 		Players:    claude.NewRunner(claudeBinary, os.LookupEnv),
-		CI:         github.NewClient(ghBinary, env),
+		CI:         gh,
+		Branches:   gh,
 		Worktrees:  worktrees,
 		Missions:   intake.NewSource(gitBinary, base, env),
 		Folders:    dirusers.Proc{},
@@ -97,6 +99,7 @@ func runServer(ctx context.Context, store *sqlite.Store, server *serve.Server) e
 	group, groupCtx := errgroup.WithContext(ctx)
 	group.Go(func() error { return server.Run(groupCtx) })
 	group.Go(func() error { return server.ServeSocket(groupCtx) })
+	group.Go(func() error { return server.FollowBranches(groupCtx) })
 	serveErr := group.Wait()
 
 	stopWriter()

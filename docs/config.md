@@ -29,6 +29,10 @@ repos:
     github: your-org/web
     base: main
 
+follow:
+  - name: tools
+    github: your-org/tools
+
 packs:
   - ./packs/team
 
@@ -52,6 +56,7 @@ orca:
 | `repos[].name` | required | Short name used by missions |
 | `repos[].github` | required | `owner/repo` |
 | `repos[].base` | repo default branch | Branch missions start from |
+| `follow` | none | More repos whose pushes and merges are [events](#events), with the same fields as `repos`. No mission can use them. |
 | `packs` | none | Pack folders inside the base repo. See [packs](packs.md). |
 | `theme` | `missions` | Display words. See [theme](#theme). |
 | `orca.cli` | none | Absolute path of the Orca CLI on the arena. When set, each running player shows live in Orca. See [watching players](#watching-players). |
@@ -157,6 +162,26 @@ Each time a mission changes state, `serve` sets its worktree's row in Orca's sid
 | `Closed` | `in-review` | Closed by the owner | kept | |
 
 `serve` only sets the unread mark; opening the row in Orca clears it. If Orca refuses a row, `serve` logs a warning and the mission goes on.
+
+## Events
+
+`beyond events` prints one JSON line for each thing that happens, as it happens. It runs on the arena, so another machine reads it over `ssh`.
+
+| `kind` | When | Other fields |
+|---|---|---|
+| `mission` | A mission changed state | `mission`, `from`, `to` |
+| `push` | A branch moved | `repo`, `branch`, `from`, `to` (commits) |
+| `merge` | A branch moved, and its newest commit is a pull request's merge | `repo`, `branch`, `from`, `to`, `pr` |
+| `found` | `serve` saw a branch for the first time | `repo`, `branch`, `to` |
+| `alive` | The stream opened, or 15 seconds passed | none |
+
+- Every line has `at` and an `id`. Keep the last `id` you handled. After a lost connection, `beyond events --after <id>` first prints what you missed. Without `--after`, the stream starts now.
+- No line for much longer than 15 seconds means the connection is dead: connect again.
+- To follow missions without a gap, open the stream first, then read `beyond status --json`.
+
+`serve` asks GitHub every 15 seconds where the branches in `repos` and `follow` point, in one call for all of them. If a branch moved several times between two checks, one event covers them all: `from` and `to` give the range. Moves made while `serve` was down are found when it starts.
+
+GitHub cannot see a push to a repo that lives on the arena. Its `post-receive` hook reports it with `beyond pushed <repo> <branch> <commit>`. `serve` refuses this for a repo it reads from GitHub.
 
 ## Where state lives
 

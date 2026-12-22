@@ -8,7 +8,16 @@ import (
 )
 
 func newWriter(db *sql.DB) *Writer {
-	return &Writer{db: db, requests: make(chan commitRequest, pendingCommits)}
+	writer := &Writer{db: db, requests: make(chan commitRequest, pendingCommits)}
+	first := make(chan struct{})
+	writer.changed.Store(&first)
+	return writer
+}
+
+// Changed returns a channel that closes at the next commit. Take it before
+// reading: a commit during the read then still wakes the reader.
+func (w *Writer) Changed() <-chan struct{} {
+	return *w.changed.Load()
 }
 
 func (w *Writer) Run(ctx context.Context) error {
@@ -63,6 +72,10 @@ func (w *Writer) drain(ctx context.Context) error {
 
 func (w *Writer) commitGroup(ctx context.Context, group []commitRequest) {
 	results, err := w.applyGroup(ctx, group)
+	if err == nil {
+		next := make(chan struct{})
+		close(*w.changed.Swap(&next))
+	}
 	for index, request := range group {
 		request.reply <- errors.Join(err, results[index])
 	}

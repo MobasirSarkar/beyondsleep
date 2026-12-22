@@ -137,6 +137,33 @@ func readRepos(field yamlnode.Field) (Repos, error) {
 	if len(items) == 0 {
 		return nil, &FileError{Part: "repos", Err: fmt.Errorf("list at least one repo")}
 	}
+	return readRepoList(items)
+}
+
+func readFollow(field yamlnode.Field, missions Repos) (Repos, error) {
+	switch value := field.(type) {
+	case yamlnode.Missing:
+		return Repos{}, nil
+	case yamlnode.Present:
+		items, err := value.Node.List()
+		if err != nil {
+			return nil, &FileError{Part: "follow", Err: err}
+		}
+		follow, err := readRepoList(items)
+		if err != nil {
+			return nil, err
+		}
+		for name := range follow {
+			if _, taken := missions[name]; taken {
+				return nil, &FileError{Part: "follow", Err: fmt.Errorf("repo %q is already in repos, which is followed too", name)}
+			}
+		}
+		return follow, nil
+	}
+	return nil, unreadable("follow")
+}
+
+func readRepoList(items []yamlnode.Node) (Repos, error) {
 	repos := make(Repos, len(items))
 	for _, item := range items {
 		entry, err := readRepo(item)

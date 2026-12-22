@@ -16,6 +16,7 @@ func New(deps Dependencies) *Server {
 		running:  map[id.Mission]activeRun{},
 		finished: make(chan finishedRun, finishedBuffer),
 		asks:     make(chan ownerAsk),
+		streams:  make(chan struct{}, maxStreams),
 		refused:  map[intake.FileName]intake.BlobID{},
 	}
 }

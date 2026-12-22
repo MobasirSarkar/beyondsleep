@@ -2,13 +2,13 @@ package serve
 
 import (
 	"context"
-	"github.com/MobasirSarkar/beyondsleep/internal/account"
 	"log/slog"
 	"os"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/account"
 	"github.com/MobasirSarkar/beyondsleep/internal/claude"
 	"github.com/MobasirSarkar/beyondsleep/internal/config"
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
@@ -62,12 +62,24 @@ const (
 )
 
 const (
+	branchesEvery = 15 * time.Second
+	branchesWait  = 10 * time.Second
+	aliveEvery    = 15 * time.Second
+	streamPage    = 500
+	// Streams stay open, so they have their own limit and leave the request slots free.
+	maxStreams = 16
+)
+
+const (
 	KindStart  = "start"
 	KindBug    = "bug"
 	KindResume = "resume"
 	KindDone   = "done"
 	StatusOK   = "ok"
 	StatusErr  = "error"
+
+	KindSubscribe = "subscribe"
+	KindPushed    = "pushed"
 
 	KindPlayerStart   = "player-start"
 	KindPlayerRunning = "player-running"
@@ -118,6 +130,9 @@ type Store interface {
 	MissionSpend(ctx context.Context, missionID id.Mission) (money.USD, error)
 	EndedMissions(ctx context.Context) (sqlite.MissionList, error)
 	AccountRests(ctx context.Context) (account.Rests, error)
+	StreamAfter(ctx context.Context, cursor sqlite.EventCursor, size sqlite.PageSize) (sqlite.StreamPage, error)
+	LatestEvent(ctx context.Context) (sqlite.EventCursor, error)
+	Changed() <-chan struct{}
 	Commit(ctx context.Context, batch sqlite.Batch) error
 }
 
@@ -132,6 +147,17 @@ type CI interface {
 	DefaultBranch(ctx context.Context, fullName repo.FullName) (repo.Branch, error)
 	PRState(ctx context.Context, fullName repo.FullName, pr repo.PRNumber) (github.PRState, error)
 	Base(ctx context.Context, fullName repo.FullName, pr repo.PRNumber) (repo.Branch, error)
+}
+
+type Branches interface {
+	BranchHeads(ctx context.Context, requests []github.BranchRequest) ([]github.BranchHead, error)
+}
+
+// branchFollower is what the branch loop saw last. Only that loop uses it.
+type branchFollower struct {
+	requests []github.BranchRequest
+	seen     map[repo.Name]sqlite.BranchHead
+	problem  string
 }
 
 type MissionSource interface {
@@ -300,6 +326,7 @@ type Dependencies struct {
 	Store      Store
 	Players    Players
 	CI         CI
+	Branches   Branches
 	Worktrees  Worktrees
 	Missions   MissionSource
 	Folders    Folders
@@ -319,6 +346,7 @@ type Server struct {
 	running  map[id.Mission]activeRun
 	finished chan finishedRun
 	asks     chan ownerAsk
+	streams  chan struct{}
 	players  sync.WaitGroup
 	refused  map[intake.FileName]intake.BlobID
 	problem  string
@@ -370,6 +398,35 @@ type startRequest struct {
 type bugRequest struct {
 	token   RunToken
 	problem mission.Text
+}
+
+type subscribeRequest struct{ start streamStart }
+
+//sumtype:decl
+type streamStart interface{ isStreamStart() }
+
+type startNow struct{}
+
+type startAfter struct{ event id.Event }
+
+type pushedRequest struct {
+	repo   repo.Name
+	branch repo.Branch
+	commit repo.CommitSHA
+}
+
+// afterReply says what the connection does once its request is answered.
+//
+//sumtype:decl
+type afterReply interface{ isAfterReply() }
+
+type hangUp struct{}
+
+type sendEvents struct{ start streamStart }
+
+type SubscribeOptions struct {
+	SocketPath string
+	After      string
 }
 
 type resumeRequest struct {
@@ -483,6 +540,10 @@ type Request struct {
 	PR      int64  `json:"pr,omitzero"`
 	PID     int64  `json:"pid,omitzero"`
 	Cost    string `json:"cost,omitzero"`
+	After   string `json:"after,omitzero"`
+	Repo    string `json:"repo,omitzero"`
+	Branch  string `json:"branch,omitzero"`
+	Commit  string `json:"commit,omitzero"`
 }
 
 // Response answers a socket request. Dir, Args and Env answer player-start:

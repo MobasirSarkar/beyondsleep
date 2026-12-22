@@ -28,6 +28,9 @@ func (resumeRequest) isSocketRequest() {}
 func (doneRequest) isSocketRequest()   {}
 func (closeRequest) isSocketRequest()  {}
 
+func (subscribeRequest) isSocketRequest() {}
+func (pushedRequest) isSocketRequest()    {}
+
 func (playerStartRequest) isSocketRequest()   {}
 func (playerRunningRequest) isSocketRequest() {}
 func (turnEndedRequest) isSocketRequest()     {}
@@ -79,8 +82,12 @@ func (s *Server) ServeSocket(ctx context.Context) error {
 			continue
 		}
 		connections.Go(func() {
-			defer func() { <-slots }()
-			s.handle(ctx, conn, home, callers)
+			defer func() { _ = conn.Close() }()
+			next := s.handle(ctx, conn, home, callers)
+			<-slots
+			if streaming, isStream := next.(sendEvents); isStream {
+				s.stream(ctx, conn, streaming.start)
+			}
 		})
 	}
 }
@@ -115,22 +122,40 @@ func listen(path string) (*net.UnixListener, error) {
 	return listener, nil
 }
 
-func (s *Server) handle(ctx context.Context, conn *net.UnixConn, home sandbox.Namespace, callers *callerCounts) {
-	defer func() { _ = conn.Close() }()
+func (s *Server) handle(ctx context.Context, conn *net.UnixConn, home sandbox.Namespace, callers *callerCounts) afterReply {
 	who, namespace, err := identify(conn, home)
 	if err != nil {
 		s.deps.Logger.Warn("refused socket caller", "err", err)
-		return
+		return hangUp{}
 	}
 	if err := callers.enter(namespace); err != nil {
-		return
+		return hangUp{}
 	}
 	defer callers.leave(namespace)
 	now := time.Now()
 	if errors.Join(conn.SetReadDeadline(now.Add(requestWait)), conn.SetWriteDeadline(now.Add(Deadline))) != nil {
-		return
+		return hangUp{}
 	}
-	_ = json.MarshalWrite(conn, s.answer(ctx, conn, who))
+	request, err := readRequest(conn)
+	if err != nil {
+		_ = reply(conn, failure(err.Error()))
+		return hangUp{}
+	}
+	response := s.route(ctx, request, who)
+	_ = reply(conn, response)
+	if subscribe, isSubscribe := request.(subscribeRequest); isSubscribe && response.Status == StatusOK {
+		return sendEvents{start: subscribe.start}
+	}
+	return hangUp{}
+}
+
+func reply(conn net.Conn, response Response) error {
+	line, err := json.Marshal(response)
+	if err != nil {
+		return err
+	}
+	_, err = conn.Write(append(line, '\n'))
+	return err
 }
 
 func newCallerCounts() *callerCounts {
@@ -156,16 +181,12 @@ func (c *callerCounts) leave(namespace sandbox.Namespace) {
 	}
 }
 
-func (s *Server) answer(ctx context.Context, conn *net.UnixConn, who caller) Response {
+func readRequest(conn net.Conn) (socketRequest, error) {
 	var raw Request
 	if err := Read(conn, &raw); err != nil {
-		return failure("unreadable request")
+		return nil, errors.New("unreadable request")
 	}
-	request, err := parseRequest(raw)
-	if err != nil {
-		return failure(err.Error())
-	}
-	return s.route(ctx, request, who)
+	return parseRequest(raw)
 }
 
 func (s *Server) route(ctx context.Context, request socketRequest, who caller) Response {
@@ -196,6 +217,16 @@ func (s *Server) route(ctx context.Context, request socketRequest, who caller) R
 			return failure("players cannot close missions")
 		}
 		return s.askLoop(ctx, r)
+	case subscribeRequest:
+		if _, owner := who.(ownerCaller); !owner {
+			return failure("players cannot read the event stream")
+		}
+		return s.admitStream()
+	case pushedRequest:
+		if _, owner := who.(ownerCaller); !owner {
+			return failure("players cannot report pushes")
+		}
+		return s.pushed(ctx, r)
 	case playerStartRequest, playerRunningRequest, tabClosedRequest, playerQuitRequest:
 		owner, isOwner := who.(ownerCaller)
 		if !isOwner {
@@ -261,6 +292,10 @@ func parseRequest(raw Request) (socketRequest, error) {
 			return nil, errors.New("give the merged pull request with --pr")
 		}
 		return doneRequest{slug: slug, pr: pr, note: note}, nil
+	case KindSubscribe:
+		return parseSubscribe(raw)
+	case KindPushed:
+		return parsePushed(raw)
 	case KindPlayerStart, KindPlayerRunning, KindTurnEnded, KindCost, KindTabClosed, KindPlayerQuit:
 		return parsePaneRequest(raw)
 	}

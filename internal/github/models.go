@@ -79,3 +79,59 @@ type PRMerged struct {
 }
 
 type PRNotMerged struct{ State string }
+
+type BranchRequest struct {
+	Repo     repo.Name
+	FullName repo.FullName
+	Base     repo.BaseBranch
+}
+
+//sumtype:decl
+type BranchHead interface{ isBranchHead() }
+
+type HeadPushed struct {
+	Repo   repo.Name
+	Branch repo.Branch
+	Commit repo.CommitSHA
+}
+
+type HeadMerged struct {
+	Repo   repo.Name
+	Branch repo.Branch
+	Commit repo.CommitSHA
+	PR     repo.PRNumber
+}
+
+// HeadUnreadable is one repo's failure; the other repos in the same read still count.
+type HeadUnreadable struct {
+	FullName repo.FullName
+	Reason   string
+}
+
+type BranchHeadsError struct {
+	Reason string
+	Err    error
+}
+
+type headsView struct {
+	Data map[string]headRepo `json:"data"`
+}
+
+type headRepo struct {
+	Ref struct {
+		Name   string     `json:"name"`
+		Target headCommit `json:"target"`
+	} `json:"ref"`
+}
+
+type headCommit struct {
+	Oid                    string `json:"oid"`
+	AssociatedPullRequests struct {
+		Nodes []struct {
+			Number      int64 `json:"number"`
+			MergeCommit struct {
+				Oid string `json:"oid"`
+			} `json:"mergeCommit"`
+		} `json:"nodes"`
+	} `json:"associatedPullRequests"`
+}

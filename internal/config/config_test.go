@@ -138,6 +138,20 @@ func TestParseMinimalConfigUsesDefaults(t *testing.T) {
 	}
 }
 
+func TestFollowedReposAreNotMissionRepos(t *testing.T) {
+	parsed, err := config.Parse([]byte("repos:\n  - name: api\n    github: o/api\nfollow:\n  - name: engine\n    github: o/engine\n    base: main\n"), systemZone(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := mustName(t, "engine")
+	if _, err := parsed.Follow.Lookup(engine); err != nil {
+		t.Error(err)
+	}
+	if _, err := parsed.Repos.Lookup(engine); err == nil {
+		t.Error("a mission must not find a followed repo")
+	}
+}
+
 func TestParseRejects(t *testing.T) {
 	repos := "repos:\n  - name: api\n    github: o/api\n"
 	cases := map[string]string{
@@ -168,6 +182,8 @@ func TestParseRejects(t *testing.T) {
 		"orca unclean cli":     repos + "orca:\n  cli: /usr/../bin/orca\n",
 		"orca unknown key":     repos + "orca:\n  cli: /usr/bin/orca\n  shell: bash\n",
 		"orca unknown players": repos + "orca:\n  cli: /usr/bin/orca\n  players: window\n",
+		"follow mission repo":  repos + "follow:\n  - name: api\n    github: o/other\n",
+		"follow no github":     repos + "follow:\n  - name: engine\n",
 		"too large":            repos + "# " + strings.Repeat("x", config.MaxFileSize) + "\n",
 	}
 	for name, raw := range cases {

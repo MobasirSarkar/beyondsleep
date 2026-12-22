@@ -2,11 +2,13 @@ package sqlite
 
 import (
 	"database/sql"
-	"github.com/MobasirSarkar/beyondsleep/internal/account"
+	"sync/atomic"
 	"time"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/account"
 	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/internal/repo"
 	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 )
@@ -26,7 +28,7 @@ const unknownCost = "unknown"
 const timeLayout = time.RFC3339Nano
 
 const (
-	schemaVersion   = 7
+	schemaVersion   = 8
 	readConnections = 4
 	databaseMode    = 0o600
 	busyTimeoutMS   = 5000
@@ -57,6 +59,20 @@ const eventColumnsSQL = `id, mission_id, at, from_state, to_state, state_data, c
 const maxSlot = 64
 
 const (
+	kindMission = "mission"
+	kindFound   = "found"
+	kindPush    = "push"
+	kindMerge   = "merge"
+)
+
+const streamAfterSQL = `SELECT e.id, e.at, 'mission', m.slug, '', e.from_state, e.to_state, 0
+	FROM events e JOIN missions m ON m.id = e.mission_id WHERE e.id > ?1
+	UNION ALL SELECT id, at, cause, repo, branch, from_commit, to_commit, pr FROM branch_moves WHERE id > ?1
+	ORDER BY 1 LIMIT ?2`
+
+const latestEventSQL = `SELECT COALESCE(MAX(id), '') FROM (SELECT MAX(id) AS id FROM events UNION ALL SELECT MAX(id) FROM branch_moves)`
+
+const (
 	pendingCommits = 64
 	maxGroupSize   = 32
 )
@@ -76,6 +92,73 @@ type Batch struct {
 	NewBudgets  []NewBudget
 	Deadlines   []NewDeadline
 	Rests       []account.Rest
+	Heads       []BranchHead
+}
+
+// BranchHead is where a branch points now. The store records a move only when
+// the last one it holds points elsewhere, so reporting a head twice is safe.
+type BranchHead struct {
+	Repo    repo.Name
+	Branch  repo.Branch
+	Commit  repo.CommitSHA
+	Arrival Arrival
+	At      time.Time
+}
+
+//sumtype:decl
+type Arrival interface{ isArrival() }
+
+type ByPush struct{}
+
+type ByMerge struct{ PR repo.PRNumber }
+
+// StreamEvent is one thing that happened, from any table, in one order by id.
+type StreamEvent struct {
+	ID   id.Event
+	At   time.Time
+	Fact StreamFact
+}
+
+//sumtype:decl
+type StreamFact interface{ isStreamFact() }
+
+type MissionMoved struct {
+	Slug mission.Slug
+	From StateTag
+	To   StateTag
+}
+
+type BranchFound struct {
+	Repo   repo.Name
+	Branch repo.Branch
+	To     repo.CommitSHA
+}
+
+type BranchPushed struct {
+	Repo   repo.Name
+	Branch repo.Branch
+	From   repo.CommitSHA
+	To     repo.CommitSHA
+}
+
+type BranchMerged struct {
+	Repo   repo.Name
+	Branch repo.Branch
+	From   repo.CommitSHA
+	To     repo.CommitSHA
+	PR     repo.PRNumber
+}
+
+type StreamPage struct {
+	Events  []StreamEvent
+	Corrupt []*CorruptRowError
+	Next    EventCursor
+	State   PageState
+}
+
+type streamRow struct {
+	id, at, kind, subject, branch, from, to string
+	pr                                      int64
 }
 
 type NewDeadline struct {
@@ -394,6 +477,7 @@ type UnknownCause struct{}
 type Writer struct {
 	db       *sql.DB
 	requests chan commitRequest
+	changed  atomic.Pointer[chan struct{}]
 }
 
 type commitRequest struct {

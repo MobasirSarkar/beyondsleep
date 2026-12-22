@@ -133,7 +133,7 @@ SQLite in WAL mode. One writer, many readers.
 ## Concurrency
 
 - Every goroutine starts through a group. No bare `go` statements.
-  - `errgroup.WithContext` for goroutines that live and die together: the first error cancels the others, and `Wait` returns it. `beyond serve` runs its tick loop, writer and socket listener in one errgroup.
+  - `errgroup.WithContext` for goroutines that live and die together: the first error cancels the others, and `Wait` returns it. `beyond serve` runs its tick loop, branch check and socket listener in one errgroup, and stops the writer after them.
   - `errgroup.SetLimit` for bounded fan-out inside a tick, such as checking CI for every waiting mission.
   - `sync.WaitGroup.Go` for tasks whose failure must not stop their siblings. One player's crash is recorded as its outcome; it never cancels other players.
 - Every goroutine takes a `context.Context` and has one owner that waits for it.
@@ -182,7 +182,9 @@ Everything outside the engine is untrusted: mission files, pack files, config, `
 - Each player gets a random run token in its environment. A `bug` request must carry it and come from that player's namespace, so a stolen token is useless.
 - One bug report per run.
 - At most 16 connections are served at once; the rest wait in the kernel queue. An `accept` error backs off and retries, and never stops `serve`.
-- One JSON value per connection, with a size limit and a read deadline.
+- One JSON request per connection, with a size limit and a read deadline. The answer is one JSON value, except for `subscribe`.
+- `subscribe` keeps its connection open and sends one event per line. At most 16 streams are open, and they do not count against the 16 connections. A reader that takes nothing for 10 seconds is dropped; it resumes after its last event id.
+- Players cannot read the event stream or report pushes.
 
 ### Secrets
 
