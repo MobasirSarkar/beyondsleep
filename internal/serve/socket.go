@@ -34,6 +34,7 @@ func (pushedRequest) isSocketRequest()    {}
 func (playerStartRequest) isSocketRequest()   {}
 func (playerRunningRequest) isSocketRequest() {}
 func (turnEndedRequest) isSocketRequest()     {}
+func (turnStartedRequest) isSocketRequest()   {}
 func (costRequest) isSocketRequest()          {}
 func (tabClosedRequest) isSocketRequest()     {}
 func (playerQuitRequest) isSocketRequest()    {}
@@ -233,7 +234,7 @@ func (s *Server) route(ctx context.Context, request socketRequest, who caller) R
 			return failure("only beyond player in an Orca tab sends this")
 		}
 		return s.fromTab(r, owner)
-	case turnEndedRequest, costRequest:
+	case turnEndedRequest, turnStartedRequest, costRequest:
 		player, isPlayer := who.(playerCaller)
 		if !isPlayer {
 			return failure("this command only works inside a running player")
@@ -296,7 +297,7 @@ func parseRequest(raw Request) (socketRequest, error) {
 		return parseSubscribe(raw)
 	case KindPushed:
 		return parsePushed(raw)
-	case KindPlayerStart, KindPlayerRunning, KindTurnEnded, KindCost, KindTabClosed, KindPlayerQuit:
+	case KindPlayerStart, KindPlayerRunning, KindTurnEnded, KindTurnStarted, KindCost, KindTabClosed, KindPlayerQuit:
 		return parsePaneRequest(raw)
 	}
 	return nil, fmt.Errorf("unknown request kind %q", raw.Kind)

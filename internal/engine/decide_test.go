@@ -23,12 +23,14 @@ var (
 	pr       = mustPR(7)
 	headA    = mustSHA("a")
 	headB    = mustSHA("b")
+	work     = engine.RunningWork{engine.WorkSubagent, engine.WorkSubagent, engine.WorkCommand}
 )
 
 func TestEveryStateAndObservationPair(t *testing.T) {
 	states := []engine.State{
 		engine.Queued{Since: now},
 		engine.Playing{Session: session, Since: now},
+		engine.Waiting{Session: session, Since: now, Work: work},
 		engine.WaitingCI{Session: session, PR: pr, Head: headA},
 		engine.Won{PR: pr, Head: headA},
 		engine.Stuck{Reason: engine.StuckCrashed{}},
@@ -39,6 +41,7 @@ func TestEveryStateAndObservationPair(t *testing.T) {
 		engine.SlotOpen{Session: session},
 		engine.SlotsFull{},
 		engine.PlayerActive{},
+		engine.PlayerWaiting{Work: work},
 		engine.PlayerExited{Outcome: engine.Finished{}, PullRequest: engine.PullRequestOpened{PR: pr, Head: headA}},
 		engine.CIPending{},
 		engine.CIRed{Head: headA, Log: engine.NewCILog("FAIL")},
@@ -53,7 +56,12 @@ func TestEveryStateAndObservationPair(t *testing.T) {
 		"Queued+SlotOpen":        "Playing [StartPlayer]",
 		"Queued+SlotsFull":       "Queued []",
 		"Playing+PlayerActive":   "Playing []",
+		"Playing+PlayerWaiting":  "Waiting []",
 		"Playing+PlayerExited":   "WaitingCI []",
+		"Waiting+PlayerActive":   "Playing []",
+		"Waiting+PlayerWaiting":  "Waiting []",
+		"Waiting+PlayerExited":   "WaitingCI []",
+		"Waiting+PlayerLost":     "Playing [ResumePlayer]",
 		"WaitingCI+CIPending":    "WaitingCI []",
 		"WaitingCI+CIRed":        "Playing [ResumePlayer]",
 		"WaitingCI+CIGreen":      "Won []",
@@ -99,9 +107,9 @@ func TestPlayerExitOutcomes(t *testing.T) {
 			wantNew: engine.WaitingCI{Session: session, PR: pr, Head: headA},
 		},
 		{
-			name:    "finished without a pull request",
+			name:    "finished without a pull request: told once more",
 			exited:  engine.PlayerExited{Outcome: engine.Finished{}, PullRequest: engine.NoPullRequest{}},
-			wantNew: engine.Stuck{Reason: engine.StuckNoPullRequest{}},
+			wantNew: engine.Playing{Session: session, Since: now},
 		},
 		{
 			name:    "crashed",
@@ -189,6 +197,7 @@ func TestDeadlineStopsActiveMissionsOnly(t *testing.T) {
 	}{
 		{engine.Queued{Since: now}, "Stuck []"},
 		{engine.Playing{Session: session, Since: now}, "Stuck [StopPlayer]"},
+		{engine.Waiting{Session: session, Since: now, Work: work}, "Stuck [StopPlayer]"},
 		{engine.WaitingCI{Session: session, PR: pr, Head: headA}, "Stuck []"},
 		{engine.Won{PR: pr, Head: headA}, "Won []"},
 		{engine.Stuck{Reason: engine.StuckCrashed{}}, "Stuck []"},

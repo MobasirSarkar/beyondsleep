@@ -59,6 +59,9 @@ func rowOf(source rowSource, paths rowPaths, facts rowFacts) (orca.RowRequest, e
 	case engine.Playing:
 		row.Status, row.Note = orca.InProgress, "Playing · $"+facts.spent.String()+" spent"
 		return row, nil
+	case engine.Waiting:
+		row.Status, row.Note = orca.InProgress, "Waiting · its background work still runs: "+state.Work.String()
+		return row, nil
 	case engine.WaitingCI:
 		row.Status, row.Note, row.PR = orca.InProgress, "Waiting for CI", orca.LinkPR{PR: state.PR}
 		return row, nil

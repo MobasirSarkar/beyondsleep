@@ -21,3 +21,7 @@ func (e *NotDoneError) Error() string {
 func (e *NotResumableError) Error() string {
 	return "engine: cannot resume: " + e.Why
 }
+
+func (e *UnknownWorkError) Error() string {
+	return fmt.Sprintf("engine: unknown background work %q", e.Kind)
+}

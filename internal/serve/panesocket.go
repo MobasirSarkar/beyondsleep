@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
 	"github.com/MobasirSarkar/beyondsleep/pkg/money"
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
@@ -26,7 +27,13 @@ func parsePaneRequest(raw Request) (socketRequest, error) {
 		}
 		return playerRunningRequest{token: token, pid: int(raw.PID)}, nil
 	case KindTurnEnded:
-		return turnEndedRequest{token: token}, nil
+		work, err := parseWork(raw.Work)
+		if err != nil {
+			return nil, err
+		}
+		return turnEndedRequest{token: token, work: work}, nil
+	case KindTurnStarted:
+		return turnStartedRequest{token: token}, nil
 	case KindCost:
 		cost, err := money.ParseCost(raw.Cost)
 		if err != nil {
@@ -43,6 +50,21 @@ func parsePaneRequest(raw Request) (socketRequest, error) {
 		return playerQuitRequest{token: token, detail: detail}, nil
 	}
 	return nil, errors.New("unknown player request")
+}
+
+func parseWork(names []string) (engine.RunningWork, error) {
+	if len(names) > engine.MaxRunningWork {
+		return nil, errors.New("too much running work")
+	}
+	var work engine.RunningWork
+	for _, name := range names {
+		kind, err := engine.ParseWorkKind(name)
+		if err != nil {
+			return nil, err
+		}
+		work = append(work, kind)
+	}
+	return work, nil
 }
 
 // fromTab answers beyond player, which runs as the owner in the tab and
@@ -71,7 +93,7 @@ func (s *Server) fromTab(request socketRequest, owner ownerCaller) Response {
 		}
 		held.end(paneQuit{detail: r.detail.String()})
 		return Response{Status: StatusOK, Message: "player quit"}
-	case startRequest, bugRequest, resumeRequest, doneRequest, closeRequest, subscribeRequest, pushedRequest, turnEndedRequest, costRequest:
+	case startRequest, bugRequest, resumeRequest, doneRequest, closeRequest, subscribeRequest, pushedRequest, turnEndedRequest, turnStartedRequest, costRequest:
 	}
 	return failure("unknown request")
 }
@@ -114,8 +136,15 @@ func (s *Server) fromPlayer(request socketRequest, player playerCaller) Response
 		if !isOwn {
 			return failure("this command only works inside a running player")
 		}
-		held.turnEnded()
+		held.turnEnded(r.work)
 		return Response{Status: StatusOK, Message: "turn ended"}
+	case turnStartedRequest:
+		held, isOwn := s.ownPane(r.token, player)
+		if !isOwn {
+			return failure("this command only works inside a running player")
+		}
+		held.turnStarted()
+		return Response{Status: StatusOK, Message: "turn started"}
 	case costRequest:
 		held, isOwn := s.ownPane(r.token, player)
 		if !isOwn {

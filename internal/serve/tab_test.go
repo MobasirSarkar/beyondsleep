@@ -98,7 +98,11 @@ func (f *fakeTab) reportCost(raw string) {
 }
 
 func (f *fakeTab) endTurn() {
-	if answer := f.hook(turnEndedRequest{token: f.token}); answer.Status != StatusOK {
+	f.endTurnWith(nil)
+}
+
+func (f *fakeTab) endTurnWith(work engine.RunningWork) {
+	if answer := f.hook(turnEndedRequest{token: f.token, work: work}); answer.Status != StatusOK {
 		f.t.Errorf("turn ended: %s", answer.Message)
 	}
 }

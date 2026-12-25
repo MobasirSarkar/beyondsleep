@@ -39,6 +39,7 @@ No implicit state. Every state is a named type.
 |---|---|
 | `Queued` | since |
 | `Playing` | session, run, started |
+| `Waiting` | session, since, running background work |
 | `WaitingCI` | session, pull request, head commit |
 | `Won` | pull request, head commit |
 | `AtBoss` | pull request, request |
@@ -50,6 +51,7 @@ No implicit state. Every state is a named type.
 | Observation | Carries |
 |---|---|
 | `PlayerActive` | none |
+| `PlayerWaiting` | running background work |
 | `PlayerExited` | run outcome |
 | `NoPullRequest` | none |
 | `CIPending` | pull request, head commit |

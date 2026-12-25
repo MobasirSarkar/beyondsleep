@@ -29,6 +29,8 @@ func stateRow(state engine.State) (string, stateData, error) {
 		return "queued", stateData{Since: formatTime(s.Since)}, nil
 	case engine.Playing:
 		return "playing", stateData{Session: s.Session.String(), Since: formatTime(s.Since)}, nil
+	case engine.Waiting:
+		return "waiting", stateData{Session: s.Session.String(), Since: formatTime(s.Since), Work: workNames(s.Work)}, nil
 	case engine.WaitingCI:
 		return "waiting_ci", stateData{Session: s.Session.String(), PR: s.PR.Int64(), Head: s.Head.String()}, nil
 	case engine.Won:
@@ -72,6 +74,8 @@ func decodeState(tag, raw string) (engine.State, error) {
 		return engine.Queued{Since: since}, err
 	case "playing":
 		return decodePlaying(data)
+	case "waiting":
+		return decodeWaiting(data)
 	case "waiting_ci":
 		return decodeWaitingCI(data)
 	case "won":
@@ -98,6 +102,42 @@ func decodePlaying(data stateData) (engine.State, error) {
 		return nil, err
 	}
 	return engine.Playing{Session: session, Since: since}, nil
+}
+
+func decodeWaiting(data stateData) (engine.State, error) {
+	session, err := id.Parse[id.Session](data.Session)
+	if err != nil {
+		return nil, err
+	}
+	since, err := parseTime(data.Since)
+	if err != nil {
+		return nil, err
+	}
+	work, err := decodeWork(data.Work)
+	if err != nil {
+		return nil, err
+	}
+	return engine.Waiting{Session: session, Since: since, Work: work}, nil
+}
+
+func workNames(work engine.RunningWork) []string {
+	var names []string
+	for _, kind := range work {
+		names = append(names, kind.String())
+	}
+	return names
+}
+
+func decodeWork(names []string) (engine.RunningWork, error) {
+	var work engine.RunningWork
+	for _, name := range names {
+		kind, err := engine.ParseWorkKind(name)
+		if err != nil {
+			return nil, err
+		}
+		work = append(work, kind)
+	}
+	return work, nil
 }
 
 func decodeResting(data stateData) (engine.State, error) {

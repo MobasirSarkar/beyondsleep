@@ -84,6 +84,7 @@ const (
 	KindPlayerStart   = "player-start"
 	KindPlayerRunning = "player-running"
 	KindTurnEnded     = "turn-ended"
+	KindTurnStarted   = "turn-started"
 	KindCost          = "cost"
 	KindTabClosed     = "tab-closed"
 	KindPlayerQuit    = "player-quit"
@@ -128,6 +129,7 @@ type Store interface {
 	MissionBySlug(ctx context.Context, slug mission.Slug) (sqlite.Mission, error)
 	LastPlaySession(ctx context.Context, missionID id.Mission) (sqlite.SessionLookup, error)
 	LastRed(ctx context.Context, missionID id.Mission) (engine.LastRed, error)
+	RunStarts(ctx context.Context, missionID id.Mission) (engine.RunStarts, error)
 	MissionSpend(ctx context.Context, missionID id.Mission) (money.USD, error)
 	EndedMissions(ctx context.Context) (sqlite.MissionList, error)
 	AccountRests(ctx context.Context) (account.Rests, error)
@@ -221,9 +223,26 @@ type pane struct {
 	terminal   orca.Terminal
 	state      atomic.Pointer[paneStatus]
 	costCents  atomic.Int64
-	turns      atomic.Int64
+	turn       atomic.Pointer[turnMark]
 	wake       chan struct{}
 }
+
+// turnMark counts the turns Claude has ended and says what it does now.
+type turnMark struct {
+	ended int64
+	state turnState
+}
+
+//sumtype:decl
+type turnState interface{ isTurnState() }
+
+type turnRunning struct{}
+
+type turnOver struct{ work engine.RunningWork }
+
+// turnWaiting is a turn that is over in a run that goes on: Claude wakes when
+// its work ends.
+type turnWaiting struct{ work engine.RunningWork }
 
 type paneStatus struct{ state paneState }
 
@@ -254,6 +273,7 @@ type paneResume struct {
 }
 
 type paneTurn struct {
+	mission  sqlite.Mission
 	usage    usageCheck
 	pane     *pane
 	run      id.Run
@@ -453,7 +473,12 @@ type playerRunningRequest struct {
 	pid   int
 }
 
-type turnEndedRequest struct{ token RunToken }
+type turnEndedRequest struct {
+	token RunToken
+	work  engine.RunningWork
+}
+
+type turnStartedRequest struct{ token RunToken }
 
 type costRequest struct {
 	token RunToken
@@ -530,21 +555,22 @@ type tokenKnown struct{ ref runRef }
 type tokenUnknown struct{}
 
 type Request struct {
-	Kind    string `json:"kind"`
-	Slug    string `json:"slug,omitzero"`
-	File    string `json:"file,omitzero"`
-	Token   string `json:"token,omitzero"`
-	Problem string `json:"problem,omitzero"`
-	Note    string `json:"note,omitzero"`
-	Budget  string `json:"budget,omitzero"`
-	By      string `json:"by,omitzero"`
-	PR      int64  `json:"pr,omitzero"`
-	PID     int64  `json:"pid,omitzero"`
-	Cost    string `json:"cost,omitzero"`
-	After   string `json:"after,omitzero"`
-	Repo    string `json:"repo,omitzero"`
-	Branch  string `json:"branch,omitzero"`
-	Commit  string `json:"commit,omitzero"`
+	Kind    string   `json:"kind"`
+	Slug    string   `json:"slug,omitzero"`
+	File    string   `json:"file,omitzero"`
+	Token   string   `json:"token,omitzero"`
+	Work    []string `json:"work,omitzero"`
+	Problem string   `json:"problem,omitzero"`
+	Note    string   `json:"note,omitzero"`
+	Budget  string   `json:"budget,omitzero"`
+	By      string   `json:"by,omitzero"`
+	PR      int64    `json:"pr,omitzero"`
+	PID     int64    `json:"pid,omitzero"`
+	Cost    string   `json:"cost,omitzero"`
+	After   string   `json:"after,omitzero"`
+	Repo    string   `json:"repo,omitzero"`
+	Branch  string   `json:"branch,omitzero"`
+	Commit  string   `json:"commit,omitzero"`
 }
 
 // Response answers a socket request. Dir, Args and Env answer player-start:

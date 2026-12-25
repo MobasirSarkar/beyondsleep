@@ -140,6 +140,8 @@ func buildState(state engine.State, fullName string) (State, error) {
 		return State{Name: "queued", Since: stamp(s.Since)}, nil
 	case engine.Playing:
 		return State{Name: "playing", Session: s.Session.String(), Since: stamp(s.Since)}, nil
+	case engine.Waiting:
+		return State{Name: "waiting", Session: s.Session.String(), Since: stamp(s.Since), Note: s.Work.String()}, nil
 	case engine.WaitingCI:
 		return withPR(State{Name: "waiting_ci", Session: s.Session.String(), Head: s.Head.String()}, s.PR, fullName), nil
 	case engine.Won:

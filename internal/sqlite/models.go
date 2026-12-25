@@ -28,7 +28,7 @@ const unknownCost = "unknown"
 const timeLayout = time.RFC3339Nano
 
 const (
-	schemaVersion   = 8
+	schemaVersion   = 9
 	readConnections = 4
 	databaseMode    = 0o600
 	busyTimeoutMS   = 5000
@@ -42,7 +42,7 @@ const missionFromSQL = ` FROM missions m LEFT JOIN open_runs r ON r.mission_id =
 
 const (
 	activeMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL +
-		" WHERE m.state IN ('queued', 'playing', 'waiting_ci', 'resting') ORDER BY m.id"
+		" WHERE m.state IN ('queued', 'playing', 'waiting', 'waiting_ci', 'resting') ORDER BY m.id"
 	endedMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL +
 		" WHERE m.state IN ('won', 'closed') ORDER BY m.id"
 	recentMissionsSQL = "SELECT " + missionColumnsSQL + missionFromSQL + " ORDER BY m.id DESC LIMIT ?"
@@ -53,6 +53,9 @@ const missionSlugsSQL = "SELECT slug FROM missions"
 const maxRecent = 500
 
 const maxPageSize = 1000
+
+// maxRunStarts is more runs than a mission starts in the hour the engine looks back.
+const maxRunStarts = 32
 
 const eventColumnsSQL = `id, mission_id, at, from_state, to_state, state_data, cause, cause_data`
 
@@ -223,6 +226,7 @@ type causeData struct {
 	Until   string     `json:"until,omitzero"`
 	Parent  string     `json:"parent,omitzero"`
 	Onto    string     `json:"onto,omitzero"`
+	Work    []string   `json:"work,omitzero"`
 }
 
 type goalData struct {
@@ -248,15 +252,16 @@ type missionColumns struct {
 }
 
 type stateData struct {
-	Session string `json:"session,omitzero"`
-	Since   string `json:"since,omitzero"`
-	PR      int64  `json:"pr,omitzero"`
-	Head    string `json:"head,omitzero"`
-	Reason  string `json:"reason,omitzero"`
-	Request string `json:"request,omitzero"`
-	At      string `json:"at,omitzero"`
-	Until   string `json:"until,omitzero"`
-	Note    string `json:"note,omitzero"`
+	Session string   `json:"session,omitzero"`
+	Since   string   `json:"since,omitzero"`
+	PR      int64    `json:"pr,omitzero"`
+	Head    string   `json:"head,omitzero"`
+	Reason  string   `json:"reason,omitzero"`
+	Request string   `json:"request,omitzero"`
+	At      string   `json:"at,omitzero"`
+	Until   string   `json:"until,omitzero"`
+	Note    string   `json:"note,omitzero"`
+	Work    []string `json:"work,omitzero"`
 }
 
 type VersionConflictError struct {

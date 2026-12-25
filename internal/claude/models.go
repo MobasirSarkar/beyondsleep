@@ -27,6 +27,8 @@ const statusLineBytes = 64 << 10
 
 var ErrNoCost = errors.New("claude: the status line carries no cost")
 
+var ErrNoStopInput = errors.New("claude: the Stop hook input is unreadable")
+
 // Claude Code runs hook and status line commands in a shell, so the beyond path
 // must need no quoting.
 var shellSafePath = regexp.MustCompile(`^/[A-Za-z0-9/._-]+$`)
@@ -78,7 +80,8 @@ type paneSettings struct {
 }
 
 type paneHooks struct {
-	Stop []paneHookGroup `json:"Stop"`
+	Stop             []paneHookGroup `json:"Stop"`
+	UserPromptSubmit []paneHookGroup `json:"UserPromptSubmit"`
 }
 
 type paneHookGroup struct {
@@ -89,6 +92,20 @@ type paneCommand struct {
 	Type    string `json:"type"`
 	Command string `json:"command"`
 }
+
+// stopInput is what Claude Code gives a Stop hook: the work that still runs in
+// the session and the timers that will wake it.
+type stopInput struct {
+	Tasks  []stopTask  `json:"background_tasks"`
+	Timers []stopTimer `json:"session_crons"`
+}
+
+type stopTask struct {
+	Type   string `json:"type"`
+	Status string `json:"status"`
+}
+
+type stopTimer struct{}
 
 type statusLine struct {
 	Cost statusCost `json:"cost"`

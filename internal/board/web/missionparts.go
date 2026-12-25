@@ -34,6 +34,8 @@ func stateTag(state status.State) ui.Tag {
 		return ui.Tag{Text: "queued", Tone: ui.Neutral{}}
 	case "playing":
 		return ui.Tag{Text: "playing", Tone: ui.Violet{}}
+	case "waiting":
+		return ui.Tag{Text: "waiting", Tone: ui.Violet{}}
 	case "waiting_ci":
 		return ui.Tag{Text: "waiting CI", Tone: ui.Amber{}}
 	case "checkpoint":
@@ -67,6 +69,9 @@ func stepBar(m status.Mission, events []status.Event) ui.StepBar {
 		if len(events) > 0 && slices.ContainsFunc(stages, func(s struct{ label, state string }) bool { return s.state == events[len(events)-1].From }) {
 			reached = events[len(events)-1].From
 		}
+	}
+	if reached == "waiting" {
+		reached = "playing"
 	}
 	at := slices.IndexFunc(stages, func(s struct{ label, state string }) bool { return s.state == reached })
 	bar := ui.StepBar{}

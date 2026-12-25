@@ -50,6 +50,11 @@ func TestPaneInvocationRunsInteractiveWithHooksInsteadOfABudgetFlag(t *testing.T
 					Command string `json:"command"`
 				} `json:"hooks"`
 			} `json:"Stop"`
+			UserPromptSubmit []struct {
+				Hooks []struct {
+					Command string `json:"command"`
+				} `json:"hooks"`
+			} `json:"UserPromptSubmit"`
 		} `json:"hooks"`
 	}
 	if err := json.Unmarshal([]byte(settings), &parsed); err != nil {
@@ -57,6 +62,9 @@ func TestPaneInvocationRunsInteractiveWithHooksInsteadOfABudgetFlag(t *testing.T
 	}
 	if parsed.StatusLine.Command != "/usr/local/bin/beyond status-line" || parsed.Hooks.Stop[0].Hooks[0].Command != "/usr/local/bin/beyond turn-ended" {
 		t.Errorf("settings: %s", settings)
+	}
+	if parsed.Hooks.UserPromptSubmit[0].Hooks[0].Command != "/usr/local/bin/beyond turn-started" {
+		t.Errorf("Claude starts turns by itself, so a hook must report them: %s", settings)
 	}
 	if invocation.Dir != "/work" || invocation.Env[0] != "BEYOND_RUN_TOKEN=t" {
 		t.Errorf("invocation: %#v", invocation)

@@ -135,6 +135,8 @@ func stateName(state engine.State) string {
 		return "queued"
 	case engine.Playing:
 		return "playing"
+	case engine.Waiting:
+		return "waiting"
 	case engine.WaitingCI:
 		return "waiting-ci"
 	case engine.Won:

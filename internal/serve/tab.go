@@ -82,7 +82,7 @@ func (s *Server) openPane(ctx context.Context, start pendingStart, ready prepare
 	}
 	opened.terminal = terminal
 	s.showPlayingRow(ctx, start)
-	return s.waitTurn(ctx, paneTurn{usage: check, pane: opened, run: start.run, budget: start.budget, viewer: tab.viewer})
+	return s.waitTurn(ctx, paneTurn{mission: start.mission, usage: check, pane: opened, run: start.run, budget: start.budget, viewer: tab.viewer})
 }
 
 // resumeInPane types the resume prompt into the Claude that is still open,
@@ -98,7 +98,8 @@ func (s *Server) resumeInPane(ctx context.Context, start pendingStart, ready pre
 	if err != nil {
 		return crashed(err)
 	}
-	turn := paneTurn{usage: check, pane: live, run: start.run, budget: start.budget, baseline: live.costCents.Load(), turns: live.turns.Load(), viewer: tab.viewer}
+	live.turnStarted()
+	turn := paneTurn{mission: start.mission, usage: check, pane: live, run: start.run, budget: start.budget, baseline: live.costCents.Load(), turns: live.turn.Load().ended, viewer: tab.viewer}
 	if err := tab.viewer.Send(ctx, live.terminal, message); err != nil {
 		s.deps.Logger.Warn("player tab took no prompt; opening a new one", "mission", start.mission.File.Slug.String(), "err", err)
 		s.closePane(ctx, live, tab.viewer)
@@ -126,10 +127,10 @@ func sendable(dir, text string) (string, error) {
 	return fmt.Sprintf("Beyond Sleep's next message is too long to type here, so it is in %s in your working folder. Read it and follow it. Delete the file and never commit it.\n", messageFile), nil
 }
 
-// waitTurn reads the pane each time it changes, until the turn ends, the
-// player leaves, the budget runs out, the account hits its usage limit or
-// serve stops the run. Claude waits at a usage limit without ending its turn,
-// so the transcript is read every minute.
+// waitTurn reads the pane each time it changes, until the last turn of the
+// run ends, the player leaves, the budget runs out, the account hits its usage
+// limit or serve stops the run. Claude waits at a usage limit without ending
+// its turn, so the transcript is read every minute.
 func (s *Server) waitTurn(ctx context.Context, turn paneTurn) claude.Result {
 	held := turn.pane
 	startBy := time.NewTimer(playerStartWait)
@@ -152,7 +153,7 @@ func (s *Server) waitTurn(ctx context.Context, turn paneTurn) claude.Result {
 				s.tokens.add(held.token, runRef{Mission: held.mission, Run: turn.run, Namespace: state.namespace})
 				registered = true
 			}
-			if held.turns.Load() > turn.turns {
+			if s.endsRun(ctx, turn) {
 				return claude.Result{Exit: claude.Finished{}, Cost: claude.KnownCost{Total: spent}}
 			}
 			if !spent.Less(turn.budget) {
@@ -231,7 +232,7 @@ func (s *Server) closeAllPanes(ctx context.Context) {
 
 func keepsPane(state engine.State) bool {
 	switch state.(type) {
-	case engine.Playing, engine.WaitingCI:
+	case engine.Playing, engine.Waiting, engine.WaitingCI:
 		return true
 	case engine.Queued, engine.Won, engine.Stuck, engine.Resting, engine.Closed:
 	}
