@@ -13,6 +13,9 @@ const maxCheckNameLength = 200
 
 const ciLogLimit = 16 << 10
 
+// MaxRunningWork keeps an event small; a player rarely runs ten at once.
+const MaxRunningWork = 50
+
 // A run with less than this left would stop before it does useful work.
 const minRunCents = 100
 
@@ -34,6 +37,10 @@ type ResumeMessage interface{ isResumeMessage() }
 type CIFailed struct{ Log CILog }
 
 type EngineRestarted struct{}
+
+// PullRequestMissing asks a player that ended its turn with nothing to show
+// to finish. It is sent once; ending that run the same way stops the mission.
+type PullRequestMissing struct{}
 
 type SetupFixed struct{ Note mission.Text }
 
@@ -64,11 +71,21 @@ type NeverRed struct{}
 
 type RedAt struct{ Head repo.CommitSHA }
 
+// RunStart is a run of a mission and what started it.
+type RunStart struct {
+	At    time.Time
+	Cause Observation
+}
+
+// RunStarts are a mission's runs since the owner last resumed it, newest first.
+type RunStarts []RunStart
+
 type Input struct {
 	State       State
 	Deadline    mission.Deadline
 	Left        money.USD
 	LastRed     LastRed
+	Starts      RunStarts
 	Observation Observation
 	Now         time.Time
 }
@@ -91,6 +108,8 @@ type NotResumableError struct{ Why string }
 
 type NotDoneError struct{ Why string }
 
+type UnknownWorkError struct{ Kind string }
+
 //sumtype:decl
 type Observation interface{ isObservation() }
 
@@ -99,6 +118,16 @@ type SlotOpen struct{ Session id.Session }
 type SlotsFull struct{}
 
 type PlayerActive struct{}
+
+// PlayerWaiting is a player that ended its turn while its own background work
+// still runs and before it opened a pull request. Claude wakes it when the
+// work ends.
+type PlayerWaiting struct{ Work RunningWork }
+
+// RunningWork is the background work of a player whose turn has ended.
+type RunningWork []WorkKind
+
+type WorkKind struct{ name string }
 
 type PlayerExited struct {
 	Outcome     Outcome
@@ -201,6 +230,14 @@ type Queued struct{ Since time.Time }
 type Playing struct {
 	Session id.Session
 	Since   time.Time
+}
+
+// Waiting is a player between turns: its background work still runs, so its
+// run stays open and keeps its slot.
+type Waiting struct {
+	Session id.Session
+	Since   time.Time
+	Work    RunningWork
 }
 
 type WaitingCI struct {

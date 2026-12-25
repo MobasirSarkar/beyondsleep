@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MobasirSarkar/beyondsleep/internal/engine"
 	"github.com/MobasirSarkar/beyondsleep/internal/orca"
 )
 
@@ -17,8 +18,9 @@ const tabReportWait = 10 * time.Second
 
 // TestBeyondPlayerInATab runs the real beyond player binary against the real
 // socket. Its Claude is testdata/fakeclaude, which runs the status line and
-// Stop hook from its own namespace the way Claude Code does. The first tab is
-// closed by hand, as Orca does it: SIGTERM to beyond player.
+// hooks from its own namespace the way Claude Code does. The first tab is
+// closed by hand, as Orca does it: SIGTERM to beyond player. The second ends a
+// turn while a command still runs, wakes by itself and then finishes.
 func TestBeyondPlayerInATab(t *testing.T) {
 	h, viewer, _ := tabHarness(t)
 	bin := buildPlayerBinaries(t)
@@ -59,14 +61,25 @@ func TestBeyondPlayerInATab(t *testing.T) {
 	if err := first.Wait(); err != nil {
 		t.Errorf("beyond player must report the closed tab and exit cleanly: %v", err)
 	}
-	h.step(t, "Playing")
+	h.tick(t, "digest", "Playing")
+	waitsForItsWork(t, h)
 	if len(players) != 2 {
 		t.Fatalf("got %d tabs; a closed tab is resumed in a new one", len(players))
 	}
 	if spent := spentOn(t, h, "digest"); spent != "0.75" {
 		t.Errorf("spend: got %s, want the cost the closed tab's status line reported", spent)
 	}
-	h.step(t, "Stuck")
+	h.tick(t, "digest", "Waiting")
+	if work := h.mission(t, "digest").State.(engine.Waiting).Work.String(); work != "1 command" {
+		t.Errorf("work: got %q", work)
+	}
+
+	h.ci.pullRequest = engine.PullRequestOpened{PR: mustPR(t, 5), Head: sha("a")}
+	if err := os.WriteFile(filepath.Join(bin, "woken"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.server.players.Wait()
+	h.step(t, "WaitingCI")
 	if spent := spentOn(t, h, "digest"); spent != "1.50" {
 		t.Errorf("spend: got %s, want both runs", spent)
 	}

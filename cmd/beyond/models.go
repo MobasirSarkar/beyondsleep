@@ -28,11 +28,13 @@ const (
 	commandEvents = "events"
 	commandPushed = "pushed"
 
-	commandPlayer     = "player"
-	commandTurnEnded  = "turn-ended"
-	commandStatusLine = "status-line"
+	commandPlayer      = "player"
+	commandTurnEnded   = "turn-ended"
+	commandTurnStarted = "turn-started"
+	commandStatusLine  = "status-line"
 
-	hookInputBytes  = 64 << 10
+	// Claude puts its whole last message in the Stop hook input.
+	hookInputBytes  = 1 << 20
 	quitDetailBytes = 2 << 10
 )
 
@@ -52,6 +54,7 @@ usage:
   beyond watch <run log>                  print a running player's log (Orca tabs run this)
   beyond player --socket <path> <token>   run a player's Claude Code (Orca tabs run this)
   beyond turn-ended                       tell serve a turn ended (the player's Stop hook)
+  beyond turn-started                     tell serve a turn started (its UserPromptSubmit hook)
   beyond status-line                      report the player's cost (its status line)
   beyond board [--config board.yaml]      open the Mission Board (laptop)
          [--listen 127.0.0.1:7777]

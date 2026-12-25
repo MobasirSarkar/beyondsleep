@@ -63,6 +63,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return playerCommand(ctx, rest)
 	case commandTurnEnded:
 		return turnEndedCommand(ctx, rest)
+	case commandTurnStarted:
+		return turnStartedCommand(ctx, rest)
 	case commandStatusLine:
 		return statusLineCommand(ctx, rest, out)
 	}

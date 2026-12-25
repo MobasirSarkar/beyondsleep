@@ -45,6 +45,8 @@ func stateName(state engine.State) (string, error) {
 		return "queued", nil
 	case engine.Playing:
 		return "playing", nil
+	case engine.Waiting:
+		return "waiting", nil
 	case engine.WaitingCI:
 		return "waiting_ci", nil
 	case engine.Won:

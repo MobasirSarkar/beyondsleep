@@ -65,7 +65,7 @@ func (s *Server) removalOf(ctx context.Context, ended sqlite.Mission) (gitwork.R
 		}
 		_, merged := pr.(github.PRMerged)
 		return gitwork.Landed{}, merged
-	case engine.Queued, engine.Playing, engine.WaitingCI, engine.Stuck, engine.Resting:
+	case engine.Queued, engine.Playing, engine.Waiting, engine.WaitingCI, engine.Stuck, engine.Resting:
 	}
 	return nil, false
 }

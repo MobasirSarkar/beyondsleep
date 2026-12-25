@@ -70,7 +70,10 @@ Other sections, such as `## Anti-patterns`, pass to the player unchanged.
 stateDiagram-v2
   [*] --> queued
   queued --> playing: a player slot is free
-  playing --> waiting_ci: push
+  playing --> waiting: the turn ended, its background work still runs
+  waiting --> playing: the work ended and woke Claude
+  playing --> waiting_ci: the turn ended, a pull request is open
+  playing --> playing: the turn ended with nothing to show, told once
   waiting_ci --> playing: every check ended, CI red, resume with the log
   waiting_ci --> stuck: CI still red on the same commit
   waiting_ci --> won: CI green on the head
@@ -90,13 +93,25 @@ stateDiagram-v2
 |---|---|
 | `queued` | Waiting for a free player slot |
 | `playing` | A Claude session is working |
-| `waiting_ci` | The session ended its turn; the engine waits for CI. No tokens are used. |
+| `waiting` | The session ended its turn with no pull request yet, and subagents, background commands, monitors or timers of its own still run. Claude wakes by itself when they end. The run stays open: it keeps its slot, its budget and its deadline. |
+| `waiting_ci` | The session ended its turn with a pull request open; the engine waits for CI. No tokens are used. |
 | `won` | CI green on the pull request's head |
 | `boss` | A boss-level step waits for you |
 | `shipped` | Every boss-level step approved and run |
-| `stuck` | A bug report, a crash, a spent budget, no pull request, CI still red on a commit the player already had a turn to fix, or the deadline passed. The recap says why. |
+| `stuck` | A bug report, a crash, a spent budget, a second turn that ended with nothing to show, CI still red on a commit the player already had a turn to fix, or the deadline passed. The recap says why. |
 | `resting` | The player's Claude account hit its usage limit. The mission resumes its session on its own, on another account with usage left or when the limit lifts. |
 | `closed` | You ended it with `beyond done` and no pull request. Any state but `closed` can close. |
+
+## When a turn ends
+
+| Pull request | Bug report | Background work | Then |
+|---|---|---|---|
+| any | yes | any | `stuck` |
+| open | no | any | `waiting_ci`. Work that still runs does not hold the mission: players leave pollers behind that never end. Green CI closes the tab and stops that work. |
+| none | no | runs | `waiting` |
+| none | no | none | The player is told once what is missing. If that run ends the same way, `stuck`. |
+
+A player in an Orca tab reports its background work. A headless player cannot, so its turn counts as ended with none.
 
 ## Missions that wait for others
 
@@ -157,10 +172,10 @@ Every 10 minutes `serve` removes the worktrees of missions that ended for good:
 | `closed` | Removed when clean; kept if it has uncommitted changes | Kept |
 | `stuck`, `resting` | Kept to resume | Kept |
 
-The pull request and the remote branch stay on GitHub. A removed worktree leaves Orca's sidebar on Orca's next scan. A player tab closes once its mission stops playing.
+The pull request and the remote branch stay on GitHub. A removed worktree leaves Orca's sidebar on Orca's next scan. A player tab closes once its mission neither plays nor waits.
 
 Never resume a player's Claude session by hand. Beyond cannot see that session, so the board keeps saying stuck. `beyond resume` refuses while any process other than a shell works in the mission worktree, and names it.
 
 ## What the player receives
 
-The engine builds the prompt from the file: the title, the why, the done-when list, the context, the deadline and the pace. It adds one rule: never end a turn while background work runs, because Beyond reads the end of a turn as the end of the work. Other rules come from [packs](packs.md).
+The engine builds the prompt from the file: the title, the why, the done-when list, the context, the deadline and the pace. It adds what [the end of a turn](#when-a-turn-ends) means: a turn may end while background work runs, and the pull request comes last. Other rules come from [packs](packs.md).

@@ -89,6 +89,7 @@ func TestEveryStateRoundTrips(t *testing.T) {
 	states := []engine.State{
 		engine.Queued{Since: now},
 		engine.Playing{Session: session, Since: now},
+		engine.Waiting{Session: session, Since: now, Work: engine.RunningWork{engine.WorkSubagent, engine.WorkMonitor}},
 		engine.WaitingCI{Session: session, PR: pr, Head: head},
 		engine.Won{PR: pr, Head: head},
 		engine.Stuck{Reason: engine.StuckNoPullRequest{}},
@@ -317,7 +318,11 @@ func TestCommitAfterShutdownFailsInsteadOfHanging(t *testing.T) {
 
 func openStore(t *testing.T) testStore {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "beyond.db")
+	return openStoreAt(t, filepath.Join(t.TempDir(), "beyond.db"))
+}
+
+func openStoreAt(t *testing.T, path string) testStore {
+	t.Helper()
 	store, err := sqlite.Open(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
@@ -453,6 +458,7 @@ func TestNewCausesRoundTripInHistory(t *testing.T) {
 	store.commit(t, sqlite.Batch{NewMissions: []sqlite.NewMission{{ID: missionID, File: file, At: now}}})
 	causes := []engine.Observation{
 		engine.PlayerExited{Outcome: engine.UsageLimited{Until: now.Add(time.Hour)}, PullRequest: engine.NoPullRequest{}},
+		engine.PlayerWaiting{Work: engine.RunningWork{engine.WorkCommand, engine.WorkTimer}},
 		engine.StillResting{},
 		engine.RestOver{},
 		engine.CloseAsked{Note: mustText(t, "dropped")},

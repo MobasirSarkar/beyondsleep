@@ -31,6 +31,8 @@ func observedCause(observation engine.Observation) (Cause, error) {
 		return Cause{Kind: "slots_full"}, nil
 	case engine.PlayerActive:
 		return Cause{Kind: "player_active"}, nil
+	case engine.PlayerWaiting:
+		return Cause{Kind: "player_waiting"}, nil
 	case engine.PlayerExited:
 		return exitedCause(o)
 	case engine.PlayerLost:

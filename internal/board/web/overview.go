@@ -25,7 +25,7 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 	stats := ui.Grid{Columns: ui.Three{}, Items: []ui.Component{
 		ui.StatCard{Label: "Clears tonight", Value: strconv.Itoa(tonight.Clears), Foot: fmt.Sprintf("%d stuck, %d closed", tonight.Stuck, tonight.Closed), Tone: ui.Violet{}, Link: ui.WithLink{Link: ui.Link{Href: "/missions?state=won"}}},
 		ui.StatCard{Label: "Needs you", Value: strconv.Itoa(len(needs)), Foot: oldestNeed(needs, c.now), Tone: ui.Pink{}, Link: ui.WithLink{Link: ui.Link{Href: "/needs"}}},
-		ui.StatCard{Label: "Player time tonight", Value: strconv.FormatFloat(playerHours(snapshot.Series.Hours, tonight), 'f', 1, 64), Unit: "h", Foot: fmt.Sprintf("%d still going", len(active(snapshot.Missions))), Tone: ui.Neutral{}, Link: ui.WithLink{Link: ui.Link{Href: "/missions?state=playing&state=waiting_ci&state=queued"}}},
+		ui.StatCard{Label: "Player time tonight", Value: strconv.FormatFloat(playerHours(snapshot.Series.Hours, tonight), 'f', 1, 64), Unit: "h", Foot: fmt.Sprintf("%d still going", len(active(snapshot.Missions))), Tone: ui.Neutral{}, Link: ui.WithLink{Link: ui.Link{Href: "/missions?state=playing&state=waiting&state=waiting_ci&state=queued"}}},
 	}}
 	clears, total := 0, 0
 	for _, night := range week {
@@ -45,7 +45,7 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 	if len(cards) == 0 {
 		needsBody = ui.Card{Body: []ui.Component{ui.EmptyState{Icon: ui.IconCheckCircle, Title: "Nothing needs you", Action: ui.NoLink{}}}}
 	}
-	going := s.missionTable(active(snapshot.Missions), c, "Nothing is playing", "/missions?state=playing&state=waiting_ci&state=queued")
+	going := s.missionTable(active(snapshot.Missions), c, "Nothing is playing", "/missions?state=playing&state=waiting&state=waiting_ci&state=queued")
 	won := s.missionTable(byState(snapshot.Missions, "won"), c, "No wins yet", "/missions?state=won")
 	s.page(w, r, frame{key: "overview", title: "Overview", tools: s.reportTools("Night report", "night", url.Values{}), subtitle: "Morning check: what won, what needs you, what is still going.", body: []ui.Component{
 		ui.Region{ID: "stats", Body: []ui.Component{stats}},
@@ -127,7 +127,7 @@ func active(missions []status.Mission) []status.Mission {
 	var going []status.Mission
 	for _, m := range missions {
 		switch m.State.Name {
-		case "queued", "playing", "waiting_ci", "resting":
+		case "queued", "playing", "waiting", "waiting_ci", "resting":
 			going = append(going, m)
 		}
 	}

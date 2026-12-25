@@ -31,6 +31,8 @@ func causeRow(observation engine.Observation) (string, causeData, error) {
 		return "slots_full", causeData{}, nil
 	case engine.PlayerActive:
 		return "player_active", causeData{}, nil
+	case engine.PlayerWaiting:
+		return "player_waiting", causeData{Work: workNames(o.Work)}, nil
 	case engine.PlayerExited:
 		return playerExitedRow(o)
 	case engine.PlayerLost:
@@ -125,6 +127,9 @@ func decodeObservation(tag string, data causeData) (engine.Observation, error) {
 		return engine.SlotsFull{}, nil
 	case "player_active":
 		return engine.PlayerActive{}, nil
+	case "player_waiting":
+		work, err := decodeWork(data.Work)
+		return engine.PlayerWaiting{Work: work}, err
 	case "player_exited":
 		return decodePlayerExited(data)
 	case "player_lost":

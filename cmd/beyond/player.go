@@ -75,12 +75,35 @@ func turnEndedCommand(ctx context.Context, args []string) error {
 	if _, err := parseFlags(commandTurnEnded, args, func(*flag.FlagSet) {}); err != nil {
 		return err
 	}
+	raw, err := io.ReadAll(io.LimitReader(os.Stdin, hookInputBytes))
+	if err != nil {
+		return err
+	}
+	socket, token, err := playerSocket()
+	if err != nil {
+		return err
+	}
+	work, unreadable := claude.LeftRunning(raw)
+	names := make([]string, 0, len(work))
+	for _, kind := range work {
+		names = append(names, kind.String())
+	}
+	_, err = serve.Send(ctx, socket, serve.Request{Kind: serve.KindTurnEnded, Token: token, Work: names})
+	return errors.Join(err, unreadable)
+}
+
+// turnStartedCommand is the player's Claude Code UserPromptSubmit hook. It
+// prints nothing, because Claude reads what such a hook prints.
+func turnStartedCommand(ctx context.Context, args []string) error {
+	if _, err := parseFlags(commandTurnStarted, args, func(*flag.FlagSet) {}); err != nil {
+		return err
+	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(os.Stdin, hookInputBytes))
 	socket, token, err := playerSocket()
 	if err != nil {
 		return err
 	}
-	_, err = serve.Send(ctx, socket, serve.Request{Kind: serve.KindTurnEnded, Token: token})
+	_, err = serve.Send(ctx, socket, serve.Request{Kind: serve.KindTurnStarted, Token: token})
 	return err
 }
 

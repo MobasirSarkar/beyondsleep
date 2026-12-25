@@ -21,7 +21,7 @@ func (s *Server) observe(ctx context.Context, current sqlite.Mission, completed 
 	switch state := current.State.(type) {
 	case engine.Queued:
 		return s.observeSlot(free, now), nil
-	case engine.Playing:
+	case engine.Playing, engine.Waiting:
 		return s.observePlayer(ctx, current, completed)
 	case engine.WaitingCI:
 		return s.observeCI(ctx, current)
@@ -58,7 +58,7 @@ func (s *Server) observeRest(state engine.Resting, now time.Time) engine.Observa
 
 func (s *Server) observePlayer(ctx context.Context, current sqlite.Mission, completed map[id.Mission]finishedRun) (engine.Observation, error) {
 	if _, active := s.running[current.ID]; active {
-		return engine.PlayerActive{}, nil
+		return s.observeRunning(current.ID), nil
 	}
 	done, ended := completed[current.ID]
 	if !ended {

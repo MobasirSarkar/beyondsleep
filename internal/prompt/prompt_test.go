@@ -36,13 +36,27 @@ func TestResumeRejectsAMissingMessage(t *testing.T) {
 	}
 }
 
-func TestPlayersWaitForTheirBackgroundWork(t *testing.T) {
+func TestPlayersKnowWhenATurnMayEnd(t *testing.T) {
 	text, err := prompt.Play(prompt.PlayRequest{File: mission.File{Pace: mission.FinishFast{}}, Zone: mustZone(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(text, "Never end your turn while background tasks") {
-		t.Fatalf("play prompt lacks the background rule:\n%s", text)
+	for _, rule := range []string{"Claude wakes you when they end", "Open the pull request last", "Never end your turn with no pull request and nothing running"} {
+		if !strings.Contains(text, rule) {
+			t.Errorf("play prompt lacks %q:\n%s", rule, text)
+		}
+	}
+}
+
+func TestAPlayerWithNothingToShowIsToldWhatIsMissing(t *testing.T) {
+	text, err := prompt.Resume(prompt.ResumeRequest{Message: engine.PullRequestMissing{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range []string{"no open pull request", "beyond bug", "told this once"} {
+		if !strings.Contains(text, part) {
+			t.Errorf("the reminder lacks %q:\n%s", part, text)
+		}
 	}
 }
 

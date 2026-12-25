@@ -2,6 +2,7 @@ package engine
 
 import (
 	"github.com/MobasirSarkar/beyondsleep/internal/mission"
+	"github.com/MobasirSarkar/beyondsleep/pkg/id"
 )
 
 func Decide(in Input) (Decision, error) {
@@ -31,6 +32,8 @@ func stopAtDeadline(in Input) (Decision, error) {
 	case Queued, WaitingCI, Resting:
 		return move(in, stuck), nil
 	case Playing:
+		return move(in, stuck, StopPlayer{Session: state.Session}), nil
+	case Waiting:
 		return move(in, stuck, StopPlayer{Session: state.Session}), nil
 	case Won, Stuck, Closed:
 		return stay(in), nil
@@ -67,6 +70,8 @@ func decideState(in Input) (Decision, error) {
 		return decideQueued(in)
 	case Playing:
 		return decidePlaying(state, in)
+	case Waiting:
+		return decideWaiting(state, in)
 	case WaitingCI:
 		return decideWaitingCI(state, in)
 	case Resting:
@@ -84,7 +89,7 @@ func decideQueued(in Input) (Decision, error) {
 		return move(in, playing, StartPlayer{Session: observed.Session}), nil
 	case SlotsFull:
 		return stay(in), nil
-	case PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting, ParentOpen, ParentMerged:
+	case PlayerActive, PlayerWaiting, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting, ParentOpen, ParentMerged:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -94,21 +99,43 @@ func decidePlaying(state Playing, in Input) (Decision, error) {
 	switch observed := in.Observation.(type) {
 	case PlayerActive:
 		return stay(in), nil
+	case PlayerWaiting:
+		return move(in, Waiting{Session: state.Session, Since: in.Now, Work: observed.Work}), nil
 	case PlayerExited:
-		return afterPlayerExited(state, observed, in)
+		return afterPlayerExited(state.Session, observed, in)
 	case PlayerLost:
-		resume := ResumePlayer{Session: state.Session, Message: EngineRestarted{}}
-		return move(in, Playing{Session: state.Session, Since: in.Now}, resume), nil
+		return resumeLost(state.Session, in), nil
 	case SlotOpen, SlotsFull, CIPending, CIRed, CIGreen, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting, ParentOpen, ParentMerged:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
 }
 
-func afterPlayerExited(state Playing, exited PlayerExited, in Input) (Decision, error) {
+// Claude wakes the player by itself, so waking starts no run.
+func decideWaiting(state Waiting, in Input) (Decision, error) {
+	switch observed := in.Observation.(type) {
+	case PlayerWaiting:
+		return stay(in), nil
+	case PlayerActive:
+		return move(in, Playing{Session: state.Session, Since: in.Now}), nil
+	case PlayerExited:
+		return afterPlayerExited(state.Session, observed, in)
+	case PlayerLost:
+		return resumeLost(state.Session, in), nil
+	case SlotOpen, SlotsFull, CIPending, CIRed, CIGreen, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting, ParentOpen, ParentMerged:
+		return Decision{}, unexpected(in)
+	}
+	return Decision{}, unexpected(in)
+}
+
+func resumeLost(session id.Session, in Input) Decision {
+	return move(in, Playing{Session: session, Since: in.Now}, ResumePlayer{Session: session, Message: EngineRestarted{}})
+}
+
+func afterPlayerExited(session id.Session, exited PlayerExited, in Input) (Decision, error) {
 	switch outcome := exited.Outcome.(type) {
 	case Finished:
-		return afterPlayerFinished(state, exited.PullRequest, in)
+		return afterPlayerFinished(session, exited.PullRequest, in)
 	case Crashed:
 		return move(in, Stuck{Reason: StuckCrashed{}}), nil
 	case BudgetSpent:
@@ -116,19 +143,32 @@ func afterPlayerExited(state Playing, exited PlayerExited, in Input) (Decision, 
 	case BugReported:
 		return move(in, Stuck{Reason: StuckBugReported{Request: outcome.Request}}), nil
 	case UsageLimited:
-		return move(in, Resting{Session: state.Session, Until: outcome.Until}, StopPlayer{Session: state.Session}), nil
+		return move(in, Resting{Session: session, Until: outcome.Until}, StopPlayer{Session: session}), nil
 	}
 	return Decision{}, unexpected(in)
 }
 
-func afterPlayerFinished(state Playing, pullRequest PullRequest, in Input) (Decision, error) {
+func afterPlayerFinished(session id.Session, pullRequest PullRequest, in Input) (Decision, error) {
 	switch opened := pullRequest.(type) {
 	case PullRequestOpened:
-		return move(in, WaitingCI{Session: state.Session, PR: opened.PR, Head: opened.Head}), nil
+		return move(in, WaitingCI{Session: session, PR: opened.PR, Head: opened.Head}), nil
 	case NoPullRequest:
-		return move(in, Stuck{Reason: StuckNoPullRequest{}}), nil
+		if alreadyAsked(in.Starts) {
+			return move(in, Stuck{Reason: StuckNoPullRequest{}}), nil
+		}
+		return move(in, Playing{Session: session, Since: in.Now}, ResumePlayer{Session: session, Message: PullRequestMissing{}}), nil
 	}
 	return Decision{}, unexpected(in)
+}
+
+// alreadyAsked says the run that just ended was itself started by a turn that
+// ended without a pull request.
+func alreadyAsked(starts RunStarts) bool {
+	if len(starts) == 0 {
+		return false
+	}
+	_, asked := starts[0].Cause.(PlayerExited)
+	return asked
 }
 
 func decideWaitingCI(state WaitingCI, in Input) (Decision, error) {
@@ -148,7 +188,7 @@ func decideWaitingCI(state WaitingCI, in Input) (Decision, error) {
 	case ParentMerged:
 		resume := ResumePlayer{Session: state.Session, Message: Restack{PR: state.PR, Parent: observed.Parent, Head: observed.Head, Onto: observed.Onto}}
 		return move(in, Playing{Session: state.Session, Since: in.Now}, resume), nil
-	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting:
+	case SlotOpen, SlotsFull, PlayerActive, PlayerWaiting, PlayerExited, PlayerLost, ResumeAsked, DoneAsked, CloseAsked, RestOver, StillResting:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -173,7 +213,7 @@ func decideResting(state Resting, in Input) (Decision, error) {
 		return move(in, Playing{Session: state.Session, Since: in.Now}, resume), nil
 	case StillResting:
 		return stay(in), nil
-	case SlotOpen, SlotsFull, PlayerActive, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, ResumeAsked, DoneAsked, CloseAsked, ParentOpen, ParentMerged:
+	case SlotOpen, SlotsFull, PlayerActive, PlayerWaiting, PlayerExited, PlayerLost, CIPending, CIRed, CIGreen, ResumeAsked, DoneAsked, CloseAsked, ParentOpen, ParentMerged:
 		return Decision{}, unexpected(in)
 	}
 	return Decision{}, unexpected(in)
@@ -202,7 +242,7 @@ func resumeMessage(asked ResumeAsked, state State) (ResumeMessage, error) {
 	switch state.(type) {
 	case Stuck, Resting:
 		return SetupFixed{Note: asked.Note}, nil
-	case Queued, Playing, WaitingCI, Won, Closed:
+	case Queued, Playing, Waiting, WaitingCI, Won, Closed:
 	}
 	return nil, &NotResumableError{Why: "only a stuck or resting mission can resume"}
 }
@@ -213,7 +253,7 @@ func done(asked DoneAsked, in Input) (Decision, error) {
 	switch in.State.(type) {
 	case Won, Closed:
 		return Decision{}, &NotDoneError{Why: "the mission has already ended"}
-	case Queued, Playing, WaitingCI, Resting, Stuck:
+	case Queued, Playing, Waiting, WaitingCI, Resting, Stuck:
 	}
 	return end(in, won)
 }
@@ -232,6 +272,8 @@ func end(in Input, final State) (Decision, error) {
 	case Queued, WaitingCI, Resting, Stuck, Won, Closed:
 		return move(in, final), nil
 	case Playing:
+		return move(in, final, StopPlayer{Session: state.Session}), nil
+	case Waiting:
 		return move(in, final, StopPlayer{Session: state.Session}), nil
 	}
 	return Decision{}, &UnknownStateError{State: in.State}

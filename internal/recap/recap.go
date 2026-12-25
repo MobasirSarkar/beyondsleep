@@ -30,7 +30,7 @@ func Write(out io.Writer, request Request) error {
 			won.lines = append(won.lines, line)
 		case engine.Stuck:
 			needsYou.lines = append(needsYou.lines, line)
-		case engine.Queued, engine.Playing, engine.WaitingCI, engine.Resting:
+		case engine.Queued, engine.Playing, engine.Waiting, engine.WaitingCI, engine.Resting:
 			going.lines = append(going.lines, line)
 		case engine.Closed:
 			closed.lines = append(closed.lines, line)
@@ -66,6 +66,8 @@ func describe(current sqlite.Mission, request Request) (string, error) {
 		return name + ": waiting for a free player", nil
 	case engine.Playing:
 		return name + ": " + request.Theme.Word(theme.Player).String() + " at work", nil
+	case engine.Waiting:
+		return name + ": waiting for its background work: " + state.Work.String(), nil
 	case engine.WaitingCI:
 		return name + ": waiting for CI on " + link(state.PR), nil
 	case engine.Resting:

@@ -34,6 +34,10 @@ func (s *Store) LastRed(ctx context.Context, missionID id.Mission) (engine.LastR
 	return s.Reader.LastRed(ctx, missionID)
 }
 
+func (s *Store) RunStarts(ctx context.Context, missionID id.Mission) (engine.RunStarts, error) {
+	return s.Reader.RunStarts(ctx, missionID)
+}
+
 func (s *Store) MissionSpend(ctx context.Context, missionID id.Mission) (money.USD, error) {
 	return s.Reader.MissionSpend(ctx, missionID)
 }

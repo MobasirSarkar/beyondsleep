@@ -120,11 +120,12 @@ func TestDoneEndsAnyLiveMission(t *testing.T) {
 		state engine.State
 		want  string
 	}{
-		"queued":  {engine.Queued{Since: now}, "Won []"},
-		"playing": {engine.Playing{Session: session, Since: now}, "Won [StopPlayer]"},
-		"waiting": {engine.WaitingCI{Session: session, PR: pr, Head: headA}, "Won []"},
-		"stuck":   {engine.Stuck{Reason: engine.StuckDeadline{At: now}}, "Won []"},
-		"resting": {engine.Resting{Session: session, Until: now}, "Won []"},
+		"queued":               {engine.Queued{Since: now}, "Won []"},
+		"playing":              {engine.Playing{Session: session, Since: now}, "Won [StopPlayer]"},
+		"waiting for its work": {engine.Waiting{Session: session, Since: now, Work: work}, "Won [StopPlayer]"},
+		"waiting":              {engine.WaitingCI{Session: session, PR: pr, Head: headA}, "Won []"},
+		"stuck":                {engine.Stuck{Reason: engine.StuckDeadline{At: now}}, "Won []"},
+		"resting":              {engine.Resting{Session: session, Until: now}, "Won []"},
 	}
 	for name, tc := range cases {
 		in := input(tc.state, asked)

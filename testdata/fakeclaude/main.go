@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -55,20 +56,25 @@ func main() {
 	}
 }
 
+type hookGroups []struct {
+	Hooks []struct {
+		Command string `json:"command"`
+	} `json:"hooks"`
+}
+
 // playInTab acts like interactive Claude Code: it runs its status line with a
-// cost, and for a resumed session also its Stop hook, the way Claude runs
-// them, then waits until the tab closes.
+// cost. A resumed session also ends a turn with a background command running,
+// starts a turn by itself once a file named woken appears next to this
+// binary, and ends that one with nothing left. It runs its hooks the way
+// Claude does, then waits until the tab closes.
 func playInTab(raw string) {
 	var settings struct {
 		StatusLine struct {
 			Command string `json:"command"`
 		} `json:"statusLine"`
 		Hooks struct {
-			Stop []struct {
-				Hooks []struct {
-					Command string `json:"command"`
-				} `json:"hooks"`
-			} `json:"Stop"`
+			Stop             hookGroups `json:"Stop"`
+			UserPromptSubmit hookGroups `json:"UserPromptSubmit"`
 		} `json:"hooks"`
 	}
 	if err := json.Unmarshal([]byte(raw), &settings); err != nil {
@@ -78,9 +84,26 @@ func playInTab(raw string) {
 	signal.Notify(closing, syscall.SIGTERM)
 	hook(settings.StatusLine.Command, `{"session_id":"x","cost":{"total_cost_usd":0.75}}`)
 	if _, resumed := flagValue("--resume"); resumed {
-		hook(settings.Hooks.Stop[0].Hooks[0].Command, `{"hook_event_name":"Stop"}`)
+		stop := settings.Hooks.Stop[0].Hooks[0].Command
+		hook(stop, `{"hook_event_name":"Stop","background_tasks":[{"id":"b1","type":"shell","status":"running","command":"mix test"}],"session_crons":[]}`)
+		waitUntilWoken()
+		hook(settings.Hooks.UserPromptSubmit[0].Hooks[0].Command, `{"hook_event_name":"UserPromptSubmit","prompt":"<task-notification>"}`)
+		hook(stop, `{"hook_event_name":"Stop","background_tasks":[],"session_crons":[]}`)
 	}
 	<-closing
+}
+
+func waitUntilWoken() {
+	self, err := os.Executable()
+	if err != nil {
+		os.Exit(5)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(filepath.Dir(self), "woken")); err == nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 func hook(command, input string) {

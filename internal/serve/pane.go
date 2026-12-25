@@ -21,6 +21,7 @@ func (paneQuit) isPaneState()    {}
 func newPane(missionID id.Mission, token RunToken, invocation claude.Invocation) *pane {
 	opened := &pane{mission: missionID, token: token, invocation: invocation, wake: make(chan struct{}, wakeBuffer)}
 	opened.state.Store(&paneStatus{state: paneWaiting{}})
+	opened.turn.Store(&turnMark{state: turnRunning{}})
 	return opened
 }
 
@@ -67,11 +68,6 @@ func (p *pane) end(ended paneState) {
 			return
 		}
 	}
-}
-
-func (p *pane) turnEnded() {
-	p.turns.Add(1)
-	p.notify()
 }
 
 // Claude reports the session's whole cost so far, so a late report never lowers it.

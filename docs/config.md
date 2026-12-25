@@ -60,7 +60,7 @@ orca:
 | `packs` | none | Pack folders inside the base repo. See [packs](packs.md). |
 | `theme` | `missions` | Display words. See [theme](#theme). |
 | `orca.cli` | none | Absolute path of the Orca CLI on the arena. When set, each running player shows live in Orca. See [watching players](#watching-players). |
-| `notify` | none | Optional argument list run on each mission state change, with three more arguments: the mission, the new state (`queued`, `playing`, `waiting_ci`, `won`, `stuck`, `resting` or `closed`) and a one-line note. It runs in the base repo folder, gets 10 seconds, and a failure is only logged. Never a shell string. |
+| `notify` | none | Optional argument list run on each mission state change, with three more arguments: the mission, the new state (`queued`, `playing`, `waiting`, `waiting_ci`, `won`, `stuck`, `resting` or `closed`) and a one-line note. It runs in the base repo folder, gets 10 seconds, and a failure is only logged. Never a shell string. |
 | `orca.players` | `tab` | What a player's Orca tab shows: `tab`, Claude Code itself, or `log`, the headless player's run log. See [watching players](#watching-players). |
 
 ## Defaults
@@ -117,7 +117,7 @@ With `orca.cli` set, `serve` shows every running player in [Orca](https://github
 |---|---|---|
 | Claude runs | headless, `claude --print` under `serve` | interactive, in the tab, under `beyond player` |
 | The tab shows | `beyond watch` on the run log: each tool call, the text and the end | Claude Code's own screen, with Orca's agent status and chat view |
-| A turn ends when | Claude exits | Claude's Stop hook tells `serve`; Claude stays open in the tab |
+| A turn ends when | Claude exits | Claude's Stop hook tells `serve`, with the background work that still runs; Claude stays open in the tab |
 | The budget stops it | `--max-budget-usd` | `serve`, when the cost Claude's status line reports reaches what the mission has left |
 | CI red | a new headless run resumes the session | `serve` types the resume prompt into the open tab |
 | The tab closes | when the run ends | when the mission is won, closed or stuck, or `serve` stops |
@@ -133,7 +133,7 @@ With `orca.cli` set, `serve` shows every running player in [Orca](https://github
 
 1. `serve` opens a `Mission: <slug>` tab that runs `beyond player --socket <socket> <run token>`.
 2. `beyond player` asks `serve` for the Claude command, then starts Claude Code on the tab's terminal in the player's user and PID namespace. Claude stays in the tab's process group, so it can read the keyboard. It keeps the `ORCA_*` variables that Orca set in the tab, so Orca's hooks report its status; no other player gets them.
-3. Claude's status line runs `beyond status-line` and its Stop hook runs `beyond turn-ended`. Both report to `serve` over the socket, which accepts them only from that player's namespace with its run token.
+3. Claude's status line runs `beyond status-line`, its Stop hook runs `beyond turn-ended` and its UserPromptSubmit hook runs `beyond turn-started`. All three report to `serve` over the socket, which accepts them only from that player's namespace with its run token.
 4. When the mission needs the player again, `serve` sends the resume prompt into the same Claude with `orca terminal send`, stripped of terminal control characters. A prompt over 16 KB goes into `.beyond-message.md` in the worktree, and the sent prompt tells the player to read it and delete it.
 5. To stop the player at its budget, its deadline or the end of the mission, `serve` closes the tab. If Orca cannot close it, `serve` kills Claude.
 

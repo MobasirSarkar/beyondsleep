@@ -19,6 +19,9 @@ import (
 //go:embed testdata/schema_v1.sql
 var schemaV1 string
 
+//go:embed testdata/schema_v8.sql
+var schemaV8 string
+
 func TestEverySameStateChangeIsRecordedWithItsCause(t *testing.T) {
 	store := openStore(t)
 	file := sampleFile(t, "nightly-sync")
@@ -281,4 +284,119 @@ func TestReaderRefusesADatabaseItCannotRead(t *testing.T) {
 	if _, typed := errors.AsType[*sqlite.StoreError](err); !typed || !strings.Contains(err.Error(), "restart beyond serve") {
 		t.Fatalf("got %v, want a StoreError asking to restart serve", err)
 	}
+}
+
+func TestVersionEightDatabaseUpgradesWithEveryRowUnchanged(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "beyond.db")
+	old, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	missionID, session := id.New[id.Mission](), id.New[id.Session]()
+	for _, statement := range []string{
+		schemaV8,
+		"PRAGMA user_version = 8",
+		`INSERT INTO missions VALUES ('` + missionID.String() + `', 'digest', 'api', 'repo:', 'T', 'w', '["d"]', '', '', '2026-12-11T07:00:00Z', '20.00', 'use the time', '[]', '["first"]', 'playing', '{"session":"` + session.String() + `","since":"2026-12-11T01:00:00Z"}', 3, '2026-12-11T00:00:00Z', '2026-12-11T01:00:00Z')`,
+		`INSERT INTO open_runs VALUES ('` + missionID.String() + `', '` + id.New[id.Run]().String() + `', '` + session.String() + `', 'play', '2026-12-11T01:00:00Z', 1)`,
+		`INSERT INTO events VALUES ('` + id.New[id.Event]().String() + `', '` + missionID.String() + `', '2026-12-11T01:00:00Z', 'queued', 'playing', 2, '{}', 'slot_open', '{"session":"` + session.String() + `"}')`,
+	} {
+		if _, err := old.ExecContext(t.Context(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := dump(t, old)
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store := openStoreAt(t, path)
+	reopened, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = reopened.Close() })
+	if after := dump(t, reopened); before != after {
+		t.Errorf("rows changed in the upgrade:\nbefore %s\nafter  %s", before, after)
+	}
+
+	current := store.mission(t, sampleFile(t, "digest").Slug)
+	if _, open := current.Run.(sqlite.OpenRun); !open {
+		t.Errorf("the open run is lost: %#v", current.Run)
+	}
+	want := engine.Waiting{Session: session, Since: now, Work: engine.RunningWork{engine.WorkSubagent}}
+	store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: current.Version, State: want, Cause: engine.PlayerWaiting{Work: want.Work}, At: now}}})
+	list, err := store.Reader.ActiveMissions(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Missions) != 1 || !reflect.DeepEqual(list.Missions[0].State, engine.State(want)) {
+		t.Errorf("a waiting mission stays active: got %#v", list.Missions)
+	}
+}
+
+func TestRunStartsGoBackToTheOwnersLastResume(t *testing.T) {
+	store := openStore(t)
+	file := sampleFile(t, "starts")
+	missionID, session := id.New[id.Mission](), id.New[id.Session]()
+	store.commit(t, sqlite.Batch{NewMissions: []sqlite.NewMission{{ID: missionID, File: file, At: now}}})
+	at := now
+	change := func(state engine.State, cause engine.Observation) {
+		t.Helper()
+		at = at.Add(time.Minute)
+		store.commit(t, sqlite.Batch{Changes: []sqlite.Change{{Mission: missionID, Expected: store.mission(t, file.Slug).Version, State: state, Cause: cause, At: at}}})
+	}
+	starts := func() engine.RunStarts {
+		t.Helper()
+		found, err := store.Reader.RunStarts(t.Context(), missionID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	playing := func() engine.Playing { return engine.Playing{Session: session, Since: at} }
+	work := engine.RunningWork{engine.WorkCommand}
+	ended := engine.PlayerExited{Outcome: engine.Finished{}, PullRequest: engine.NoPullRequest{}}
+
+	change(playing(), engine.SlotOpen{Session: session})
+	change(engine.Waiting{Session: session, Since: at, Work: work}, engine.PlayerWaiting{Work: work})
+	change(playing(), engine.PlayerActive{})
+	change(playing(), ended)
+	want := engine.RunStarts{{At: at, Cause: ended}, {At: at.Add(-3 * time.Minute), Cause: engine.SlotOpen{Session: session}}}
+	if got := starts(); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %#v\nwant %#v: waking is no start", got, want)
+	}
+	change(engine.Stuck{Reason: engine.StuckNoPullRequest{}}, ended)
+	change(playing(), engine.ResumeAsked{Session: session, Note: mustText(t, "go on")})
+	if got := starts(); len(got) != 0 {
+		t.Errorf("got %#v; the owner's resume starts the count again", got)
+	}
+	change(playing(), engine.PlayerLost{})
+	if got := starts(); len(got) != 1 || got[0].Cause != (engine.PlayerLost{}) {
+		t.Errorf("got %#v, want the one start since the resume", got)
+	}
+}
+
+func dump(t *testing.T, db *sql.DB) string {
+	t.Helper()
+	var all strings.Builder
+	for _, query := range []string{
+		"SELECT json_array(id, slug, repo, base, title, why, done_when, context, extra, deadline, budget, pace, bosses, after_missions, state, state_data, version, created_at, updated_at) FROM missions ORDER BY id",
+		"SELECT json_array(id, mission_id, at, from_state, to_state, lives_left, state_data, cause, cause_data) FROM events ORDER BY id",
+		"SELECT json_array(mission_id, run_id, session_id, kind, started_at, slot) FROM open_runs ORDER BY run_id",
+	} {
+		rows, err := db.QueryContext(t.Context(), query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rows.Next() {
+			var row string
+			if err := rows.Scan(&row); err != nil {
+				t.Fatal(err)
+			}
+			all.WriteString(row + "\n")
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return all.String()
 }
