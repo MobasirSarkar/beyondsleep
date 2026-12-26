@@ -4,7 +4,7 @@ Agents work through your goals while you sleep. You review the pull requests in 
 
 Beyond Sleep is a small Go engine that runs [Claude Code](https://code.claude.com) sessions on goals you write down, overnight and without you. One session works each goal from start to pull request. The engine waits for CI and resumes the same session when CI is red. In the morning you review pull requests with green CI. It never merges or releases: those steps stay yours.
 
-> **Status: in daily use by its author, not yet easy to set up.** There is no installer and no release yet. See [Roadmap](#roadmap).
+> **Status: in daily use by its author, not yet easy to set up.** `beyond init` writes your setup, but there is no release to download yet. See [Roadmap](#roadmap).
 
 ## How a night goes
 
@@ -67,7 +67,11 @@ How the engine is built, and the rules every change follows: [docs/engineering.m
 
 ## Start from the template
 
-[`template/`](template) is a base repo to copy. The workflow is ready in it; the rules and the knowledge are yours to fill in.
+```sh
+beyond init --repo your-org/api my-base
+```
+
+This writes a base repo from [`template/`](template) into a new folder and prints the next steps. It commits, uploads and starts nothing. Repeat `--repo` for more repos. The workflow is ready in it; the rules and the knowledge are yours to fill in.
 
 | In the template | What you put there |
 |---|---|
@@ -86,6 +90,7 @@ You can use the same pack in your own sessions: `claude --plugin-dir packs/start
 
 | Command | Who | Does |
 |---|---|---|
+| `beyond init --repo <owner/name> <folder>` | You | Writes a new base repo from the template |
 | `beyond serve` | Arena | Runs the engine: players and CI watch |
 | `beyond start <mission.md>` | You, on the arena | Queues a mission by hand. A mission pushed to `missions/` on the base repo's `main` queues itself. |
 | `beyond status` | You, on the arena | Lists recent missions and their state |
@@ -111,7 +116,7 @@ One Linux machine can be both. On a Mac, `beyond serve` refuses to start, becaus
 
 | Next | Done when |
 |---|---|
-| `beyond init`, a setup check, an example repo and releases | A new user ships a first mission alone |
+| A setup check, an example repo and releases | A new user ships a first mission alone |
 | Boss levels: steps you approve in the morning, run by the engine | A player's release attempt is denied, queued and approved |
 | The recap sent to you at a set time | It arrives without a command |
 
