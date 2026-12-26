@@ -36,7 +36,7 @@ Check each one, and install what is missing with the system's package manager or
 | Python 3 | `python3 --version` | package `python3` |
 | Go 1.21 or later | `go version` | https://go.dev/doc/install |
 
-Go fetches the exact version Beyond Sleep needs by itself. If you unpacked Go into `/usr/local/go`, add `/usr/local/go/bin` to `PATH`.
+Beyond Sleep needs Go 1.27.5. With Go 1.21 or later, the install command in step 2 downloads it by itself. If you unpacked Go into `/usr/local/go`, add `/usr/local/go/bin` to `PATH`.
 
 ## 2. Install Beyond Sleep
 

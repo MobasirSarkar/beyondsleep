@@ -128,7 +128,7 @@ Players can read and write whatever the machine's user can. Use a machine or VM 
 | Arena | Linux, `claude` (Claude Code), `gh` and `git`, and `python3` for the template's hooks. Players run in their own user and PID namespace, see [engineering](docs/engineering.md#players). |
 | Laptop | Linux or a Mac, and `ssh` to the arena |
 | Code | A GitHub repository with CI on pull requests |
-| To install | `go install github.com/MobasirSarkar/beyondsleep/cmd/beyond@main`, with Go 1.21 or later |
+| To install | Go 1.27.5. With Go 1.21 or later, this command downloads it for you: `GOTOOLCHAIN=auto go install github.com/MobasirSarkar/beyondsleep/cmd/beyond@main` |
 
 One Linux machine can be both. On a Mac, `beyond serve` refuses to start, because macOS has no such namespace: run it on a Linux machine or VM. The Mac build is compiled in CI and not yet tested on a real Mac.
 
