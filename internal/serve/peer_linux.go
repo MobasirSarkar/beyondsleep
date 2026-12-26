@@ -1,5 +1,3 @@
-//go:build linux
-
 package serve
 
 import (
@@ -10,9 +8,6 @@ import (
 
 	"github.com/MobasirSarkar/beyondsleep/pkg/sandbox"
 )
-
-func (ownerCaller) isCaller()  {}
-func (playerCaller) isCaller() {}
 
 func identify(conn *net.UnixConn, home sandbox.Namespace) (caller, sandbox.Namespace, error) {
 	raw, err := conn.SyscallConn()

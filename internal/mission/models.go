@@ -1,6 +1,7 @@
 package mission
 
 import (
+	"errors"
 	"time"
 
 	"github.com/MobasirSarkar/beyondsleep/internal/repo"
@@ -25,6 +26,10 @@ const (
 )
 
 const maxEvidenceLength = 1000
+
+// ErrBossesNotBuilt refuses boss levels, because a mission that names one would
+// otherwise look guarded while nothing guards it.
+var ErrBossesNotBuilt = errors.New("boss levels are not built yet; remove this line and block the step with a hook in a pack")
 
 //sumtype:decl
 type Base interface{ isBase() }
@@ -98,7 +103,6 @@ type settings struct {
 	deadline Deadline
 	budget   money.USD
 	pace     Pace
-	bosses   []BossID
 	after    []Slug
 }
 

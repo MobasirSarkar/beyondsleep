@@ -1,0 +1,25 @@
+{
+  "protected_branches": ["main", "master"],
+  "deny": [
+    {
+      "pattern": "\\bgit\\b.*--no-verify",
+      "reason": "Git hooks are never skipped."
+    },
+    {
+      "pattern": "\\bgh\\s+pr\\s+merge\\b",
+      "reason": "A person merges pull requests."
+    },
+    {
+      "pattern": "\\bgh\\s+api\\b.*(/pulls/\\d+/merge\\b|/merges\\b|mergePullRequest|enablePullRequestAutoMerge)",
+      "reason": "A person merges pull requests."
+    },
+    {
+      "pattern": "\\bgh\\s+release\\s+(create|edit|delete|upload)\\b",
+      "reason": "A person makes releases."
+    },
+    {
+      "pattern": "\\bgh\\s+api\\b.*\\bgit/(refs|tags)\\b",
+      "reason": "Branches and tags are not made or moved through the API."
+    }
+  ]
+}

@@ -37,6 +37,9 @@ func (l Loader) Load() (claude.Packs, error) {
 		if !info.IsDir() {
 			return claude.Packs{}, &Error{Pack: dir.String(), Err: errors.New("is not a folder")}
 		}
+		if err := refuseBosses(base, filepath.Join(dir.String(), bossesPath)); err != nil {
+			return claude.Packs{}, &Error{Pack: dir.String(), Err: err}
+		}
 		packs.PluginDirs = append(packs.PluginDirs, filepath.Join(l.Base, dir.String()))
 		text, err := readGuidance(base, filepath.Join(dir.String(), guidancePath))
 		if err != nil {
@@ -55,6 +58,17 @@ func (l Loader) Load() (claude.Packs, error) {
 	}
 	packs.Guidance = claude.GuidanceFile{Path: path}
 	return packs, nil
+}
+
+func refuseBosses(base *os.Root, path string) error {
+	_, err := base.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return ErrBossesNotBuilt
 }
 
 func readGuidance(base *os.Root, path string) (string, error) {

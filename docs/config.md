@@ -1,6 +1,6 @@
 # Config
 
-One file, `beyond.yaml`, at the root of your base repo. The arena reads it after each `git pull`. Missions live next to it in `missions/`.
+One file, `beyond.yaml`, at the root of your base repo. `beyond serve` reads it when it starts, so restart `serve` after a change. Missions live next to it in `missions/`.
 
 ## Example
 
@@ -11,10 +11,6 @@ players: 3
 night:
   start: "23:00"
   recap: "08:30"
-
-recap:
-  file: recap.md
-  command: [notify-send, Beyond Sleep]
 
 defaults:
   by: "07:00"
@@ -49,10 +45,10 @@ orca:
 |---|---|---|
 | `timezone` | system zone | IANA zone for `night`, `by` and the recap |
 | `players` | `2` | Players running at once on this arena |
-| `night.start` | `"23:00"` | From this time, nothing asks you anything |
-| `night.recap` | `"08:30"` | When the daily recap is written. Boss levels wait until then. |
-| `recap.file` | `recap.md` | File name of the recap in the engine state folder. A name only, no folders. |
-| `recap.command` | none | Optional argument list that receives the recap on stdin, to send it to chat or mail. Never a shell string. |
+| `night.start` | `"23:00"` | Where the board draws the line between two nights |
+| `night.recap` | `"08:30"` | Accepted, with no effect yet: run `beyond recap` when you want it |
+| `recap.file` | `recap.md` | Accepted, with no effect yet |
+| `recap.command` | none | Accepted, with no effect yet. To send the recap somewhere, pipe `beyond recap` from a timer. |
 | `repos[].name` | required | Short name used by missions |
 | `repos[].github` | required | `owner/repo` |
 | `repos[].base` | repo default branch | Branch missions start from |
@@ -77,13 +73,13 @@ The `defaults` block sets mission fields that a mission file leaves out. See [mi
 
 Lowest to highest: engine defaults, `beyond.yaml`, the mission file.
 
-Limits are the exception. Deny rules and boss levels only add up: a pack or a mission can add one, never remove one. This matches Claude Code, where a deny from any scope wins over an allow.
+Limits are the exception. Deny rules only add up: a pack can add one, never remove one. This matches Claude Code, where a deny from any scope wins over an allow.
 
 For a floor that no user can remove, put deny rules in Claude Code managed settings on the arena (`/etc/claude-code/managed-settings.json` on Linux). Only an administrator can write that file.
 
 ## Theme
 
-The theme changes words on the board, in the recap and in command help. It never reaches a player.
+The theme changes words in the recap. The board and the command help keep the `missions` words. It never reaches a player.
 
 Built-in themes:
 

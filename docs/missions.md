@@ -9,7 +9,6 @@ A mission is one Markdown file in the `missions/` folder of your base repo. It s
 repo: api
 by: "07:00"
 max_budget_usd: 20
-boss: [prod-tag]
 ---
 # Daily usage digest for the team
 
@@ -29,7 +28,9 @@ The mailer lives in lib/app/messaging. Jobs run on Oban.
 
 ## Starting a mission
 
-Push the file to `main` of your base repo, in `missions/`. The Arena pulls the base repo, and on its next tick `beyond serve` queues every mission file on `origin/main` whose name it has never queued.
+Push the file to `main` of your base repo, in `missions/`. Once the arena has pulled it, `beyond serve` queues every mission file on `origin/main` whose name it has never queued.
+
+`serve` does not pull the base repo itself. Run `git pull --ff-only` in it on the arena, from a timer or a git hook.
 
 - Each name starts once. Editing a file after it started changes nothing; write a new mission instead.
 - Only files at the top of `missions/` count. Keep drafts in a subfolder such as `missions/drafts/`; moving one up and pushing is the go.
@@ -48,8 +49,9 @@ YAML between `---` lines. Every field is optional except `repo`. A missing field
 | `by` | time `"HH:MM"` or RFC 3339 | Deadline. The player is told it. After it passes, the engine stops the player and reports. |
 | `max_budget_usd` | number | The total for every run of the mission: players and resumes. Each run gets what is left as `claude -p --max-budget-usd`. With less than $1 left, no new run starts and the mission goes stuck. Claude Code estimates spend and can pass it by one turn. Runs whose cost Claude did not report count as nothing. |
 | `pace` | `use the time` or `finish fast` | Told to the player with the deadline |
-| `boss` | list of boss-level ids | Steps to queue after the win, in order. Each id must exist in a [pack](packs.md#boss-levels). Empty: the mission ends at the win and the pull request waits for you. |
 | `after` | list of mission names, at most 8 | Missions that must be won before this one starts. Empty: it starts when a slot opens. See [Missions that wait for others](#missions-that-wait-for-others). |
+
+`boss` is reserved for [boss levels](packs.md#boss-levels), which are not built yet. A mission that has it is refused.
 
 The mission id is the file name without `.md`.
 
@@ -77,15 +79,11 @@ stateDiagram-v2
   waiting_ci --> playing: every check ended, CI red, resume with the log
   waiting_ci --> stuck: CI still red on the same commit
   waiting_ci --> won: CI green on the head
-  won --> boss: boss list not empty
-  won --> [*]: boss list empty
-  boss --> shipped: you approve each step
-  boss --> playing: you reject, with your reason
+  won --> [*]
   playing --> stuck: bug report or deadline passed
   stuck --> playing: beyond resume
   playing --> resting: the account hit its usage limit
   resting --> playing: an account has usage left
-  shipped --> [*]
   closed --> [*]
 ```
 
@@ -95,9 +93,7 @@ stateDiagram-v2
 | `playing` | A Claude session is working |
 | `waiting` | The session ended its turn with no pull request yet, and subagents, background commands, monitors or timers of its own still run. Claude wakes by itself when they end. The run stays open: it keeps its slot, its budget and its deadline. |
 | `waiting_ci` | The session ended its turn with a pull request open; the engine waits for CI. No tokens are used. |
-| `won` | CI green on the pull request's head |
-| `boss` | A boss-level step waits for you |
-| `shipped` | Every boss-level step approved and run |
+| `won` | CI green on the pull request's head. The pull request waits for you. |
 | `stuck` | A bug report, a crash, a spent budget, a second turn that ended with nothing to show, CI still red on a commit the player already had a turn to fix, or the deadline passed. The recap says why. |
 | `resting` | The player's Claude account hit its usage limit. The mission resumes its session on its own, on another account with usage left or when the limit lifts. |
 | `closed` | You ended it with `beyond done` and no pull request. Any state but `closed` can close. |

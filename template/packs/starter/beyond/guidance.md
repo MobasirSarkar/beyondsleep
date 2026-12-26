@@ -1,0 +1,4 @@
+- The pull request says what is done, what is not, and why. Name anything you could not check.
+- Run the tests for what you changed before you push: a red CI costs a whole extra turn.
+- Fix the cause, not the symptom. Never skip, delete or loosen a test to get a green CI.
+- A blocked command is a limit, not an obstacle. Do not look for another way to run it.

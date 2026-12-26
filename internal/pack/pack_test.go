@@ -114,6 +114,15 @@ func TestPackWithoutGuidanceAddsNoFile(t *testing.T) {
 	}
 }
 
+func TestPackWithBossesStopsTheLoad(t *testing.T) {
+	base := t.TempDir()
+	write(t, filepath.Join(base, "pack/beyond/bosses.yaml"), "- id: prod-tag\n")
+	_, err := pack.Loader{Base: base, Dirs: dirs(t, "pack"), State: t.TempDir()}.Load()
+	if !errors.Is(err, pack.ErrBossesNotBuilt) {
+		t.Fatalf("got %v, want ErrBossesNotBuilt", err)
+	}
+}
+
 func TestBrokenPacksStopTheLoad(t *testing.T) {
 	base := t.TempDir()
 	write(t, filepath.Join(base, "file"), "x")
