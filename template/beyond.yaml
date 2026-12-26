@@ -1,0 +1,14 @@
+# Every field: docs/config.md in the Beyond Sleep repo.
+players: 1
+
+defaults:
+  by: "07:00"
+  max_budget_usd: 10
+
+repos:
+  - name: api
+    github: your-org/api
+    base: main
+
+packs:
+  - packs/starter

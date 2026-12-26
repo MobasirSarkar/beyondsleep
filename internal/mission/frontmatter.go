@@ -38,15 +38,14 @@ func parseFrontMatter(head string, request ParseRequest) (settings, error) {
 	if err != nil {
 		return settings{}, err
 	}
-	bosses, err := readBosses(fields.Field("boss"))
-	if err != nil {
-		return settings{}, err
+	if _, present := fields.Field("boss").(yamlnode.Present); present {
+		return settings{}, fieldError("boss", ErrBossesNotBuilt)
 	}
 	after, err := readAfter(fields.Field("after"), request.Slug)
 	if err != nil {
 		return settings{}, err
 	}
-	return settings{repo: repoName, base: base, deadline: deadline, budget: budget, pace: pace, bosses: bosses, after: after}, nil
+	return settings{repo: repoName, base: base, deadline: deadline, budget: budget, pace: pace, after: after}, nil
 }
 
 func readRepo(field yamlnode.Field) (repo.Name, error) {
@@ -122,16 +121,6 @@ func readPace(field yamlnode.Field, fallback Pace) (Pace, error) {
 	return nil, fieldError("pace", fmt.Errorf("unreadable"))
 }
 
-func readBosses(field yamlnode.Field) ([]BossID, error) {
-	switch value := field.(type) {
-	case yamlnode.Missing:
-		return nil, nil
-	case yamlnode.Present:
-		return parseBossList(value.Node)
-	}
-	return nil, fieldError("boss", fmt.Errorf("unreadable"))
-}
-
 // maxAfter keeps a mission's wait list short enough to read; a longer chain
 // is a plan that wants splitting into stages.
 const maxAfter = 8
@@ -169,22 +158,6 @@ func parseAfterList(node yamlnode.Node, self Slug) ([]Slug, error) {
 		after = append(after, slug)
 	}
 	return after, nil
-}
-
-func parseBossList(node yamlnode.Node) ([]BossID, error) {
-	items, err := node.List()
-	if err != nil {
-		return nil, fieldError("boss", err)
-	}
-	bosses := make([]BossID, 0, len(items))
-	for _, item := range items {
-		id, err := parseText(item, ParseBossID)
-		if err != nil {
-			return nil, err
-		}
-		bosses = append(bosses, id)
-	}
-	return bosses, nil
 }
 
 func parseText[T any](node yamlnode.Node, parse func(string) (T, error)) (T, error) {

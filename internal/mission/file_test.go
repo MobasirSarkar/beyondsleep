@@ -16,7 +16,6 @@ repo: api
 by: "07:00"
 max_budget_usd: 12.50
 after: [schema-change, mailer-setup]
-boss: [prod-tag]
 ---
 # Daily usage digest for the team
 
@@ -50,7 +49,6 @@ func TestParseGoodFile(t *testing.T) {
 		"budget":    {file.Budget.String(), "12.50"},
 		"deadline":  {file.Deadline.Time().Format(time.RFC3339), "2026-12-11T07:00:00Z"},
 		"done when": {strings.Join(lines(file.DoneWhen), " | "), "a digest reaches the team address at 00:00 | a broken section shows as unavailable; the rest still sends | CI is green on the pull request"},
-		"bosses":    {file.Bosses[0].String(), "prod-tag"},
 		"after":     {file.After[0].String() + " " + file.After[1].String(), "schema-change mailer-setup"},
 		"extra":     {file.Extra.String(), "## Notes\nKeep it short."},
 	}
@@ -104,7 +102,6 @@ func TestParseRejects(t *testing.T) {
 		"float budget":        "---\nrepo: api\nmax_budget_usd: 1e9\n---\n" + body,
 		"lives is gone":       "---\nrepo: api\nlives: 2\n---\n" + body,
 		"bad pace":            "---\nrepo: api\npace: whenever\n---\n" + body,
-		"boss not a list":     "---\nrepo: api\nboss: prod-tag\n---\n" + body,
 		"after not a list":    "---\nrepo: api\nafter: first\n---\n" + body,
 		"after itself":        "---\nrepo: api\nafter: [daily-digest]\n---\n" + body,
 		"after twice":         "---\nrepo: api\nafter: [first, first]\n---\n" + body,
@@ -128,6 +125,13 @@ func TestParseRejects(t *testing.T) {
 				t.Fatalf("got %v, want *mission.FileError", err)
 			}
 		})
+	}
+}
+
+func TestParseRefusesBossLevels(t *testing.T) {
+	_, err := mission.Parse(request("---\nrepo: api\nboss: [prod-tag]\n---\n# T\n## Why\nw\n## Done when\n- d\n"))
+	if !errors.Is(err, mission.ErrBossesNotBuilt) {
+		t.Fatalf("got %v, want ErrBossesNotBuilt", err)
 	}
 }
 

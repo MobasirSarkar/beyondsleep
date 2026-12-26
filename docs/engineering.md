@@ -42,8 +42,6 @@ No implicit state. Every state is a named type.
 | `Waiting` | session, since, running background work |
 | `WaitingCI` | session, pull request, head commit |
 | `Won` | pull request, head commit |
-| `AtBoss` | pull request, request |
-| `Shipped` | pull request |
 | `Stuck` | reason |
 
 ### Observations
@@ -77,7 +75,6 @@ Parse, don't validate. Raw input becomes a type once, at the edge.
 | budget | `money.USD` |
 | deadline | `mission.Deadline` |
 | pull request, commit | `repo.PRNumber`, `repo.CommitSHA` |
-| boss level | `boss.ID` (stage 2) |
 
 ## Code layout
 
@@ -130,7 +127,7 @@ SQLite in WAL mode. One writer, many readers.
 - Every state change is compare-and-set on a row `version`. A stale write fails; it never overwrites.
 - Tables are `STRICT`, with `CHECK` constraints on state tags and unique keys that stop double starts.
 - Readers (board, status, recap) use a separate read-only pool.
-- Player commands (`beyond boss`, `beyond bug`) send to `serve` over a Unix socket. They never open the database.
+- Player commands, such as `beyond bug`, send to `serve` over a Unix socket. They never open the database.
 
 ## Concurrency
 
@@ -154,8 +151,7 @@ Everything outside the engine is untrusted: mission files, pack files, config, `
 
 - Never start a shell. Every subprocess runs through `exec.CommandContext` with an argument list. No `sh -c`, `bash -c` or `eval`, anywhere.
 - No untrusted value becomes a program name or a flag. Values that reach `git` or `gh` come after `--`, or are parsed types that cannot start with `-`.
-- Boss-level commands are fixed argument lists from your pack. Players fill typed parameters only. See [packs](packs.md#boss-levels).
-- `recap.command` is an argument list in config, never a shell string.
+- `notify` is an argument list in config, never a shell string.
 
 ### Input
 
@@ -174,7 +170,7 @@ Everything outside the engine is untrusted: mission files, pack files, config, `
 
 - Each player runs in its own user and PID namespace. When the player exits, or `serve` dies, the kernel kills every process in it, including ones that called `setsid`.
 - Players share the arena user, so the namespace bounds process lifetime and identity, not file access. The arena itself is the sandbox.
-- `serve` refuses to start if it cannot create the namespace. There is no unisolated fallback.
+- `serve` refuses to start if it cannot create the namespace, and always on a system other than Linux. There is no unisolated fallback.
 - This needs no root and no AppArmor rule, including on Ubuntu with `apparmor_restrict_unprivileged_userns=1`. That setting removes privileges inside new namespaces; the engine needs none there, and it writes the ID map from the parent.
 
 ### The socket
@@ -218,7 +214,8 @@ Everything outside the engine is untrusted: mission files, pack files, config, `
 ## CI gate
 
 - `go test -race ./...`
-- `go vet ./...`
+- `go vet ./...`, and again for macOS
+- the template: its config, mission and pack load, and its hooks pass their tests
 - `govulncheck ./...` (`make vuln`); `gosec` runs inside golangci-lint
 - golangci-lint: `gochecksumtype` (exhaustive sum-type switches), `exhaustive` (enum switches), `contextcheck`, `depguard` (bans `encoding/json`), `forbidigo` (bans `uuid.New`, `uuid.NewV4`).
 - `tools/beyondlint`, a small `go/analysis` pass for what linters cannot see: bare `go` statements, `bool` fields and parameters in `engine` and `types`, and `any`, `interface{}` or `map[string]any` in domain code.

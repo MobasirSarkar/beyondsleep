@@ -381,7 +381,7 @@ func sampleFile(t *testing.T, slug string) mission.File {
 		t.Fatal(err)
 	}
 	file, err := mission.Parse(mission.ParseRequest{
-		Raw:      []byte("---\nrepo: api\nbase: develop\nboss: [prod-tag]\n---\n# Digest\n## Why\nThe team asked.\n## Done when\n- a digest is sent\n- CI is green\n## Context\nUse Oban.\n## Notes\nShort.\n"),
+		Raw:      []byte("---\nrepo: api\nbase: develop\n---\n# Digest\n## Why\nThe team asked.\n## Done when\n- a digest is sent\n- CI is green\n## Context\nUse Oban.\n## Notes\nShort.\n"),
 		Slug:     parsedSlug,
 		Defaults: mission.Defaults{By: by, Budget: budget, Pace: mission.UseTheTime{}},
 		Now:      now,
@@ -390,6 +390,11 @@ func sampleFile(t *testing.T, slug string) mission.File {
 	if err != nil {
 		t.Fatal(err)
 	}
+	boss, err := mission.ParseBossID("prod-tag")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file.Bosses = []mission.BossID{boss}
 	return file
 }
 

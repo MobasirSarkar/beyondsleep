@@ -40,14 +40,15 @@ const (
 
 const usageText = `
 usage:
-  beyond serve [--config beyond.yaml]     run the engine (arena)
+  beyond serve [--config beyond.yaml]     run the engine (arena, Linux only)
   beyond start <mission.md>               queue a mission (paths stay inside the current folder)
   beyond status [--config beyond.yaml]    list recent missions
          [--json] [--since <event id>] [--limit 500]
   beyond recap [--config beyond.yaml]     print the recap
-  beyond resume <mission> <what was fixed> resume a stuck mission (spends a life)
+  beyond resume <mission> <what was fixed> resume a stuck mission
          [--budget <usd>]                  raise the mission's total budget
-  beyond done --pr <n> <mission> <why>    mark a mission won by a PR you merged by hand
+         [--by <time>]                     set a new deadline
+  beyond done [--pr <n>] <mission> <why>  end a mission: won by a PR you merged, or closed without one
   beyond events [--after <event id>]      print each mission change, push and merge as it happens
   beyond pushed <repo> <branch> <commit>  report a push GitHub cannot see (a git hook runs this)
   beyond bug <problem>                    report a broken setup (players only)
