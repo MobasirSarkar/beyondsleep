@@ -215,7 +215,7 @@ Everything outside the engine is untrusted: mission files, pack files, config, `
 
 - `go test -race ./...`
 - `go vet ./...`, and again for macOS
-- the template: its config, mission and pack load, and its hooks pass their tests
+- the template: what `beyond init` writes from it loads, and its hooks pass their tests
 - `govulncheck ./...` (`make vuln`); `gosec` runs inside golangci-lint
 - golangci-lint: `gochecksumtype` (exhaustive sum-type switches), `exhaustive` (enum switches), `contextcheck`, `depguard` (bans `encoding/json`), `forbidigo` (bans `uuid.New`, `uuid.NewV4`).
 - `tools/beyondlint`, a small `go/analysis` pass for what linters cannot see: bare `go` statements, `bool` fields and parameters in `engine` and `types`, and `any`, `interface{}` or `map[string]any` in domain code.

@@ -22,6 +22,9 @@ func TestRunRefusesBadUsage(t *testing.T) {
 	for name, args := range map[string][]string{
 		"no command":      nil,
 		"unknown command": {"deploy"},
+		"init no repo":    {"init", "base"},
+		"init no folder":  {"init", "--repo", "acme/api"},
+		"init bad repo":   {"init", "--repo", "acme", "base"},
 		"start no file":   {"start"},
 		"start two files": {"start", "a.md", "b.md"},
 		"bug no problem":  {"bug"},
@@ -41,6 +44,25 @@ func TestRunRefusesBadUsage(t *testing.T) {
 				t.Fatalf("got %v, want *UsageError", err)
 			}
 		})
+	}
+}
+
+func TestInitMakesAGitRepoAndRefusesToRunTwice(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "base")
+	args := []string{"init", "--repo", "acme/api", dir}
+	var out bytes.Buffer
+	if err := run(t.Context(), args, &out); err != nil {
+		t.Fatal(err)
+	}
+	head, err := os.ReadFile(filepath.Join(dir, ".git", "HEAD"))
+	if err != nil || string(head) != "ref: refs/heads/main\n" {
+		t.Errorf("HEAD: got %q, %v", head, err)
+	}
+	if !strings.Contains(out.String(), dir) {
+		t.Errorf("output: got %q", out.String())
+	}
+	if err := run(t.Context(), args, &bytes.Buffer{}); err == nil {
+		t.Error("a second init must refuse")
 	}
 }
 

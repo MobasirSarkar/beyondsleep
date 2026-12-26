@@ -17,6 +17,7 @@ const (
 )
 
 const (
+	commandInit   = "init"
 	commandServe  = "serve"
 	commandStart  = "start"
 	commandStatus = "status"
@@ -40,6 +41,8 @@ const (
 
 const usageText = `
 usage:
+  beyond init --repo <owner/name> <folder> write a new base repo from the template
+         [--repo <owner/name> ...]         more repos for missions to work on
   beyond serve [--config beyond.yaml]     run the engine (arena, Linux only)
   beyond start <mission.md>               queue a mission (paths stay inside the current folder)
   beyond status [--config beyond.yaml]    list recent missions
@@ -59,6 +62,16 @@ usage:
   beyond status-line                      report the player's cost (its status line)
   beyond board [--config board.yaml]      open the Mission Board (laptop)
          [--listen 127.0.0.1:7777]
+`
+
+const initNextSteps = `Base repo written to %s. Nothing has started.
+
+1. Read packs/starter/hooks/guard.json: the commands no player may run.
+2. Put your rules in packs/starter/beyond/guidance.md and your notes in knowledge/.
+3. Rewrite missions/drafts/example.md into a small first goal.
+4. Commit, and push main to a private GitHub repo.
+5. On the Linux machine that runs the players, clone it and run "beyond serve" inside it.
+6. Move the draft to missions/, commit and push, then run "git pull --ff-only" in that clone. The mission starts within a minute and spends money.
 `
 
 const (
