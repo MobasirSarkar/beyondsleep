@@ -25,6 +25,7 @@ func TestRunRefusesBadUsage(t *testing.T) {
 		"init no repo":    {"init", "base"},
 		"init no folder":  {"init", "--repo", "acme/api"},
 		"init bad repo":   {"init", "--repo", "acme", "base"},
+		"doctor extra":    {"doctor", "base"},
 		"start no file":   {"start"},
 		"start two files": {"start", "a.md", "b.md"},
 		"bug no problem":  {"bug"},

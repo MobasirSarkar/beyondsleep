@@ -39,6 +39,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	switch command {
 	case commandInit:
 		return initCommand(ctx, rest, out)
+	case commandDoctor:
+		return doctorCommand(ctx, rest, out)
 	case commandServe:
 		return serveCommand(ctx, rest)
 	case commandStart:

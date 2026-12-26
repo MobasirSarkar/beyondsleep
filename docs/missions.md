@@ -144,7 +144,7 @@ A mission stuck on its budget needs more: `beyond resume --budget 60 <mission> "
 When a mission's work lands without Beyond, for example you finished it yourself and merged its pull request, mark it won:
 
 ```sh
-beyond done --pr 470 phoenix-tests-1-design "finished by hand and merged"
+beyond done --pr 470 api-test-cleanup "finished by hand and merged"
 ```
 
 Beyond checks on GitHub that the pull request is merged and comes from the mission's branch, `beyond/<mission>`. Then it stops any running player and sets the mission to `won` with that pull request. Budget and the deadline do not matter. This also closes a `stuck` mission whose pull request you merged anyway. A mission already `won` cannot be marked done again.
@@ -152,7 +152,7 @@ Beyond checks on GitHub that the pull request is merged and comes from the missi
 When the work needs no pull request, or you drop it, leave out `--pr`:
 
 ```sh
-beyond done phoenix-tests-1-design "folded into another mission"
+beyond done api-test-cleanup "folded into another mission"
 ```
 
 The mission becomes `closed`, from any state. Beyond stops its player and keeps its branch.

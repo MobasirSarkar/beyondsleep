@@ -28,7 +28,7 @@ func TestSendPassesTheChangeAsArguments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	notice := notify.Notice{Mission: "phoenix-uniform-code", State: "won", Note: "Won · PR green\x1b]0;title\x07"}
+	notice := notify.Notice{Mission: "uniform-code", State: "won", Note: "Won · PR green\x1b]0;title\x07"}
 	if err := notify.New(command, []string{helperOutEnv + "=" + out}).Send(t.Context(), notice); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestSendPassesTheChangeAsArguments(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := strings.Split(string(raw), "\n")
-	if len(got) != 4 || got[0] != "--coordinator" || got[1] != "phoenix-uniform-code" || got[2] != "won" || strings.ContainsRune(got[3], '\x1b') {
+	if len(got) != 4 || got[0] != "--coordinator" || got[1] != "uniform-code" || got[2] != "won" || strings.ContainsRune(got[3], '\x1b') {
 		t.Fatalf("args: %q", got)
 	}
 }
