@@ -14,7 +14,7 @@ import (
 )
 
 var request = orca.OpenRequest{
-	Clone:    "/state/beyond/repos/phoenix",
+	Clone:    "/state/beyond/repos/api",
 	Worktree: "/state/beyond/worktrees/digest",
 	Title:    "Mission: digest",
 	Command:  orca.WatchLog{Path: "/state/beyond/runs/0190.jsonl"},
@@ -51,7 +51,7 @@ func TestOpenUsesARegisteredRepoAndCloseEndsTheTab(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"repo show --repo path:/state/beyond/repos/phoenix --json",
+		"repo show --repo path:/state/beyond/repos/api --json",
 		"worktree list --repo id:repo-1 --json",
 		"terminal create --worktree id:repo-1::/state/beyond/worktrees/digest --title Mission: digest --command /usr/local/bin/beyond watch /state/beyond/runs/0190.jsonl --json",
 		"terminal close --terminal term_abc-1 --json",
@@ -67,7 +67,7 @@ func TestOpenRegistersANewCloneWithItsWorktreesShown(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := calls(t, record)
-	if len(got) != 5 || got[1] != "repo add --path /state/beyond/repos/phoenix --json" ||
+	if len(got) != 5 || got[1] != "repo add --path /state/beyond/repos/api --json" ||
 		got[2] != "repo set --repo id:repo-2 --external-worktree-visibility show --json" ||
 		got[3] != "worktree list --repo id:repo-2 --json" ||
 		!strings.HasPrefix(got[4], "terminal create --worktree id:repo-2::") {

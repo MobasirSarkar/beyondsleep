@@ -18,6 +18,7 @@ const (
 
 const (
 	commandInit   = "init"
+	commandDoctor = "doctor"
 	commandServe  = "serve"
 	commandStart  = "start"
 	commandStatus = "status"
@@ -43,6 +44,7 @@ const usageText = `
 usage:
   beyond init --repo <owner/name> <folder> write a new base repo from the template
          [--repo <owner/name> ...]         more repos for missions to work on
+  beyond doctor                           check this machine and base repo, and say what to fix
   beyond serve [--config beyond.yaml]     run the engine (arena, Linux only)
   beyond start <mission.md>               queue a mission (paths stay inside the current folder)
   beyond status [--config beyond.yaml]    list recent missions
@@ -70,8 +72,10 @@ const initNextSteps = `Base repo written to %s. Nothing has started.
 2. Put your rules in packs/starter/beyond/guidance.md and your notes in knowledge/.
 3. Rewrite missions/drafts/example.md into a small first goal.
 4. Commit, and push main to a private GitHub repo.
-5. On the Linux machine that runs the players, clone it and run "beyond serve" inside it.
+5. On the Linux machine that runs the players, clone it, run "beyond doctor" inside it, fix what it names, then run "beyond serve".
 6. Move the draft to missions/, commit and push, then run "git pull --ff-only" in that clone. The mission starts within a minute and spends money.
+
+An AI agent can do all of this with you: https://github.com/MobasirSarkar/beyondsleep/blob/main/GUIDE.md
 `
 
 const (
@@ -97,6 +101,7 @@ const (
 	claudeBinary = "claude"
 	ghBinary     = "gh"
 	gitBinary    = "git"
+	pythonBinary = "python3"
 )
 
 const defaultEventPage = 500

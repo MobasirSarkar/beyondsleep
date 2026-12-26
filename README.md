@@ -4,7 +4,20 @@ Agents work through your goals while you sleep. You review the pull requests in 
 
 Beyond Sleep is a small Go engine that runs [Claude Code](https://code.claude.com) sessions on goals you write down, overnight and without you. One session works each goal from start to pull request. The engine waits for CI and resumes the same session when CI is red. In the morning you review pull requests with green CI. It never merges or releases: those steps stay yours.
 
-> **Status: in daily use by its author, not yet easy to set up.** `beyond init` writes your setup, but there is no release to download yet. See [Roadmap](#roadmap).
+## Set it up with your AI agent
+
+Open Claude Code, or another coding agent, on the machine that will run the work, and paste this:
+
+```text
+Set up Beyond Sleep for me. Read and follow
+https://raw.githubusercontent.com/MobasirSarkar/beyondsleep/main/GUIDE.md
+```
+
+The agent installs it, creates your private base repo, checks everything and prepares a first mission. You answer four questions, sign in to GitHub and Claude, and say yes before anything runs. You do not touch the code.
+
+You need a Linux machine that stays on, a Claude account, and a GitHub repo with CI on pull requests. To do it by hand, follow the same [guide](GUIDE.md).
+
+> **Status: young, and in daily use by its author.** Missions run with Claude Code's permission prompts off. Read [what protects you](#what-protects-you) first.
 
 ## How a night goes
 
@@ -65,32 +78,39 @@ Fixed on purpose: agents read plain words only; green CI wins, and the done-when
 
 How the engine is built, and the rules every change follows: [docs/engineering.md](docs/engineering.md).
 
-## Start from the template
+## What you fill in
 
-```sh
-beyond init --repo your-org/api my-base
-```
+`beyond init` writes your base repo from [`template/`](template). The workflow is ready in it; the rules and the knowledge are yours.
 
-This writes a base repo from [`template/`](template) into a new folder and prints the next steps. It commits, uploads and starts nothing. Repeat `--repo` for more repos. The workflow is ready in it; the rules and the knowledge are yours to fill in.
-
-| In the template | What you put there |
+| In your base repo | What goes there |
 |---|---|
-| `beyond.yaml` | Your repos |
+| `beyond.yaml` | Your repos, budget and hours |
 | `missions/drafts/` | Your goals. A draft never starts. One moved to `missions/` and pushed to `main` starts once the arena [pulls it](docs/missions.md#starting-a-mission). |
 | `knowledge/` | What your code does not say. A note reaches an agent when it opens a matching file, runs a matching command or is asked about it. |
 | `packs/starter/beyond/guidance.md` | Rules every player follows |
 | `packs/starter/hooks/guard.json` | Commands no player may run |
 | `packs/starter/skills/` | Your skills. `plan-missions` splits a task into drafts. |
 
-Players run with Claude Code's permission prompts off, because nobody is there to answer them. The guard blocks pushes to `main` and to the default branch, merges, tags, releases and skipped git hooks. Keep it on, and give the machine a GitHub login that cannot do those steps: [why](docs/packs.md#the-guard-is-not-the-hard-limit).
-
 You can use the same pack in your own sessions: `claude --plugin-dir packs/starter`.
+
+## What protects you
+
+Players run with permission prompts off, because nobody is there to answer them. Three things limit them:
+
+| Limit | Stops |
+|---|---|
+| The guard, on from the start | Pushes to `main` and the default branch, merges, tags, releases and skipped git hooks. It stops mistakes, [not an agent that hides a command](docs/packs.md#the-guard-is-not-the-hard-limit). |
+| Your GitHub settings | Everything, if you require a pull request for `main` and give the machine a login that cannot merge. `beyond doctor` warns when `main` is open. |
+| Budget and deadline | A mission that runs on. Each has both. |
+
+Players can read and write whatever the machine's user can. Use a machine or VM without production credentials.
 
 ## Commands
 
 | Command | Who | Does |
 |---|---|---|
 | `beyond init --repo <owner/name> <folder>` | You | Writes a new base repo from the template |
+| `beyond doctor` | You, on the arena | Checks the machine, the logins, the base repo and each GitHub repo, and says how to fix what is wrong. It changes nothing. |
 | `beyond serve` | Arena | Runs the engine: players and CI watch |
 | `beyond start <mission.md>` | You, on the arena | Queues a mission by hand. A mission pushed to `missions/` on the base repo's `main` queues itself. |
 | `beyond status` | You, on the arena | Lists recent missions and their state |
@@ -108,7 +128,7 @@ You can use the same pack in your own sessions: `claude --plugin-dir packs/start
 | Arena | Linux, `claude` (Claude Code), `gh` and `git`, and `python3` for the template's hooks. Players run in their own user and PID namespace, see [engineering](docs/engineering.md#players). |
 | Laptop | Linux or a Mac, and `ssh` to the arena |
 | Code | A GitHub repository with CI on pull requests |
-| To build | Go 1.27 or later: `make build` |
+| To install | Go 1.27.5. With Go 1.21 or later, this command downloads it for you: `GOTOOLCHAIN=auto go install github.com/MobasirSarkar/beyondsleep/cmd/beyond@main` |
 
 One Linux machine can be both. On a Mac, `beyond serve` refuses to start, because macOS has no such namespace: run it on a Linux machine or VM. The Mac build is compiled in CI and not yet tested on a real Mac.
 
@@ -116,7 +136,7 @@ One Linux machine can be both. On a Mac, `beyond serve` refuses to start, becaus
 
 | Next | Done when |
 |---|---|
-| A setup check, an example repo and releases | A new user ships a first mission alone |
+| An example repo and ready-made downloads | A new user ships a first mission alone |
 | Boss levels: steps you approve in the morning, run by the engine | A player's release attempt is denied, queued and approved |
 | The recap sent to you at a set time | It arrives without a command |
 
